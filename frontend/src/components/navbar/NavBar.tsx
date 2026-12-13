@@ -5,6 +5,7 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
@@ -75,6 +76,20 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
               ? '/restaurant/orders'
               : '/restaurant'
           : null;
+    const showConsoleShortcut = Boolean(currentUser && !isUser && consoleRoute);
+
+    const mobileNavItems: INavItems[] =
+        showConsoleShortcut && consoleRoute
+            ? [
+                  ...navItems,
+                  {
+                      name: 'Go to Console',
+                      to: consoleRoute,
+                      value: 'Go to Console',
+                      icon: <DashboardOutlinedIcon />,
+                  },
+              ]
+            : navItems;
 
     return (
         <div className="bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 text-white">
@@ -106,12 +121,6 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                         {!currentUser ? (
                             <div className="flex items-center gap-3">
                                 <Link
-                                    to="/auth/branch"
-                                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white border border-slate-700 hover:border-slate-500 transition-colors"
-                                >
-                                    Branch Portal
-                                </Link>
-                                <Link
                                     to="/auth"
                                     className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-orange-500/20 transition-all"
                                 >
@@ -120,12 +129,12 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                             </div>
                         ) : (
                             <div className="flex items-center gap-4">
-                                {consoleRoute && (
+                                {showConsoleShortcut && consoleRoute && (
                                     <Link
                                         to={consoleRoute}
                                         className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30 transition-colors"
                                     >
-                                        Open Console
+                                        Go to Console
                                     </Link>
                                 )}
                                 <Avatar
@@ -164,7 +173,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                         ) : (
                             <MobileDrawer
                                 anchor="right"
-                                navItems={navItems}
+                                navItems={mobileNavItems}
                                 handleLogoutButton={handleLogoutButton}
                             />
                         )}
