@@ -1,7 +1,13 @@
 import makeApiCall from '../apiCall';
-import { IResponse } from '../../types/api';
 import profileApiUrls from '../urls/profile';
-import { ProfileUpdate } from '../../types';
+import {
+    ICustomerAdminItem,
+    ICustomerAdminOrdersResponse,
+    ICustomersAdminPaginatedResponse,
+    IResponse,
+    IUpdateCustomerAdminPayload,
+    ProfileUpdate,
+} from '../../types';
 
 export const getProfileApi = async (): Promise<IResponse> => {
     return await makeApiCall('get', profileApiUrls.getProfileUrl);
@@ -21,4 +27,31 @@ export const searchProfileApi = async (
 
 export const updateProfileApi = async (updateData: ProfileUpdate): Promise<IResponse> => {
     return await makeApiCall('patch', profileApiUrls.updateProfileUrl, updateData);
+};
+
+export const getCustomersAdminApi = async (options?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    branchId?: string;
+    status?: string;
+}): Promise<IResponse<ICustomersAdminPaginatedResponse>> => {
+    return makeApiCall<ICustomersAdminPaginatedResponse>('get', profileApiUrls.customersAdminUrl(options));
+};
+
+export const getCustomerOrdersAdminApi = async (
+    userId: string,
+    options?: { page?: number; limit?: number; branchId?: string },
+): Promise<IResponse<ICustomerAdminOrdersResponse>> => {
+    return makeApiCall<ICustomerAdminOrdersResponse>(
+        'get',
+        profileApiUrls.customerOrdersAdminUrl(userId, options),
+    );
+};
+
+export const updateCustomerAdminApi = async (
+    userId: string,
+    data: IUpdateCustomerAdminPayload,
+): Promise<IResponse<ICustomerAdminItem>> => {
+    return makeApiCall<ICustomerAdminItem>('patch', profileApiUrls.customerAdminByIdUrl(userId), data);
 };

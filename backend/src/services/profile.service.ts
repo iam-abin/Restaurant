@@ -2,7 +2,18 @@ import { autoInjectable } from 'tsyringe';
 import { NotFoundError } from '../errors';
 import { AddressRepository, ProfileRepository, UserRepository } from '../database/repositories';
 import { IAddressDocument, IProfileDocument } from '../database/models';
-import { IAddress, IProfile, IProfilesData, ISearchProfileData, IUser } from '../types';
+import {
+    IAddress,
+    ICustomerAdminItem,
+    ICustomerAdminOrdersData,
+    ICustomerAdminUpdateInput,
+    ICustomersAdminPaginatedData,
+    IProfile,
+    IProfilesData,
+    ISearchProfileData,
+    IUser,
+} from '../types';
+import { CustomerStatusFilter } from '../database/repositories/customer-admin.helper';
 import {
     executeTransaction,
     getPaginationSkipValue,
@@ -85,5 +96,106 @@ export class ProfileService {
 
             return profile;
         });
+    };
+
+    public getCustomersAdminPaginated = async (options: {
+        page: number;
+        limit: number;
+        search?: string;
+        branchId?: string;
+        status?: CustomerStatusFilter;
+    }): Promise<ICustomersAdminPaginatedData> => {
+        const skip = getPaginationSkipValue(options.page, options.limit);
+        const { customers, totalCount, summary } = await this.profileRepository.findCustomersAdminPaginated({
+            search: options.search,
+            branchId: options.branchId,
+            status: options.status,
+            skip,
+            limit: options.limit,
+        });
+
+        return {
+            customers,
+            numberOfPages: getPaginationTotalNumberOfPages(totalCount, options.limit),
+            totalCount,
+            page: options.page,
+            limit: options.limit,
+            summary,
+        };
+    };
+
+    public getCustomerOrdersAdminPaginated = async (options: {
+        userId: string;
+        branchId?: string;
+        page: number;
+        limit: number;
+    }): Promise<ICustomerAdminOrdersData> => {
+        const customer = await this.profileRepository.findCustomerAdminById(options.userId);
+        if (!customer) throw new NotFoundError('Customer not found');
+
+        const skip = getPaginationSkipValue(options.page, options.limit);
+        const { orders, totalCount } = await this.profileRepository.findCustomerOrdersPaginated({
+            userId: options.userId,
+            branchId: options.branchId,
+            skip,
+            limit: options.limit,
+        });
+
+        return {
+            customer,
+            orders,
+            numberOfPages: getPaginationTotalNumberOfPages(totalCount, options.limit),
+            totalCount,
+            page: options.page,
+            limit: options.limit,
+        };
+    };
+
+    public updateCustomerAdmin = async (
+        userId: string,
+        updateData: ICustomerAdminUpdateInput,
+    ): Promise<ICustomerAdminItem> => {
+        const existing = await this.userRepository.findUserById(userId);
+        if (!existing) throw new NotFoundError('Customer not found');
+
+        await executeTransaction(async (session) => {
+            await this.userRepository.updateUser(
+                userId,
+                {
+                    ...(updateData.name !== undefined ? { name: updateData.name } : {}),
+                    ...(updateData.phone !== undefined ? { phone: updateData.phone } : {}),
+                    ...(updateData.isVerified !== undefined ? { isVerified: updateData.isVerified } : {}),
+                },
+                session,
+            );
+
+            const hasAddressFields =
+                updateData.address !== undefined ||
+                updateData.city !== undefined ||
+                updateData.country !== undefined;
+            if (hasAddressFields) {
+                const addressData = await this.addressRepository.updateAddress(
+                    userId,
+                    {
+                        userId,
+                        ...(updateData.address !== undefined ? { address: updateData.address } : {}),
+                        ...(updateData.city !== undefined ? { city: updateData.city } : {}),
+                        ...(updateData.country !== undefined ? { country: updateData.country } : {}),
+                    },
+                    session,
+                );
+                if (addressData?._id) {
+                    await this.profileRepository.updateProfile(
+                        userId,
+                        { addressId: addressData._id.toString() },
+                        session,
+                    );
+                }
+            }
+        });
+
+        const updated = await this.profileRepository.findCustomerAdminById(userId);
+        if (!updated) throw new NotFoundError('Customer not found');
+        return updated;
     };
 }

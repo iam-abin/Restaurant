@@ -1,5 +1,6 @@
-import { body, ValidationChain } from 'express-validator';
+import { body, query, ValidationChain } from 'express-validator';
 import { validateAllowedFields } from './allowed-fields.validation';
+import { paginationValidator } from './pagination.validation';
 
 const profileAllowedFields: string[] = ['name', 'address', 'city', 'country', 'image', 'phone'];
 
@@ -70,4 +71,52 @@ export const updateProfileRequestBodyValidator: ValidationChain[] = [
         .trim()
         .escape(),
     body('*').custom(validateAllowedFields(profileAllowedFields)),
+];
+
+export const getCustomersAdminQueryValidator: ValidationChain[] = [
+    ...paginationValidator,
+    query('search').optional().isString().trim().isLength({ max: 100 }),
+    query('branchId')
+        .optional({ values: 'falsy' })
+        .isMongoId()
+        .withMessage('branchId must be a valid Mongo ID'),
+    query('status')
+        .optional({ values: 'falsy' })
+        .isIn(['active', 'blocked', 'verified', 'unverified'])
+        .withMessage('Invalid customer status filter'),
+];
+
+export const getCustomerOrdersQueryValidator: ValidationChain[] = [
+    ...paginationValidator,
+    query('branchId')
+        .optional({ values: 'falsy' })
+        .isMongoId()
+        .withMessage('branchId must be a valid Mongo ID'),
+];
+
+export const updateCustomerAdminValidator: ValidationChain[] = [
+    body('name')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: NAME_MINIMUM_LENGTH, max: NAME_MAXIMUM_LENGTH })
+        .withMessage(`Name must be between ${NAME_MINIMUM_LENGTH} and ${NAME_MAXIMUM_LENGTH} characters`),
+    body('phone')
+        .optional({ values: 'falsy' })
+        .isNumeric()
+        .isLength({ min: PHONE_NUMBER_LENGTH, max: PHONE_NUMBER_LENGTH })
+        .withMessage(`Phone number must be exactly ${PHONE_NUMBER_LENGTH} digits`)
+        .toInt(),
+    body('isVerified').optional().isBoolean().withMessage('isVerified must be a boolean').toBoolean(),
+    body('address').optional().isString().trim().isLength({ min: 1, max: 150 }),
+    body('city')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: CITY_MINIMUM_LENGTH, max: CITY_MAXIMUM_LENGTH }),
+    body('country')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: COUNTRY_MINIMUM_LENGTH, max: COUNTRY_MAXIMUM_LENGTH }),
 ];
