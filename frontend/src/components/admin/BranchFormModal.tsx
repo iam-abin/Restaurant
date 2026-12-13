@@ -4,7 +4,8 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { createBranchApi, updateBranchApi } from '../../api/apiMethods/restaurant';
 import { IBranchListItem } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { hotToastMessage, IDetectedLocation } from '../../utils';
+import DetectLocationButton from '../common/DetectLocationButton';
 
 interface IBranchFormModalProps {
     open: boolean;
@@ -166,6 +167,21 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
                             placeholder="e.g. 9876543210"
                             value={form.phone}
                             onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                        />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-xs font-semibold text-slate-700">Branch Location</span>
+                        <DetectLocationButton
+                            disabled={isSubmitting}
+                            onDetected={(location: IDetectedLocation) =>
+                                setForm((prev) => ({
+                                    ...prev,
+                                    address: location.address || prev.address,
+                                    city: location.city || prev.city,
+                                    country: location.country || prev.country,
+                                }))
+                            }
                         />
                     </div>
 

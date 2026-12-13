@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Button, FormControlLabel, Switch, TextField } from '@mui/material';
 import { updateCustomerAdminApi } from '../../api/apiMethods';
 import { ICustomerAdminItem } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { hotToastMessage, IDetectedLocation } from '../../utils';
+import DetectLocationButton from '../common/DetectLocationButton';
 
 interface ICustomerProfileFormTabProps {
     customer: ICustomerAdminItem;
@@ -69,6 +70,18 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
                     label="Phone (10 digits)"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-xs font-semibold text-slate-700">Customer Location</span>
+                <DetectLocationButton
+                    disabled={isSaving}
+                    onDetected={(location: IDetectedLocation) => {
+                        if (location.address) setAddress(location.address);
+                        if (location.city) setCity(location.city);
+                        if (location.country) setCountry(location.country);
+                    }}
                 />
             </div>
 

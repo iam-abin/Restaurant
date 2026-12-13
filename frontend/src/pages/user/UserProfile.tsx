@@ -12,7 +12,14 @@ import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchUserProfile, updateUserProfile } from '../../redux/thunk/profileThunk';
 import { IProfile, IUser } from '../../types';
 import { useConfirmationContext } from '../../context/confirmationContext';
-import { checkFileType, hotToastMessage, ProfileFormSchema, profileFromSchema } from '../../utils';
+import {
+    checkFileType,
+    hotToastMessage,
+    IDetectedLocation,
+    ProfileFormSchema,
+    profileFromSchema,
+} from '../../utils';
+import DetectLocationButton from '../../components/common/DetectLocationButton';
 import ProfileIdentityRail from '../../components/user/ProfileIdentityRail';
 
 const getInitialProfileState = (myProfile: IProfile | null, authData: IUser | null): ProfileFormSchema => {
@@ -113,6 +120,21 @@ const Profile: React.FC = () => {
         setSelectedProfilePicture('');
         setProfileData(baselineData);
         setErrors({});
+    };
+
+    const handleDetectedLocation = (location: IDetectedLocation): void => {
+        setProfileData((prev) => ({
+            ...prev,
+            address: location.address || prev.address,
+            city: location.city || prev.city,
+            country: location.country || prev.country,
+        }));
+        setErrors((prev) => ({
+            ...prev,
+            address: undefined,
+            city: undefined,
+            country: undefined,
+        }));
     };
 
     const updateProfileHandler = async (): Promise<void> => {
@@ -300,16 +322,19 @@ const Profile: React.FC = () => {
                     </section>
 
                     <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
-                        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-                            <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
-                                <LocalShippingOutlinedIcon fontSize="small" />
+                        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                                    <LocalShippingOutlinedIcon fontSize="small" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-bold text-slate-900">Delivery Address</h3>
+                                    <p className="text-xs text-slate-500">
+                                        Pre-filled automatically when placing orders at any branch.
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <h3 className="text-base font-bold text-slate-900">Delivery Address</h3>
-                                <p className="text-xs text-slate-500">
-                                    Pre-filled automatically when placing orders at any branch.
-                                </p>
-                            </div>
+                            <DetectLocationButton onDetected={handleDetectedLocation} disabled={isLoading} />
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

@@ -8,6 +8,8 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
 import PizzaImage from '../../assets/landing/hero_pizza.png';
 import { IPublicShowcaseProduct } from '../../types';
+import { IDetectedLocation } from '../../utils';
+import DetectLocationButton from '../common/DetectLocationButton';
 
 interface LandingHeroProps {
     branchSearchText: string;
@@ -74,13 +76,25 @@ const LandingHero: React.FC<LandingHeroProps> = ({
                                     className="w-full bg-slate-900/80 text-white placeholder-slate-400 text-sm pl-10 pr-4 py-3 rounded-xl border border-slate-700/80 focus:outline-none focus:border-amber-400"
                                 />
                             </div>
-                            <button
-                                type="button"
-                                onClick={onBranchSearch}
-                                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-orange-500/25 transition-all shrink-0"
-                            >
-                                Find Branch
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <DetectLocationButton
+                                    label="Near Me"
+                                    onDetected={(location: IDetectedLocation) => {
+                                        const detectedQuery = location.city || location.country;
+                                        if (detectedQuery) {
+                                            onBranchSearchTextChange(detectedQuery);
+                                        }
+                                    }}
+                                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-amber-300 border border-slate-700/80 text-xs font-semibold transition-colors shrink-0"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={onBranchSearch}
+                                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-orange-500/25 transition-all shrink-0"
+                                >
+                                    Find Branch
+                                </button>
+                            </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-4 pt-1">

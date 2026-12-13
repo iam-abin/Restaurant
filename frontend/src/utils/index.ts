@@ -1,5 +1,6 @@
 export * from './addCase';
 export * from './date';
+export * from './geolocation';
 export * from './hotToast';
 export * from './maths';
 export * from './otp';
