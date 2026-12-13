@@ -5,7 +5,7 @@ import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
 import { RbacService } from './services';
-import { winstonLogError } from './utils';
+import { winstonLogError, winstonLogInfo } from './utils';
 
 const PORT: number = appConfig.PORT;
 (async () => {
@@ -13,8 +13,7 @@ const PORT: number = appConfig.PORT;
     await connectRedis();
     await container.resolve(RbacService).seedRolesAndPermissions();
     app.listen(PORT, (): void => {
-        // eslint-disable-next-line no-console
-        console.log(`Server is listening on port ${PORT}...🚀. Access by using ${appConfig.SERVER_URL}`);
+        winstonLogInfo(`Server listening on port ${PORT} (${appConfig.SERVER_URL})`);
     });
 })();
 

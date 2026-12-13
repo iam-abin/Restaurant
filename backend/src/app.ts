@@ -21,12 +21,13 @@ import {
     restaurantRoutes,
 } from './routes';
 import { appConfig } from './config/app-config';
-import { checkNodeEnvironment } from './utils';
+import { checkNodeEnvironment, winstonAppLogStream } from './utils';
 import { NodeEnvironment } from './types';
 
 const app: Application = express();
 
 const isProductionENV: boolean = checkNodeEnvironment(NodeEnvironment.PRODUCTION);
+const isTestENV: boolean = checkNodeEnvironment(NodeEnvironment.TEST);
 
 // Set trust proxy
 app.set('trust proxy', 1); // Trust the first proxy
@@ -45,7 +46,8 @@ app.use(
 
 app.use(compression());
 app.use(cookieParser());
-if (!isProductionENV) app.use(morgan('dev'));
+if (!isProductionENV && !isTestENV) app.use(morgan('dev'));
+if (!isTestENV) app.use(morgan('combined', { stream: winstonAppLogStream }));
 
 app.use(rateLimiter({ limit: 10000, perRoute: false }));
 
