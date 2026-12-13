@@ -74,7 +74,7 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
     return (
         <Card className="w-72 md:w-10/12">
             {/* modal start */}
-            {menu && isRestaurant && (
+            {menu && isBranchManager && !menu.isGlobal && isEditMenuOpen && (
                 <MenuModal
                     initialValues={menu}
                     isEditMode={true}
