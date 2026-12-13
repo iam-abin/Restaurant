@@ -1,103 +1,149 @@
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Tooltip, Typography } from '@mui/material';
-import { Add, Email, Flag, LocationOn, LocationSearching, Phone } from '@mui/icons-material';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { CircularProgress } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchUserProfile, updateUserProfile } from '../../redux/thunk/profileThunk';
-import { IAddress, IUser } from '../../types';
-import LoaderCircle from '../../components/Loader/LoaderCircle';
+import { IProfile, IUser } from '../../types';
 import { useConfirmationContext } from '../../context/confirmationContext';
-import CustomButton from '../../components/Button/CustomButton';
 import { checkFileType, hotToastMessage, ProfileFormSchema, profileFromSchema } from '../../utils';
+import ProfileIdentityRail from '../../components/user/ProfileIdentityRail';
+
+const getInitialProfileState = (myProfile: IProfile | null, authData: IUser | null): ProfileFormSchema => {
+    const profileUser = typeof myProfile?.userId === 'object' ? myProfile.userId : null;
+    const profileAddress = typeof myProfile?.addressId === 'object' ? myProfile.addressId : null;
+    return {
+        name: profileUser?.name || authData?.name || '',
+        phone: profileUser?.phone ? String(profileUser.phone) : authData?.phone ? String(authData.phone) : '',
+        address: profileAddress?.address || '',
+        city: profileAddress?.city || '',
+        country: profileAddress?.country || '',
+        image: myProfile?.imageUrl || '',
+    };
+};
 
 const Profile: React.FC = () => {
-    const [selectedProfilePicture, setSelectedProfilePicture] = useState<string>('');
-    const [errors, setErrors] = useState<Partial<ProfileFormSchema>>({});
-
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
-
     const { authData } = useAppSelector((state) => state.authReducer);
     const { myProfile, status } = useAppSelector((state) => state.profileReducer);
 
-    const fetchUserProfileData = async () => {
-        const response = await dispatch(fetchUserProfile());
-        if (response.meta.requestStatus === 'rejected') {
-            hotToastMessage(response.payload as string, 'error');
-        }
-    };
+    const imageRef = useRef<HTMLInputElement | null>(null);
+    const [selectedProfilePicture, setSelectedProfilePicture] = useState<string>('');
+    const [errors, setErrors] = useState<Partial<Record<keyof ProfileFormSchema, string>>>({});
+    const [profileData, setProfileData] = useState<ProfileFormSchema>(() =>
+        getInitialProfileState(myProfile, authData),
+    );
+
+    const isLoading = status === 'loading';
 
     useEffect(() => {
-        fetchUserProfileData();
-    }, []);
+        const loadProfile = async (): Promise<void> => {
+            const response = await dispatch(fetchUserProfile());
+            if (response.meta.requestStatus === 'rejected') {
+                hotToastMessage(response.payload as string, 'error');
+            }
+        };
+        loadProfile();
+    }, [dispatch]);
 
-    const isLoading: boolean = status === 'loading';
-    const imageRef: React.MutableRefObject<HTMLInputElement | null> = useRef<HTMLInputElement | null>(null);
-    const [profileData, setProfileData] = useState<ProfileFormSchema>({
-        name: (myProfile?.userId as IUser)?.name || '',
-        phone: (myProfile?.userId as IUser)?.phone || '',
-        address: (myProfile?.addressId as IAddress)?.address || '',
-        city: (myProfile?.addressId as IAddress)?.city || '',
-        country: (myProfile?.addressId as IAddress)?.country || '',
-        image: myProfile?.imageUrl || '',
-    });
+    useEffect(() => {
+        if (!myProfile) return;
+        const synced = getInitialProfileState(myProfile, authData);
+        setProfileData((prev) => ({
+            ...synced,
+            image: selectedProfilePicture || synced.image || prev.image,
+        }));
+    }, [myProfile, authData, selectedProfilePicture]);
+
+    const baselineData = useMemo(() => getInitialProfileState(myProfile, authData), [myProfile, authData]);
+
+    const hasUnsavedChanges =
+        Boolean(selectedProfilePicture) ||
+        profileData.name !== baselineData.name ||
+        String(profileData.phone) !== String(baselineData.phone) ||
+        profileData.address !== baselineData.address ||
+        profileData.city !== baselineData.city ||
+        profileData.country !== baselineData.country;
+
+    const readinessFields = [
+        { label: 'Full Name', done: Boolean(profileData.name.trim()) },
+        { label: 'Phone', done: Boolean(String(profileData.phone).trim()) },
+        { label: 'Street Address', done: Boolean(profileData.address.trim()) },
+        { label: 'City', done: Boolean(profileData.city.trim()) },
+        { label: 'Country', done: Boolean(profileData.country.trim()) },
+    ];
+    const completedCount = readinessFields.filter((f) => f.done).length;
+    const isProfileIncomplete = completedCount < readinessFields.length;
 
     const fileChangeHandler = (e: ChangeEvent<HTMLInputElement>): void => {
-        const file: File | undefined = e.target.files?.[0];
+        const file = e.target.files?.[0];
         if (!file) return;
 
-        // Validate file type
-        const requiredFileType: string = 'image';
-        const isValid: boolean = checkFileType(file, requiredFileType);
-        if (!isValid) {
-            hotToastMessage(`Please select a valid ${requiredFileType} file.`, 'error');
+        if (!checkFileType(file, 'image')) {
+            hotToastMessage('Please select a valid image file.', 'error');
             return;
         }
 
-        const reader: FileReader = new FileReader();
+        const reader = new FileReader();
         reader.onloadend = () => {
             const result = reader.result as string;
             setSelectedProfilePicture(result);
-            setProfileData((prevData) => ({
-                ...prevData,
-                image: result,
-            }));
+            setProfileData((prev) => ({ ...prev, image: result }));
+            setErrors((prev) => ({ ...prev, image: undefined }));
         };
         reader.readAsDataURL(file);
     };
 
     const changeHandler = (e: ChangeEvent<HTMLInputElement>): void => {
         const { name, value } = e.target;
-        setProfileData({ ...profileData, [name]: value });
+        setProfileData((prev) => ({ ...prev, [name]: value }));
+        if (errors[name as keyof ProfileFormSchema]) {
+            setErrors((prev) => ({ ...prev, [name]: undefined }));
+        }
     };
 
-    const handleUpdateProfileButton = (e: FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
-        showConfirmation({
-            title: 'Do you want to update profile',
-            description: 'Are you sure?',
-            onAgree: () => updateProfileHandler(),
-            closeText: 'No',
-            okayText: 'Yes',
-        });
+    const handleDiscard = (): void => {
+        setSelectedProfilePicture('');
+        setProfileData(baselineData);
+        setErrors({});
     };
 
     const updateProfileHandler = async (): Promise<void> => {
         setErrors({});
 
-        const updateData = {
+        const validationPayload = {
             ...profileData,
-            phone: profileData.phone.toString(),
+            phone: String(profileData.phone).trim(),
+            image: profileData.image || undefined,
         };
-        const result = profileFromSchema.safeParse(updateData);
+        const result = profileFromSchema.safeParse(validationPayload);
 
         if (!result.success) {
             const fieldErrors = result.error.formErrors.fieldErrors;
-            setErrors(fieldErrors as Partial<ProfileFormSchema>);
+            setErrors({
+                name: fieldErrors.name?.[0],
+                phone: fieldErrors.phone?.[0],
+                address: fieldErrors.address?.[0],
+                city: fieldErrors.city?.[0],
+                country: fieldErrors.country?.[0],
+                image: fieldErrors.image?.[0],
+            });
             return;
         }
 
-        const response = await dispatch(updateUserProfile({ ...profileData, image: selectedProfilePicture }));
+        const response = await dispatch(
+            updateUserProfile({
+                ...profileData,
+                image: selectedProfilePicture,
+            }),
+        );
         if (response.meta.requestStatus === 'rejected') {
             hotToastMessage(response.payload as string, 'error');
             return;
@@ -106,195 +152,268 @@ const Profile: React.FC = () => {
         setSelectedProfilePicture('');
     };
 
-    const isProfileIncomplete: boolean =
-        !profileData.name ||
-        !profileData.city ||
-        !profileData.address ||
-        !profileData.country ||
-        !profileData.phone;
+    const handleUpdateProfileButton = (e: FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        showConfirmation({
+            title: 'Save profile changes?',
+            description: 'Your delivery address and contact info will be updated for future orders.',
+            onAgree: updateProfileHandler,
+            closeText: 'Cancel',
+            okayText: 'Save Changes',
+        });
+    };
+
+    const displayInitial = (profileData.name?.[0] || authData?.name?.[0] || 'U').toUpperCase();
+    const locationLine = [profileData.city, profileData.country].filter(Boolean).join(', ');
 
     return (
-        <form onSubmit={handleUpdateProfileButton} className=" mx-auto my-5">
-            {/* Warning message */}
+        <div className="py-8 lg:py-10 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+                <div>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-orange-600">
+                        Account &amp; Delivery
+                    </p>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-1">
+                        Your Profile
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">
+                        Manage your contact details and default address for faster checkout.
+                    </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <Link
+                        to="/orders"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors"
+                    >
+                        <LocalMallOutlinedIcon sx={{ fontSize: 16 }} />
+                        Order History
+                    </Link>
+                    <Link
+                        to="/"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-orange-600 transition-colors"
+                    >
+                        Order Food
+                        <ArrowForwardIcon sx={{ fontSize: 15 }} />
+                    </Link>
+                </div>
+            </div>
+
             {isProfileIncomplete && (
-                <Alert severity="warning" className="mb-4">
-                    Fill all the profile details before making orders.
-                </Alert>
+                <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-950">
+                    <WarningAmberOutlinedIcon className="text-amber-600 shrink-0 mt-0.5" fontSize="small" />
+                    <div className="text-xs sm:text-sm">
+                        <p className="font-bold">Complete your delivery profile before ordering</p>
+                        <p className="text-amber-800 mt-0.5">
+                            Fill in your phone number and full street address so branches can fulfill and
+                            deliver your orders smoothly.
+                        </p>
+                    </div>
+                </div>
             )}
-            <div className="flex items-center justify-between">
-                <div className="flex gap-2 items-center">
-                    {/* Profile image */}
-                    <div className="flex flex-col items-center gap-2 relative">
-                        <Avatar
-                            sx={{
-                                width: 80,
-                                height: 80,
-                                md: { width: 112, height: 112 },
-                            }}
-                            src={profileData.image || '/broken-image.jpg'}
-                        />
-                        {/* Overlay for hover effect */}
-                        <Box
-                            sx={{
-                                position: 'absolute',
-                                top: 0,
-                                left: 0,
-                                width: '100%',
-                                height: '100%',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                                borderRadius: '50%',
-                                opacity: 0,
-                                transition: 'opacity 0.3s',
-                                '&:hover': {
-                                    opacity: 1,
-                                },
-                            }}
-                        >
-                            <input
-                                type="file"
-                                ref={imageRef}
-                                accept="image/*"
-                                onChange={fileChangeHandler}
-                                className="hidden bg-inherit"
-                            />
 
-                            <Add
-                                className="hover:cursor-pointer text-white w-10 h-10"
-                                onClick={() => imageRef.current?.click()}
-                            />
-                        </Box>
-                        {errors && <Typography className="text-sm text-red-500">{errors.image}</Typography>}
-                    </div>
-                    {/* Name */}
-                    <div>
-                        <input
-                            type="text"
-                            placeholder="update your name"
-                            name="name"
-                            value={profileData.name}
-                            onChange={changeHandler}
-                            className="h-8 font-bold outline-none border-none"
-                        />
-                        {errors && <Typography className="text-sm text-red-500">{errors.name}</Typography>}
-                    </div>
-                </div>
-            </div>
-            {/* Email */}
-            <Tooltip title="Cannot modify email field">
-                <div className="flex items-center gap-4 rounded-sm p-2 bg-gray-200">
-                    <Email className="text-gray-500" />
-                    <div className="w-full">
-                        <label>Email</label>
-                        <span className="w-full block text-gray-600 bg-transparent focus-visible:ring-0 focus-visible:border-transparent outline-none border-none">
-                            {authData && authData.email}
-                        </span>
-                    </div>
-                </div>
-            </Tooltip>
+            <form
+                onSubmit={handleUpdateProfileButton}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+            >
+                <ProfileIdentityRail
+                    profileData={profileData}
+                    email={authData?.email}
+                    imageError={errors.image}
+                    imageRef={imageRef}
+                    onFileChange={fileChangeHandler}
+                    readinessFields={readinessFields}
+                    completedCount={completedCount}
+                    isProfileIncomplete={isProfileIncomplete}
+                    displayInitial={displayInitial}
+                    locationLine={locationLine}
+                />
 
-            <div className="grid md:grid-cols-4 md:gap-2 gap-3 my-10">
-                {/* Phone */}
-                <div>
-                    <div className="flex items-center gap-4 rounded-sm p-2 bg-gray-200">
-                        <Phone className="text-gray-500" />
-                        <div className="w-full">
-                            <label>
-                                Phone
-                                <Tooltip title="Clilck to modify 'Phone'">
-                                    <input
-                                        name="phone"
-                                        placeholder="update your phone"
-                                        value={profileData.phone}
-                                        onChange={changeHandler}
-                                        className="w-full text-gray-600 bg-transparent focus-visible:ring-0 focus-visible:border-transparent outline-none border-none"
-                                    />
-                                </Tooltip>
-                            </label>
+                <div className="lg:col-span-8 space-y-6">
+                    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
+                        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+                            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                                <PersonOutlineOutlinedIcon fontSize="small" />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">Personal Details</h3>
+                                <p className="text-xs text-slate-500">
+                                    Used to identify your pickup &amp; delivery orders.
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                    {errors && <Typography className="text-sm text-red-500">{errors.phone}</Typography>}
-                </div>
-                {/* Address */}
-                <div>
-                    <div className="flex items-center gap-4 rounded-sm p-2 bg-gray-200">
-                        <LocationOn className="text-gray-500" />
-                        <div className="w-full">
-                            <label>
-                                Address{' '}
-                                <Tooltip title="Clilck to modify the 'Address'">
-                                    <input
-                                        name="address"
-                                        id="address"
-                                        placeholder="update your address"
-                                        value={profileData.address}
-                                        onChange={changeHandler}
-                                        className="w-full text-gray-600 bg-transparent focus-visible:ring-0 focus-visible:border-transparent outline-none border-none"
-                                    />
-                                </Tooltip>
-                            </label>
-                        </div>
-                    </div>
-                    {errors && <Typography className="text-sm text-red-500">{errors.address}</Typography>}
-                </div>
-                {/* City */}
-                <div>
-                    <div className="flex items-center gap-4 rounded-sm p-2 bg-gray-200">
-                        <LocationSearching className="text-gray-500" />
-                        <div className="w-full">
-                            <label>
-                                City
-                                <Tooltip title="Clilck to modify the 'city'">
-                                    <input
-                                        name="city"
-                                        placeholder="update your city"
-                                        value={profileData.city}
-                                        onChange={changeHandler}
-                                        className="w-full text-gray-600 bg-transparent focus-visible:ring-0 focus-visible:border-transparent outline-none border-none"
-                                    />
-                                </Tooltip>
-                            </label>
-                        </div>
-                    </div>
-                    {errors && <Typography className="text-sm text-red-500">{errors.city}</Typography>}
-                </div>
-                {/* Country */}
-                <div>
-                    <div className="flex items-center gap-4 rounded-sm p-2 bg-gray-200">
-                        <Flag className="text-gray-500" />
-                        <div className="w-full">
-                            <label>
-                                Country
-                                <Tooltip title="Clilck to modify the 'country'">
-                                    <input
-                                        name="country"
-                                        placeholder="update your country"
-                                        value={profileData.country}
-                                        onChange={changeHandler}
-                                        className="w-full text-gray-600 bg-transparent focus-visible:ring-0 focus-visible:border-transparent outline-none border-none"
-                                    />
-                                </Tooltip>
-                            </label>
-                        </div>
-                    </div>
-                    {errors && <Typography className="text-sm text-red-500">{errors.country}</Typography>}
-                </div>
-            </div>
 
-            <div className="text-center">
-                <CustomButton type="submit" disabled={isLoading} className="w-2/6">
-                    {isLoading ? (
-                        <label className="flex items-center gap-4">
-                            updating... <LoaderCircle />
-                        </label>
-                    ) : (
-                        'Update'
-                    )}
-                </CustomButton>
-            </div>
-        </form>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label
+                                    htmlFor="profile-name"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Full Name
+                                </label>
+                                <input
+                                    id="profile-name"
+                                    type="text"
+                                    name="name"
+                                    value={profileData.name}
+                                    onChange={changeHandler}
+                                    placeholder="Enter your full name"
+                                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all"
+                                />
+                                {errors.name && <p className="text-xs text-rose-600 mt-1.5">{errors.name}</p>}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="profile-phone"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Phone Number
+                                </label>
+                                <input
+                                    id="profile-phone"
+                                    type="tel"
+                                    name="phone"
+                                    value={profileData.phone}
+                                    onChange={changeHandler}
+                                    placeholder="10-digit mobile number"
+                                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all"
+                                />
+                                {errors.phone && (
+                                    <p className="text-xs text-rose-600 mt-1.5">{errors.phone}</p>
+                                )}
+                            </div>
+
+                            <div className="sm:col-span-2">
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Email Address
+                                </label>
+                                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-500">
+                                    <span className="truncate">{authData?.email || '—'}</span>
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 shrink-0">
+                                        <LockOutlinedIcon sx={{ fontSize: 14 }} />
+                                        Sign-in Email
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
+                        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+                            <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                                <LocalShippingOutlinedIcon fontSize="small" />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">Delivery Address</h3>
+                                <p className="text-xs text-slate-500">
+                                    Pre-filled automatically when placing orders at any branch.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div className="sm:col-span-2">
+                                <label
+                                    htmlFor="profile-address"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Street / House Address
+                                </label>
+                                <input
+                                    id="profile-address"
+                                    type="text"
+                                    name="address"
+                                    value={profileData.address}
+                                    onChange={changeHandler}
+                                    placeholder="Apartment, street name, landmark"
+                                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all"
+                                />
+                                {errors.address && (
+                                    <p className="text-xs text-rose-600 mt-1.5">{errors.address}</p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="profile-city"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    City
+                                </label>
+                                <input
+                                    id="profile-city"
+                                    type="text"
+                                    name="city"
+                                    value={profileData.city}
+                                    onChange={changeHandler}
+                                    placeholder="e.g. Bengaluru"
+                                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all"
+                                />
+                                {errors.city && <p className="text-xs text-rose-600 mt-1.5">{errors.city}</p>}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="profile-country"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Country
+                                </label>
+                                <input
+                                    id="profile-country"
+                                    type="text"
+                                    name="country"
+                                    value={profileData.country}
+                                    onChange={changeHandler}
+                                    placeholder="e.g. India"
+                                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all"
+                                />
+                                {errors.country && (
+                                    <p className="text-xs text-rose-600 mt-1.5">{errors.country}</p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <span className="text-xs text-slate-500">
+                                {hasUnsavedChanges
+                                    ? 'You have unsaved changes.'
+                                    : 'All profile details are up to date.'}
+                            </span>
+
+                            <div className="flex items-center gap-3">
+                                {hasUnsavedChanges && (
+                                    <button
+                                        type="button"
+                                        onClick={handleDiscard}
+                                        disabled={isLoading}
+                                        className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                                    >
+                                        Discard
+                                    </button>
+                                )}
+
+                                <button
+                                    type="submit"
+                                    disabled={isLoading}
+                                    className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-orange-600 transition-colors disabled:opacity-60 min-w-[140px]"
+                                >
+                                    {isLoading ? (
+                                        <>
+                                            <CircularProgress size={14} color="inherit" />
+                                            Saving...
+                                        </>
+                                    ) : (
+                                        'Save Changes'
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </form>
+        </div>
     );
 };
 
