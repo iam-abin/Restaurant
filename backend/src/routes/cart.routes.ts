@@ -8,7 +8,7 @@ import {
     updateCartRequestBodyValidator,
 } from '../utils';
 import { CartController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 
 const cartController = container.resolve(CartController);
 const router: Router = express.Router();
@@ -16,7 +16,7 @@ const router: Router = express.Router();
 router.post(
     '/',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CART_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     addToCartRequestBodyValidator,
     validateRequest,
@@ -26,7 +26,7 @@ router.post(
 router.get(
     '/:restaurantId',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CART_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     mongoIdParamsValidator('restaurantId'),
     paginationValidator,
@@ -37,7 +37,7 @@ router.get(
 router.patch(
     '/quantity/:cartItemId',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CART_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     mongoIdParamsValidator('cartItemId'),
     updateCartRequestBodyValidator,
@@ -48,7 +48,7 @@ router.patch(
 router.delete(
     '/',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CART_DELETE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     cartController.removeCartItems,
 );
@@ -56,7 +56,7 @@ router.delete(
 router.delete(
     '/:cartItemId',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CART_DELETE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     mongoIdParamsValidator('cartItemId'),
     validateRequest,

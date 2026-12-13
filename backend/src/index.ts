@@ -1,13 +1,17 @@
+import 'reflect-metadata';
+import { container } from 'tsyringe';
 import { appConfig } from './config/app-config';
 import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
+import { RbacService } from './services';
 import { winstonLogError } from './utils';
 
 const PORT: number = appConfig.PORT;
 (async () => {
     await connectDb();
     await connectRedis();
+    await container.resolve(RbacService).seedRolesAndPermissions();
     app.listen(PORT, (): void => {
         // eslint-disable-next-line no-console
         console.log(`Server is listening on port ${PORT}...🚀. Access by using ${appConfig.SERVER_URL}`);

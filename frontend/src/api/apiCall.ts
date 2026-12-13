@@ -13,7 +13,12 @@ const makeApiCall = async <T>(
 ): Promise<IResponse<T>> => {
     try {
         const config = isFileUpload ? { headers: { 'Content-Type': 'multipart/form-data' } } : {};
-        const response = await axiosInstance[method](url, data, config);
+        const response =
+            method === 'get'
+                ? await axiosInstance.get(url, { ...config, params: data })
+                : method === 'delete'
+                  ? await axiosInstance.delete(url, { ...config, data })
+                  : await axiosInstance[method](url, data, config);
         return response.data;
     } catch (error: unknown) {
         if (error instanceof AxiosError && error.response?.data) {

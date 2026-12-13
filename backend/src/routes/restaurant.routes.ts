@@ -9,7 +9,7 @@ import {
     searchFilterRestaurantValidator,
 } from '../utils';
 import { RestaurantController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 
 const restaurantController = container.resolve(RestaurantController);
 const router: Router = express.Router();
@@ -17,7 +17,7 @@ const router: Router = express.Router();
 router.get(
     '/',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.BRANCH_READ_OWN),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     restaurantController.getMyRestaurant,
 );
@@ -25,7 +25,7 @@ router.get(
 router.get(
     '/restaurants',
     checkCurrentUser,
-    auth(UserRole.ADMIN),
+    auth(PERMISSIONS.BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     paginationValidator,
     validateRequest,
@@ -34,6 +34,8 @@ router.get(
 
 router.get(
     '/search',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     searchRequestQueryValidator,
     validateRequest,
@@ -60,7 +62,7 @@ router.get(
 router.patch(
     '/',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.BRANCH_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
     restaurantUpdateValidator,

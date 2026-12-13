@@ -8,11 +8,13 @@ export const AuthenticatedUser = ({ children }: { children: React.ReactNode }) =
     const authData: IUser | null = useAppSelector((state) => state.authReducer.authData);
     const CURRENT_USER_ROLE = authData?.role;
     if (authData && authData.isVerified) {
-        const redirectPath = checkRole(UserRole.ADMIN, CURRENT_USER_ROLE)
-            ? '/admin'
-            : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE)
-              ? '/restaurant'
-              : '/';
+        const redirectPath =
+            checkRole(UserRole.SUPER_ADMIN, CURRENT_USER_ROLE) || checkRole(UserRole.ADMIN, CURRENT_USER_ROLE)
+                ? '/admin'
+                : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE) ||
+                    checkRole(UserRole.BRANCH_ADMIN, CURRENT_USER_ROLE)
+                  ? '/restaurant'
+                  : '/';
         return <Navigate to={redirectPath} replace />;
     }
     return children;

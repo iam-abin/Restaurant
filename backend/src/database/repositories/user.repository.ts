@@ -56,4 +56,37 @@ export class UserRepository {
 
         return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
     };
+
+    findUsersForRbac = async (search?: string, role?: string): Promise<IUser[]> => {
+        const filter: Record<string, unknown> = {};
+        if (role) {
+            filter.role = role;
+        }
+        if (search && search.trim()) {
+            const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            filter.$or = [{ name: regex }, { email: regex }];
+        }
+
+        return UserModel.find(filter)
+            .select(['-password', '-createdAt', '-updatedAt', '-__v'])
+            .sort({ role: 1, name: 1 })
+            .limit(100)
+            .lean<IUser[]>();
+    };
+
+    migrateLegacyRolesAndBackfillRoleIds = async (roleIdByName: Map<string, string>): Promise<void> => {
+        // Migrate legacy 'restaurant' role to 'branchAdmin' if any exist in DB
+        await UserModel.updateMany(
+            { role: 'restaurant' as unknown as string },
+            { $set: { role: 'branchAdmin' } },
+        );
+
+        for (const [roleName, roleId] of roleIdByName.entries()) {
+            await UserModel.updateMany(
+                { role: roleName, $or: [{ roleId: { $exists: false } }, { roleId: null }] },
+                { $set: { roleId } },
+            );
+        }
+    };
 }

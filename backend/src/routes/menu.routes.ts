@@ -8,7 +8,7 @@ import {
     paginationValidator,
 } from '../utils';
 import { MenuController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 
 const menuController = container.resolve(MenuController);
 const router: Router = express.Router();
@@ -16,7 +16,7 @@ const router: Router = express.Router();
 router.post(
     '/',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.MENU_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
     addMenuRequestBodyValidator,
@@ -46,7 +46,7 @@ router.get(
 router.patch(
     '/:menuItemId',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.MENU_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
     mongoIdParamsValidator('menuItemId'),
@@ -57,6 +57,8 @@ router.patch(
 
 router.patch(
     '/close-open/:menuItemId',
+    checkCurrentUser,
+    auth(PERMISSIONS.MENU_TOGGLE_STATUS),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     mongoIdParamsValidator('menuItemId'),
     validateRequest,

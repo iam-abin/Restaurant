@@ -7,4 +7,5 @@ export * from './order.service';
 export * from './otp.service';
 export * from './profile.service';
 export * from './rating.service';
+export * from './rbac.service';
 export * from './restaurant.service';

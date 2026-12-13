@@ -11,6 +11,7 @@ import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
+import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import { checkRole, isActiveLink } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
 import { INavItems } from '../../types/navbar';
@@ -35,7 +36,8 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
     const naivgate: NavigateFunction = useNavigate();
     const dispatch = useAppDispatch();
 
-    const isAdmin: boolean = checkRole(UserRole.ADMIN, currentUser?.role);
+    const isSuperAdmin: boolean = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
+    const isAdmin: boolean = isSuperAdmin || checkRole(UserRole.ADMIN, currentUser?.role);
     const isRestaurant: boolean = checkRole(UserRole.RESTAURANT, currentUser?.role);
     const isUser: boolean = checkRole(UserRole.USER, currentUser?.role);
 
@@ -82,6 +84,12 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
             to: '/admin/restaurants',
             value: 'Restaurants',
             icon: <RestaurantOutlinedIcon />,
+        },
+        isSuperAdmin && {
+            name: 'Roles & Permissions',
+            to: '/admin/roles-permissions',
+            value: 'Roles & Permissions',
+            icon: <SecurityOutlinedIcon />,
         },
 
         // User

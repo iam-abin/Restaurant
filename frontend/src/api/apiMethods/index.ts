@@ -6,4 +6,5 @@ export * from './menu';
 export * from './order';
 export * from './profile';
 export * from './rating';
+export * from './rbac';
 export * from './restaurant';

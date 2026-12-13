@@ -6,4 +6,5 @@ export * from './menu';
 export * from './order';
 export * from './profile';
 export * from './rating';
+export { default as rbacApiUrls } from './rbac';
 export * from './restaurant';

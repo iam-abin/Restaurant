@@ -26,13 +26,16 @@ const Auth: React.FC = () => {
     const location = useLocation();
 
     const isRestaurantPage: boolean = getRoleFromPath(UserRole.RESTAURANT, location);
-    const isAdminPage: boolean = getRoleFromPath(UserRole.ADMIN, location);
+    const isSuperAdminPage: boolean = location.pathname.includes('super-admin');
+    const isAdminPage: boolean = isSuperAdminPage || getRoleFromPath(UserRole.ADMIN, location);
 
     const role: UserRole = isRestaurantPage
         ? UserRole.RESTAURANT
-        : isAdminPage
-          ? UserRole.ADMIN
-          : UserRole.USER;
+        : isSuperAdminPage
+          ? UserRole.SUPER_ADMIN
+          : isAdminPage
+            ? UserRole.ADMIN
+            : UserRole.USER;
 
     const [input, setInput] = useState<ISignup>({
         name: '',

@@ -17,7 +17,7 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     DB_NAME: process.env.DB_NAME!,
     MONGO_URI: process.env.MONGODB_CONNECTION_STRING!,
     REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
-    NODE_ENVIRONMENT: process.env.NODE_ENV as NodeEnvironment,
+    NODE_ENVIRONMENT: (process.env.NODE_ENV as NodeEnvironment) || NodeEnvironment.PRODUCTION,
     API_PREFIX: '/api/v1',
     LOG_FILE_PATH: 'error.log',
     JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET!,

@@ -20,11 +20,13 @@ export const RoleProtectedRoute: React.FC<RoleProtectedRouteProps> = ({ children
     const CURRENT_USER_ROLE: UserRole = authData?.role;
     if (authData && allowedRoles?.length && !allowedRoles.includes(CURRENT_USER_ROLE)) {
         // Redirect based on role
-        const redirectPath = checkRole(UserRole.ADMIN, CURRENT_USER_ROLE)
-            ? '/admin'
-            : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE)
-              ? '/restaurant'
-              : '/';
+        const redirectPath =
+            checkRole(UserRole.SUPER_ADMIN, CURRENT_USER_ROLE) || checkRole(UserRole.ADMIN, CURRENT_USER_ROLE)
+                ? '/admin'
+                : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE) ||
+                    checkRole(UserRole.BRANCH_ADMIN, CURRENT_USER_ROLE)
+                  ? '/restaurant'
+                  : '/';
         return <Navigate to={redirectPath} />;
     }
 

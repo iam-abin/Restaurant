@@ -17,6 +17,7 @@ import {
     orderRoutes,
     profileRoutes,
     ratingRoutes,
+    rbacRoutes,
     restaurantRoutes,
 } from './routes';
 import { appConfig } from './config/app-config';
@@ -65,6 +66,7 @@ app.use(`${appConfig.API_PREFIX}/menu`, menuRoutes);
 app.use(`${appConfig.API_PREFIX}/order`, orderRoutes);
 app.use(`${appConfig.API_PREFIX}/profile`, profileRoutes);
 app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
+app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

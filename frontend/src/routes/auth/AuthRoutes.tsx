@@ -33,6 +33,14 @@ const AuthRoutes = () => [
         ),
     },
     {
+        path: '/auth/super-admin',
+        element: (
+            <AuthenticatedUser>
+                <Auth />
+            </AuthenticatedUser>
+        ),
+    },
+    {
         path: '/forgot-password/email',
         element: (
             <AuthenticatedUser>

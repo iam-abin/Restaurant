@@ -2,7 +2,8 @@ import { body, ValidationChain } from 'express-validator';
 import { UserRole } from '../../types';
 import { validateAllowedFields } from './allowed-fields.validation';
 
-const ROLES: UserRole[] = [UserRole.ADMIN, UserRole.RESTAURANT, UserRole.USER];
+const SIGNIN_ROLES: UserRole[] = Object.values(UserRole);
+const SIGNUP_ROLES: UserRole[] = [UserRole.USER];
 
 const signinAllowedFields: string[] = ['email', 'password', 'role'];
 const signupAllowedFields: string[] = ['name', 'email', 'phone', 'password', 'role'];
@@ -27,8 +28,8 @@ export const signinRequestBodyValidator: ValidationChain[] = [
     body('role')
         .notEmpty()
         .withMessage('Role is required')
-        .isIn(ROLES)
-        .withMessage(`Role must be one of ${ROLES.join(', ')}`)
+        .isIn(SIGNIN_ROLES)
+        .withMessage(`Role must be one of ${SIGNIN_ROLES.join(', ')}`)
         .trim()
         .escape(),
     body('*').custom(validateAllowedFields(signinAllowedFields)),
@@ -73,8 +74,8 @@ export const signupRequestBodyValidator: ValidationChain[] = [
     body('role')
         .notEmpty()
         .withMessage('Role is required')
-        .isIn(ROLES)
-        .withMessage(`Role must be one of ${ROLES.join(', ')}`)
+        .isIn(SIGNUP_ROLES)
+        .withMessage(`Role must be one of ${SIGNUP_ROLES.join(', ')}`)
         .trim()
         .escape(),
     body('*').custom(validateAllowedFields(signupAllowedFields)),
@@ -91,8 +92,8 @@ export const googleAuthRequestBodyValidator = [
     body('role')
         .notEmpty()
         .withMessage('Role is required')
-        .isIn(ROLES)
-        .withMessage(`Role must be one of ${ROLES.join(', ')}`)
+        .isIn(SIGNUP_ROLES)
+        .withMessage(`Role must be one of ${SIGNUP_ROLES.join(', ')}`)
         .trim()
         .escape(),
     body('*').custom(validateAllowedFields(googleAuthAllowedFields)),

@@ -10,6 +10,7 @@ export interface IUser {
     password?: string;
     googleId?: string;
     role: UserRole;
+    roleId?: string;
     isBlocked: boolean;
     isVerified: boolean;
 }

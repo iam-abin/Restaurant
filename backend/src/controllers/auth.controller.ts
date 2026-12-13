@@ -12,6 +12,7 @@ import {
     CustomCookieOptions,
     IGoogleAuthCredential,
     TokenType,
+    IJwtPayload,
     ISigninData,
     ISignupData,
     IOtpTokenData,
@@ -140,7 +141,8 @@ export class AuthController {
 
     public blockUnblockUser = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.params;
-        const user: IUserDocument | null = await this.userService.updateBlockStatus(userId);
+        const { role: actorRole } = (req.currentUser ?? {}) as Partial<IJwtPayload>;
+        const user: IUserDocument | null = await this.userService.updateBlockStatus(userId, actorRole);
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse(`user ${user?.isBlocked ? 'blocked' : 'unBlocked'}  successfully`, user),
         );

@@ -16,6 +16,7 @@ import {
     OtpTokenRepository,
     ProfileRepository,
     RestaurantRepository,
+    RoleRepository,
     UserRepository,
 } from '../database/repositories';
 import { IOtpTokenDocument, IProfileDocument, IRestaurantDocument, IUserDocument } from '../database/models';
@@ -42,6 +43,7 @@ export class UserService {
         private readonly otpTokenRepository: OtpTokenRepository,
         private readonly profileRepository: ProfileRepository,
         private readonly restaurantRepository: RestaurantRepository,
+        private readonly roleRepository: RoleRepository,
     ) {}
 
     public signUp = async (userRegisterDto: ISignup): Promise<ISignupData | null> => {
@@ -92,8 +94,13 @@ export class UserService {
             // If the user is already verified, throw an error
             if (existingUser) throw new BadRequestError('User already exists');
 
+            const roleDoc = await this.roleRepository.findByName(userRegisterDto.role, session);
+            const userPayload: ISignup = roleDoc
+                ? { ...userRegisterDto, roleId: roleDoc._id.toString() }
+                : userRegisterDto;
+
             // Create a new user and generate OTP and send confirmation email
-            const user: IUserDocument = await this.userRepository.createUser(userRegisterDto, session);
+            const user: IUserDocument = await this.userRepository.createUser(userPayload, session);
             const otp: string = generateOtp();
             const otpResponse: IOtpTokenDocument = await this.otpTokenRepository.create(
                 { userId: user._id.toString(), otp },
@@ -114,20 +121,13 @@ export class UserService {
         if (user.googleId) throw new BadRequestError('use another way to login');
         if (user.role !== role) throw new BadRequestError('Role is not matching');
 
-        if (role === UserRole.ADMIN) {
-            if (email !== user.email || password !== existingUser.password)
-                throw new BadRequestError('Invalid email or password');
-        } else {
-            if (user.isBlocked) throw new ForbiddenError('You are a blocked user');
-            const isSamePassword: boolean = await comparePassword(password!, hashedPassword!);
-            if (!isSamePassword) throw new BadRequestError('Invalid email or password');
+        if (user.isBlocked) throw new ForbiddenError('You are a blocked user');
+        const isSamePassword: boolean = await comparePassword(password!, hashedPassword!);
+        if (!isSamePassword) throw new BadRequestError('Invalid email or password');
 
-            // Check if the user is verified
-            if (!user.isVerified) {
-                throw new ForbiddenError(
-                    'You are not verified yet. Pleas verify by signup again to get otp.',
-                );
-            }
+        // Check if the user is verified
+        if (!user.isVerified) {
+            throw new ForbiddenError('You are not verified yet. Pleas verify by signup again to get otp.');
         }
 
         const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingUser);
@@ -153,16 +153,22 @@ export class UserService {
                     googleId: sub,
                 };
 
+                const roleDoc = await this.roleRepository.findByName(role, session);
+
                 // Create a new user
                 const user: IUserDocument = await this.userRepository.createUser(
-                    { ...userData, isVerified: true },
+                    {
+                        ...userData,
+                        ...(roleDoc ? { roleId: roleDoc._id.toString() } : {}),
+                        isVerified: true,
+                    },
                     session,
                 );
 
                 const userId: string = user._id.toString();
                 if (user.role === UserRole.USER) {
                     await this.profileRepository.createProfile({ userId, imageUrl: picture }, session);
-                } else if (user.role === UserRole.RESTAURANT) {
+                } else if (user.role === UserRole.BRANCH_ADMIN) {
                     await this.restaurantRepository.createRestaurant(
                         { ownerId: userId, imageUrl: picture },
                         session,
@@ -179,7 +185,7 @@ export class UserService {
             if (existingUser.role !== role) throw new BadRequestError('Role is not matching');
             if (existingUser.isBlocked) throw new ForbiddenError('You are a blocked user');
 
-            if (role === UserRole.RESTAURANT) {
+            if (role === UserRole.BRANCH_ADMIN) {
                 const restaurant: IRestaurantDocument | null =
                     await this.restaurantRepository.findRestaurantByOwnerId(
                         existingUser._id.toString(),
@@ -227,9 +233,19 @@ export class UserService {
         return { jwtAccessToken };
     };
 
-    public updateBlockStatus = async (userId: string): Promise<IUserDocument | null> => {
+    public updateBlockStatus = async (
+        userId: string,
+        actorRole?: UserRole,
+    ): Promise<IUserDocument | null> => {
         const user: IUserDocument | null = await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
+
+        if (user.role === UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Cannot block or unblock a superAdmin account');
+        }
+        if (user.role === UserRole.ADMIN && actorRole && actorRole !== UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Only superAdmin can block or unblock an admin account');
+        }
 
         const userWithUpdatedBlockStatus: IUserDocument | null = await this.userRepository.updateUser(
             userId,

@@ -6,11 +6,12 @@ const MainLayout = lazy(() => import('../../layout/MainLayout'));
 const AdminDashboard = lazy(() => import('../../pages/admin/AdminDashboard'));
 const Users = lazy(() => import('../../pages/admin/UsersList'));
 const RestaurantsList = lazy(() => import('../../pages/admin/RestaurantsList'));
+const RolesPermissions = lazy(() => import('../../pages/admin/RolesPermissions'));
 
 const AdminRoutes = () => ({
     path: '/admin',
     element: (
-        <RoleProtectedRoute allowedRoles={[UserRole.ADMIN]}>
+        <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN]}>
             <MainLayout />
         </RoleProtectedRoute>
     ),
@@ -18,6 +19,14 @@ const AdminRoutes = () => ({
         { path: '', element: <AdminDashboard /> },
         { path: 'users', element: <Users /> },
         { path: 'restaurants', element: <RestaurantsList /> },
+        {
+            path: 'roles-permissions',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <RolesPermissions />
+                </RoleProtectedRoute>
+            ),
+        },
     ],
 });
 

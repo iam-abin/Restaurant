@@ -6,4 +6,5 @@ export * from './menu.controller';
 export * from './order.controller';
 export * from './profile.controller';
 export * from './rating.controller';
+export * from './rbac.controller';
 export * from './restaurant.controller';
