@@ -1,120 +1,62 @@
 import { Link, NavigateFunction, useLocation, useNavigate } from 'react-router';
 import Avatar from '@mui/material/Avatar';
 import LogoutIcon from '@mui/icons-material/Logout';
-import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
+import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import { IUser, UserRole } from '../../types';
-import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
-import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
-import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
-import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
-import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
-import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import { checkRole, isActiveLink } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
 import { INavItems } from '../../types/navbar';
-import { clearProfile, clearUserProfileList } from '../../redux/slice/profileSlice';
+import { clearProfile } from '../../redux/slice/profileSlice';
 import { clearMenus } from '../../redux/slice/menusSlice';
 import { clearCart } from '../../redux/slice/cartSlice';
-import { clearRestaurant, clearRestaurantList } from '../../redux/slice/restaurantSlice';
 import { clearOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
-import { clearAdminDashboard } from '../../redux/slice/dashboardSlice';
 import { logoutUser } from '../../redux/thunk/authThunk';
-import { clearRestaurantOrdersList } from '../../redux/slice/orderSlice';
 
 interface INavBarProps {
-    currentUser: IUser;
+    currentUser: IUser | null;
 }
 
 const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
     const { showConfirmation } = useConfirmationContext();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
-    const { restaurantData } = useAppSelector((store) => store.restaurantReducer);
     const location = useLocation();
-    const naivgate: NavigateFunction = useNavigate();
+    const navigate: NavigateFunction = useNavigate();
     const dispatch = useAppDispatch();
 
-    const isSuperAdmin: boolean = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
-    const isAdmin: boolean = isSuperAdmin || checkRole(UserRole.ADMIN, currentUser?.role);
-    const isRestaurant: boolean = checkRole(UserRole.RESTAURANT, currentUser?.role);
-    const isUser: boolean = checkRole(UserRole.USER, currentUser?.role);
-
-    const doCleanUp = (): void => {
-        if (isUser) {
-            dispatch(clearProfile());
-            dispatch(clearMenus());
-            dispatch(clearCart());
-            dispatch(clearOtpTokenTimer());
-        }
-
-        if (isRestaurant) {
-            dispatch(clearRestaurant());
-            dispatch(clearMenus());
-            dispatch(clearRestaurantOrdersList());
-            dispatch(clearOtpTokenTimer());
-        }
-
-        if (isAdmin) {
-            dispatch(clearAdminDashboard());
-            dispatch(clearUserProfileList());
-            dispatch(clearRestaurantList());
-        }
-        dispatch(clearOtpTokenTimer());
-    };
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
+    const isAdmin = isSuperAdmin || checkRole(UserRole.ADMIN, currentUser?.role);
+    const isBranchStaff =
+        checkRole(UserRole.BRANCH_ADMIN, currentUser?.role) ||
+        checkRole(UserRole.BRANCH_EXECUTIVE, currentUser?.role) ||
+        checkRole(UserRole.RESTAURANT, currentUser?.role);
+    const isUser = checkRole(UserRole.USER, currentUser?.role);
 
     const handleLogout = async (): Promise<void> => {
         const response = await dispatch(logoutUser());
-        // cleanup states
-        doCleanUp();
-        // Check if the action was rejected
+        dispatch(clearProfile());
+        dispatch(clearMenus());
+        dispatch(clearCart());
+        dispatch(clearOtpTokenTimer());
         if (response.meta.requestStatus !== 'rejected') {
-            naivgate('/auth');
+            navigate('/auth');
         }
     };
 
     const navItems: INavItems[] = [
-        // Common
         { name: 'Home', to: '/', value: 'Home', icon: <HomeOutlinedIcon /> },
-        // Admin
-        isAdmin && { name: 'Users', to: '/admin/users', value: 'Users', icon: <PeopleOutlineOutlinedIcon /> },
-        isAdmin && {
-            name: 'Restaurants',
-            to: '/admin/restaurants',
-            value: 'Restaurants',
-            icon: <RestaurantOutlinedIcon />,
-        },
-        isSuperAdmin && {
-            name: 'Roles & Permissions',
-            to: '/admin/roles-permissions',
-            value: 'Roles & Permissions',
-            icon: <SecurityOutlinedIcon />,
-        },
-
-        // User
-        isUser && { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
-        isUser && { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
-        // Restaurant
-        isRestaurant && {
-            name: 'Profile',
-            to: '/restaurant/details',
-            value: 'Profile',
-            icon: <RestaurantOutlinedIcon />,
-        },
-        isRestaurant && {
-            name: 'Menu',
-            to: '/restaurant/menu',
-            value: 'Menu',
-            icon: <MenuBookOutlinedIcon />,
-        },
-        isRestaurant && {
-            name: 'Orders',
-            to: '/restaurant/orders',
-            value: 'Orders',
-            icon: <HomeOutlinedIcon />,
-        },
-    ].filter(Boolean) as INavItems[]; // Cast to INavItems[] after filtering out false values
+        ...(isUser
+            ? [
+                  { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
+                  { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
+              ]
+            : []),
+    ];
 
     const handleLogoutButton = (): void => {
         showConfirmation({
@@ -126,40 +68,107 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
         });
     };
 
-    return (
-        <div className="md:max-w-7xl px-3 md:mx-auto bg-white shadow-lg">
-            <div className="flex items-center justify-between h-14">
-                <Link to="/">
-                    <h1 className="font-bold md:font-extrabold text-2xl">Restaurant</h1>
-                </Link>
-                {/* Desktop Menu */}
-                <div className="hidden md:flex gap-10 items-center ">
-                    {navItems.map((item) => (
-                        <Link
-                            key={item.to}
-                            to={item.to}
-                            className={`flex items-center hover:text-orange-600 gap-2 ${isActiveLink(location, item.to)}`}
-                        >
-                            <span>{item.value}</span>
-                        </Link>
-                    ))}
+    const consoleRoute = isAdmin
+        ? '/admin'
+        : isBranchStaff
+          ? checkRole(UserRole.BRANCH_EXECUTIVE, currentUser?.role)
+              ? '/restaurant/orders'
+              : '/restaurant'
+          : null;
 
-                    <Avatar
-                        src={`${isUser ? myProfile?.imageUrl : isRestaurant ? restaurantData?.restaurant.imageUrl : '/broken-image.jpg'}`}
-                    />
-                    <LogoutIcon
-                        onClick={handleLogoutButton}
-                        className="hover:text-orange-700"
-                        style={{ cursor: 'pointer' }}
-                    />
-                </div>
-                {/* Mobile Menu */}
-                <div className="md:hidden">
-                    <MobileDrawer
-                        anchor="right"
-                        navItems={navItems}
-                        handleLogoutButton={handleLogoutButton}
-                    />
+    return (
+        <div className="bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 text-white">
+            <div className="max-w-7xl px-4 sm:px-6 lg:px-8 mx-auto">
+                <div className="flex items-center justify-between h-16">
+                    <Link to="/" className="flex items-center gap-2.5">
+                        <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/25">
+                            <StorefrontOutlinedIcon className="text-slate-950" fontSize="small" />
+                        </div>
+                        <span className="font-extrabold text-xl tracking-tight text-white">
+                            Restro<span className="text-amber-400">.</span>
+                        </span>
+                    </Link>
+
+                    {/* Desktop Navigation */}
+                    <div className="hidden md:flex gap-6 items-center">
+                        {navItems.map((item) => (
+                            <Link
+                                key={item.to}
+                                to={item.to}
+                                className={`text-sm font-medium transition-colors hover:text-amber-400 ${
+                                    isActiveLink(location, item.to) ? 'text-amber-400' : 'text-slate-300'
+                                }`}
+                            >
+                                {item.value}
+                            </Link>
+                        ))}
+
+                        {!currentUser ? (
+                            <div className="flex items-center gap-3">
+                                <Link
+                                    to="/auth/branch"
+                                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white border border-slate-700 hover:border-slate-500 transition-colors"
+                                >
+                                    Branch Portal
+                                </Link>
+                                <Link
+                                    to="/auth"
+                                    className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-orange-500/20 transition-all"
+                                >
+                                    Sign In / Order Now
+                                </Link>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-4">
+                                {consoleRoute && (
+                                    <Link
+                                        to={consoleRoute}
+                                        className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30 transition-colors"
+                                    >
+                                        Open Console
+                                    </Link>
+                                )}
+                                <Avatar
+                                    src={isUser ? myProfile?.imageUrl : undefined}
+                                    sx={{
+                                        width: 34,
+                                        height: 34,
+                                        bgcolor: '#f59e0b',
+                                        color: '#0f172a',
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {(currentUser.name?.[0] || 'U').toUpperCase()}
+                                </Avatar>
+                                <button
+                                    type="button"
+                                    onClick={handleLogoutButton}
+                                    className="text-slate-300 hover:text-rose-400 transition-colors"
+                                    aria-label="Logout"
+                                >
+                                    <LogoutIcon fontSize="small" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Mobile Menu */}
+                    <div className="md:hidden flex items-center gap-2">
+                        {!currentUser ? (
+                            <Link
+                                to="/auth"
+                                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
+                            >
+                                Sign In
+                            </Link>
+                        ) : (
+                            <MobileDrawer
+                                anchor="right"
+                                navItems={navItems}
+                                handleLogoutButton={handleLogoutButton}
+                            />
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

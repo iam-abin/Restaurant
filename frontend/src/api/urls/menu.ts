@@ -1,6 +1,24 @@
 const MENU_URL = '/menu';
 
 const menuApiUrls = {
+    publicShowcaseUrl: (options?: {
+        page?: number;
+        limit?: number;
+        search?: string;
+        categoryId?: string;
+        subCategoryId?: string;
+        featuredOnly?: boolean;
+    }) => {
+        const params = new URLSearchParams();
+        if (options?.page) params.set('page', String(options.page));
+        if (options?.limit) params.set('limit', String(options.limit));
+        if (options?.search) params.set('search', options.search);
+        if (options?.categoryId) params.set('categoryId', options.categoryId);
+        if (options?.subCategoryId) params.set('subCategoryId', options.subCategoryId);
+        if (options?.featuredOnly) params.set('featuredOnly', 'true');
+        const queryString = params.toString();
+        return `${MENU_URL}/catalog/showcase${queryString ? `?${queryString}` : ''}`;
+    },
     addMenuItemUrl: `${MENU_URL}`,
     getMenuItemUrl: (menuItemId: string) => `${MENU_URL}/${menuItemId}`,
     getMenuUrl: (restaurantId: string, page: number, limit?: number) =>

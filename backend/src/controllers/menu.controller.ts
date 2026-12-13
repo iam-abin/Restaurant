@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { createSuccessResponse } from '../utils';
 import { IMenuDocument } from '../database/models';
-import { CategoryService, GlobalProductService, MenuService } from '../services';
+import { CatalogShowcaseService, CategoryService, GlobalProductService, MenuService } from '../services';
 import { IJwtPayload, IMenu, Menu, MenuId, Pagination, RestaurantId } from '../types';
 import { DEFAULT_LIMIT_VALUE, DEFAULT_PAGE_VALUE, HTTP_STATUS_CODE } from '../constants';
 
@@ -12,6 +12,7 @@ export class MenuController {
         private readonly menuService: MenuService,
         private readonly globalProductService: GlobalProductService,
         private readonly categoryService: CategoryService,
+        private readonly catalogShowcaseService: CatalogShowcaseService,
     ) {}
 
     public addMenuItem = async (req: Request, res: Response): Promise<void> => {
@@ -211,6 +212,28 @@ export class MenuController {
             req.body as { name?: string; description?: string; parentId?: string | null; isActive?: boolean },
         );
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Category updated successfully', updated));
+    };
+
+    public getPublicCatalogShowcase = async (req: Request, res: Response): Promise<void> => {
+        const page = Number(req.query.page) || DEFAULT_PAGE_VALUE;
+        const limit = Number(req.query.limit) || DEFAULT_LIMIT_VALUE;
+        const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+        const categoryId = typeof req.query.categoryId === 'string' ? req.query.categoryId : undefined;
+        const subCategoryId =
+            typeof req.query.subCategoryId === 'string' ? req.query.subCategoryId : undefined;
+        const featuredOnly = req.query.featuredOnly === 'true';
+
+        const data = await this.catalogShowcaseService.getPublicCatalogShowcase({
+            page,
+            limit,
+            search,
+            categoryId,
+            subCategoryId,
+            featuredOnly,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Catalog showcase fetched successfully', data),
+        );
     };
 
     public toggleCategoryStatus = async (req: Request, res: Response): Promise<void> => {

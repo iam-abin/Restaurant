@@ -8,7 +8,19 @@ import {
     ICategorySummaryItem,
     ICategoryTreeItem,
     IMenu,
+    IPublicCatalogShowcaseResponse,
 } from '../../types';
+
+export const getPublicCatalogShowcaseApi = async (options?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    categoryId?: string;
+    subCategoryId?: string;
+    featuredOnly?: boolean;
+}): Promise<IResponse<IPublicCatalogShowcaseResponse>> => {
+    return makeApiCall<IPublicCatalogShowcaseResponse>('get', menuApiUrls.publicShowcaseUrl(options));
+};
 
 export const addMenuItemApi = async (data: Omit<IMenu, '_id'>): Promise<IResponse> => {
     return await makeApiCall('post', menuApiUrls.addMenuItemUrl, data);

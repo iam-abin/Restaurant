@@ -20,6 +20,15 @@ import { PERMISSIONS } from '../constants';
 const menuController = container.resolve(MenuController);
 const router: Router = express.Router();
 
+// Public storefront showcase (must be before '/:menuItemId')
+router.get(
+    '/catalog/showcase',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
+    adminProductsQueryValidator,
+    validateRequest,
+    menuController.getPublicCatalogShowcase,
+);
+
 // Super Admin global catalog routes (must be before '/:menuItemId')
 router.get(
     '/admin/products',

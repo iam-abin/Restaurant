@@ -83,6 +83,43 @@ export interface ICategoriesPaginatedResponse {
     };
 }
 
+export interface IPublicShowcaseBranch {
+    _id: string;
+    name: string;
+    city: string;
+    country: string;
+    deliveryTime: number;
+    imageUrl: string;
+}
+
+export interface IPublicShowcaseProduct {
+    _id: string;
+    name: string;
+    description: string;
+    price: number;
+    salePrice: number;
+    imageUrl: string;
+    cuisine: string;
+    categoryId?: string | null;
+    categoryName?: string | null;
+    subCategoryId?: string | null;
+    subCategoryName?: string | null;
+    featured: boolean;
+    availableBranchesCount: number;
+    availableBranches: IPublicShowcaseBranch[];
+}
+
+export interface IPublicCatalogShowcaseResponse {
+    products: IPublicShowcaseProduct[];
+    categories: ICategoryTreeItem[];
+    branches: IPublicShowcaseBranch[];
+    totalBranchesCount: number;
+    numberOfPages: number;
+    totalCount: number;
+    page: number;
+    limit: number;
+}
+
 export interface IAdminProductsSummary {
     totalProducts: number;
     globallyActive: number;

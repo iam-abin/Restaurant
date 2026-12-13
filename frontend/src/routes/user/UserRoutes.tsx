@@ -13,19 +13,57 @@ const PaymentSuccess = lazy(() => import('../../pages/user/PaymentSuccess'));
 
 const UserRoutes = () => ({
     path: '/',
-    element: (
-        <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
-            <MainLayout />
-        </RoleProtectedRoute>
-    ),
+    element: <MainLayout />,
     children: [
         { path: '/', element: <Landing /> },
-        { path: '/profile', element: <Profile /> },
-        { path: '/search/:searchText', element: <SearchResult /> },
-        { path: '/user/restaurant/:restaurantId', element: <RestaurantDetails /> },
-        { path: '/cart/:restaurantId', element: <Cart /> },
-        { path: '/orders', element: <OrdersUser /> },
-        { path: '/order/success', element: <PaymentSuccess /> },
+        {
+            path: '/profile',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <Profile />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: '/search/:searchText',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <SearchResult />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: '/user/restaurant/:restaurantId',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <RestaurantDetails />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: '/cart/:restaurantId',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <Cart />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: '/orders',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <OrdersUser />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: '/order/success',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <PaymentSuccess />
+                </RoleProtectedRoute>
+            ),
+        },
     ],
 });
 

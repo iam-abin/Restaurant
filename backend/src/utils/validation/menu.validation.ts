@@ -144,6 +144,7 @@ export const adminProductsQueryValidator: ValidationChain[] = [
         .optional({ values: 'falsy' })
         .isMongoId()
         .withMessage('subCategoryId must be a valid ID'),
+    query('featuredOnly').optional().isIn(['true', 'false']),
 ];
 
 export const adminProductBranchesQueryValidator: ValidationChain[] = [
