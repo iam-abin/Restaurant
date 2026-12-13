@@ -4,6 +4,9 @@ export interface IJwtPayload {
     userId: string;
     role: UserRole;
     userType?: AuthSubjectType;
+    userName?: string;
+    userEmail?: string;
+    branchId?: string;
 }
 
 // Enum for token types

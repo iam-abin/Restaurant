@@ -11,6 +11,7 @@ import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
@@ -55,6 +56,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
         title: 'RBAC & Staff Console',
         subtitle: 'Configure role permissions, user-level overrides, and company staff',
     },
+    '/admin/event-logs': {
+        title: 'Company Event Logs',
+        subtitle: 'Audit trail of all company user sign-ins and mutating actions',
+    },
 };
 
 const AdminLayout: React.FC = () => {
@@ -98,6 +103,13 @@ const AdminLayout: React.FC = () => {
                 label: 'Roles & Staff',
                 to: '/admin/roles-permissions',
                 icon: <SecurityOutlinedIcon fontSize="small" />,
+                section: 'Access Control',
+                superAdminOnly: true,
+            },
+            {
+                label: 'Event Logs',
+                to: '/admin/event-logs',
+                icon: <HistoryOutlinedIcon fontSize="small" />,
                 section: 'Access Control',
                 superAdminOnly: true,
             },

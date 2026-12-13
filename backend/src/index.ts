@@ -4,6 +4,7 @@ import { appConfig } from './config/app-config';
 import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
+import { EventLogRepository } from './database/repositories';
 import { RbacService } from './services';
 import { winstonLogError, winstonLogInfo } from './utils';
 
@@ -12,6 +13,7 @@ const PORT: number = appConfig.PORT;
     await connectDb();
     await connectRedis();
     await container.resolve(RbacService).seedRolesAndPermissions();
+    await container.resolve(EventLogRepository).ensureCollection();
     app.listen(PORT, (): void => {
         winstonLogInfo(`Server listening on port ${PORT} (${appConfig.SERVER_URL})`);
     });

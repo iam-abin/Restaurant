@@ -4,6 +4,7 @@ export * from './cart.repository';
 export * from './category.repository';
 export * from './company-user.repository';
 export * from './cuisine.repository';
+export * from './event-log.repository';
 export * from './menu.repository';
 export * from './order.repository';
 export * from './ordered-item.repository';

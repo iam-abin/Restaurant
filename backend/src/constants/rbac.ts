@@ -11,6 +11,9 @@ export const PERMISSIONS = Object.freeze({
     RBAC_READ: 'rbac:read',
     RBAC_MANAGE: 'rbac:manage',
 
+    // Audit / Event logs (superAdmin only)
+    EVENT_LOG_READ: 'event_log:read',
+
     // Branch / restaurant management
     BRANCH_CREATE: 'branch:create',
     BRANCH_READ: 'branch:read',
@@ -80,6 +83,7 @@ const ADMIN_EXCLUDED_PERMISSIONS: ReadonlySet<PermissionName> = new Set([
     PERMISSIONS.ADMIN_BLOCK,
     PERMISSIONS.RBAC_READ,
     PERMISSIONS.RBAC_MANAGE,
+    PERMISSIONS.EVENT_LOG_READ,
 ]);
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {

@@ -39,6 +39,11 @@ export const checkCurrentUser = async (req: Request, res: Response, next: NextFu
         req.currentUser = {
             ...payload,
             userType: isCompanyUser ? 'company' : 'customer',
+            userName: account.name,
+            userEmail: account.email,
+            ...(isCompanyUser && 'branchId' in account && account.branchId
+                ? { branchId: account.branchId.toString() }
+                : {}),
         };
 
         next();

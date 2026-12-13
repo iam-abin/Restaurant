@@ -137,7 +137,7 @@ const Profile: React.FC = () => {
         }));
     };
 
-    const updateProfileHandler = async (): Promise<void> => {
+    const validateProfileForm = (): boolean => {
         setErrors({});
 
         const validationPayload = {
@@ -149,21 +149,36 @@ const Profile: React.FC = () => {
 
         if (!result.success) {
             const fieldErrors = result.error.formErrors.fieldErrors;
-            setErrors({
+            const nextErrors = {
                 name: fieldErrors.name?.[0],
                 phone: fieldErrors.phone?.[0],
                 address: fieldErrors.address?.[0],
                 city: fieldErrors.city?.[0],
                 country: fieldErrors.country?.[0],
                 image: fieldErrors.image?.[0],
-            });
-            return;
+            };
+            setErrors(nextErrors);
+            const firstError = Object.values(nextErrors).find(Boolean);
+            if (firstError) {
+                hotToastMessage(firstError, 'error');
+            }
+            return false;
         }
+
+        return true;
+    };
+
+    const updateProfileHandler = async (): Promise<void> => {
+        if (!validateProfileForm()) return;
 
         const response = await dispatch(
             updateUserProfile({
-                ...profileData,
-                image: selectedProfilePicture,
+                name: profileData.name.trim(),
+                phone: String(profileData.phone).trim(),
+                address: profileData.address.trim(),
+                city: profileData.city.trim(),
+                country: profileData.country.trim(),
+                ...(selectedProfilePicture ? { image: selectedProfilePicture } : {}),
             }),
         );
         if (response.meta.requestStatus === 'rejected') {
@@ -176,6 +191,7 @@ const Profile: React.FC = () => {
 
     const handleUpdateProfileButton = (e: FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
+        if (!validateProfileForm()) return;
         showConfirmation({
             title: 'Save profile changes?',
             description: 'Your delivery address and contact info will be updated for future orders.',

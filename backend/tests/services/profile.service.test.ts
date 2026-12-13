@@ -4,12 +4,14 @@ import { ProfileService } from '../../src/services/profile.service';
 describe('ProfileService (SuperAdmin Customer Management)', () => {
     const createMocks = () => {
         const profileRepository = {
+            findProfileByUserId: jest.fn(),
             findCustomersAdminPaginated: jest.fn(),
             findCustomerAdminById: jest.fn(),
             findCustomerOrdersPaginated: jest.fn(),
             updateProfile: jest.fn(),
         };
         const addressRepository = {
+            findAddressByUserId: jest.fn(),
             updateAddress: jest.fn(),
         };
         const userRepository = {
@@ -96,5 +98,28 @@ describe('ProfileService (SuperAdmin Customer Management)', () => {
         expect(res.numberOfPages).toBe(2);
         expect(res.totalCount).toBe(7);
         expect(res.orders).toHaveLength(1);
+    });
+
+    test('getProfile reconciles and attaches existing addressId when profile lacks link', async () => {
+        const { service, profileRepository, addressRepository } = createMocks();
+        profileRepository.findProfileByUserId.mockResolvedValue({
+            _id: 'prof-1',
+            userId: { _id: 'c1', name: 'Abin', email: 'abin@example.com' },
+            addressId: null,
+        });
+        addressRepository.findAddressByUserId.mockResolvedValue({
+            _id: 'addr-1',
+            address: 'Usmanpura',
+            city: 'Navrangpura',
+            country: 'India',
+        });
+        profileRepository.updateProfile.mockResolvedValue({});
+
+        const profile = await service.getProfile('c1');
+
+        expect(profileRepository.updateProfile).toHaveBeenCalledWith('c1', { addressId: 'addr-1' });
+        expect(profile?.addressId).toEqual(
+            expect.objectContaining({ address: 'Usmanpura', city: 'Navrangpura', country: 'India' }),
+        );
     });
 });

@@ -122,9 +122,30 @@ export class ProfileRepository {
         updateData: Partial<IProfile>,
         session?: ClientSession,
     ): Promise<IProfileDocument | null> => {
-        return await ProfileModel.findOneAndUpdate({ userId }, updateData, { new: true, session }).populate([
-            'userId',
-            'addressId',
+        const fieldsToSet: Record<string, unknown> = {};
+        if (updateData.addressId) {
+            fieldsToSet.addressId = updateData.addressId;
+        }
+        if (updateData.imageUrl) {
+            fieldsToSet.imageUrl = updateData.imageUrl;
+        }
+
+        return await ProfileModel.findOneAndUpdate(
+            { userId },
+            {
+                $setOnInsert: { userId },
+                ...(Object.keys(fieldsToSet).length > 0 ? { $set: fieldsToSet } : {}),
+            },
+            { new: true, upsert: true, setDefaultsOnInsert: true, session },
+        ).populate([
+            {
+                path: 'userId',
+                select: 'name email phone',
+            },
+            {
+                path: 'addressId',
+                select: this.excludedFields,
+            },
         ]);
     };
 

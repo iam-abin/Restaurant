@@ -30,8 +30,31 @@ export class ProfileService {
     ) {}
 
     public getProfile = async (userId: string): Promise<IProfileDocument | null> => {
-        const profile: IProfileDocument | null = await this.profileRepository.findProfileByUserId(userId);
-        if (!profile) throw new NotFoundError('This profile does not exist');
+        let profile: IProfileDocument | null = await this.profileRepository.findProfileByUserId(userId);
+        const existingAddress = await this.addressRepository.findAddressByUserId(userId);
+
+        if (!profile) {
+            const customer = await this.userRepository.findUserById(userId);
+            if (!customer) throw new NotFoundError('This profile does not exist');
+
+            await this.profileRepository.updateProfile(userId, {
+                userId,
+                ...(existingAddress?._id ? { addressId: existingAddress._id.toString() } : {}),
+            });
+            profile = await this.profileRepository.findProfileByUserId(userId);
+            return profile;
+        }
+
+        if (!profile.addressId && existingAddress?._id) {
+            await this.profileRepository.updateProfile(userId, {
+                addressId: existingAddress._id.toString(),
+            });
+            return {
+                ...profile,
+                addressId: existingAddress,
+            } as IProfileDocument;
+        }
+
         return profile;
     };
 
@@ -87,9 +110,9 @@ export class ProfileService {
             const profile: IProfileDocument | null = await this.profileRepository.updateProfile(
                 userId,
                 {
-                    ...updateData,
-                    addressId: addressData?._id.toString(),
-                    imageUrl,
+                    userId,
+                    ...(addressData?._id ? { addressId: addressData._id.toString() } : {}),
+                    ...(imageUrl ? { imageUrl } : {}),
                 },
                 session,
             );
