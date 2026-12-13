@@ -1,5 +1,7 @@
 export * from './address.repository';
+export * from './branch-menu-override.repository';
 export * from './cart.repository';
+export * from './category.repository';
 export * from './company-user.repository';
 export * from './cuisine.repository';
 export * from './menu.repository';

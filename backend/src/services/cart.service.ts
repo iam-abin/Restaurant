@@ -1,6 +1,6 @@
 import { autoInjectable } from 'tsyringe';
 import { GetCartItemsByRestaurantIdParams, ICart, ICartItemsData } from '../types';
-import { CartRepository, MenuRepository } from '../database/repositories';
+import { BranchMenuOverrideRepository, CartRepository, MenuRepository } from '../database/repositories';
 import { ICartDocument, IMenuDocument, IUserDocument } from '../database/models';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
@@ -10,6 +10,7 @@ export class CartService {
     constructor(
         private readonly cartRepository: CartRepository,
         private readonly menuRepository: MenuRepository,
+        private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
     ) {}
 
     public createCartItem = async (
@@ -19,6 +20,18 @@ export class CartService {
         const { itemId, restaurantId } = cartData;
         const menuItem: IMenuDocument | null = await this.menuRepository.findMenuItemById(itemId);
         if (!menuItem) throw new NotFoundError('MenuItem not found');
+        if (menuItem.isClosed) {
+            throw new BadRequestError('This product is currently unavailable');
+        }
+        if (menuItem.isGlobal) {
+            const branchOverride = await this.branchMenuOverrideRepository.findOneByRestaurantAndMenu(
+                restaurantId,
+                itemId,
+            );
+            if (branchOverride?.isClosed) {
+                throw new BadRequestError('This product is currently unavailable at this branch');
+            }
+        }
         const cartItem: ICartDocument | null = await this.cartRepository.findCartItem(
             userId,
             restaurantId,

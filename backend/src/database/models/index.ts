@@ -1,5 +1,7 @@
 export * from './address.model';
+export * from './branch-menu-override.model';
 export * from './cart.model';
+export * from './category.model';
 export * from './company-user.model';
 export * from './cuisine.model';
 export * from './menu.model';

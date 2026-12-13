@@ -56,10 +56,13 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
 
             if (updatedMenuItem) {
                 hotToastMessage(updatedMenuItem.message, 'success');
+                const payload = updatedMenuItem.data as IMenu;
                 dispatch(
                     updateMenuItemCloseStatus({
                         menuItemId,
-                        isClosed: (updatedMenuItem.data as IMenu).isClosed,
+                        isClosed: payload.isClosed,
+                        branchDisabled: payload.branchDisabled,
+                        globalDisabled: payload.globalDisabled,
                     }),
                 );
             }
@@ -95,7 +98,27 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
 
                 <CardContent>
                     <Typography gutterBottom variant="h5" component="div">
-                        <h1 className="text-2xl font-bold text-gray-900">{menu?.name}</h1>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-2xl font-bold text-gray-900">{menu?.name}</h1>
+                            {menu.isGlobal && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                    HQ Catalog
+                                </span>
+                            )}
+                            {typeof menu.categoryId === 'object' && menu.categoryId?.name && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                    {menu.categoryId.name}
+                                    {typeof menu.subCategoryId === 'object' && menu.subCategoryId?.name
+                                        ? ` / ${menu.subCategoryId.name}`
+                                        : ''}
+                                </span>
+                            )}
+                            {menu.globalDisabled && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                                    Disabled by Super Admin
+                                </span>
+                            )}
+                        </div>
                     </Typography>
                     <Typography
                         component="p"
@@ -143,11 +166,19 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                         </CustomButton>
                     ) : isRestaurant ? (
                         <div className="sm:w-full flex gap-2 md:flex-col md:gap-3">
-                            <ToggleButton
-                                handleCloseOpenButton={() => handleCloseOpenButton(menu._id, menu.isClosed)}
-                                isClosed={menu.isClosed}
-                            />
-                            {isBranchManager && (
+                            {menu.globalDisabled ? (
+                                <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200 text-center">
+                                    Off Globally
+                                </span>
+                            ) : (
+                                <ToggleButton
+                                    handleCloseOpenButton={() =>
+                                        handleCloseOpenButton(menu._id, menu.isClosed)
+                                    }
+                                    isClosed={menu.isClosed}
+                                />
+                            )}
+                            {isBranchManager && !menu.isGlobal && (
                                 <CustomButton onClick={handleEditMenuOpen} className="sm:w-full">
                                     Edit
                                 </CustomButton>

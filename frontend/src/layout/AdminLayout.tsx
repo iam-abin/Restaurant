@@ -9,6 +9,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
+import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
@@ -46,6 +47,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
         title: 'Branches & Staff',
         subtitle: 'Add restaurant branches and manage branch admins and branch executives',
     },
+    '/admin/products': {
+        title: 'Global Products',
+        subtitle: 'Add catalog items for all branches and inspect per-branch availability',
+    },
     '/admin/roles-permissions': {
         title: 'RBAC & Staff Console',
         subtitle: 'Configure role permissions, user-level overrides, and company staff',
@@ -81,6 +86,13 @@ const AdminLayout: React.FC = () => {
                 to: '/admin/restaurants',
                 icon: <RestaurantOutlinedIcon fontSize="small" />,
                 section: 'Management',
+            },
+            {
+                label: 'Products',
+                to: '/admin/products',
+                icon: <FastfoodOutlinedIcon fontSize="small" />,
+                section: 'Management',
+                superAdminOnly: true,
             },
             {
                 label: 'Roles & Staff',
