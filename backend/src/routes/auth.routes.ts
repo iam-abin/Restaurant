@@ -12,25 +12,56 @@ import {
     mongoIdParamsValidator,
     googleAuthRequestBodyValidator,
 } from '../utils';
-import { validateRequest } from '../middlewares';
+import { rateLimiter, validateRequest } from '../middlewares';
 
 const authController = container.resolve(AuthController);
 const router: Router = express.Router();
 
-router.post('/signin', signinRequestBodyValidator, validateRequest, authController.signin);
+router.post(
+    '/signin',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
+    signinRequestBodyValidator,
+    validateRequest,
+    authController.signin,
+);
 
-router.post('/refresh', authController.refresh);
+router.post('/refresh', rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }), authController.refresh);
 
-router.post('/signup', signupRequestBodyValidator, validateRequest, authController.signup);
+router.post(
+    '/signup',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 }),
+    signupRequestBodyValidator,
+    validateRequest,
+    authController.signup,
+);
 
-router.post('/google', googleAuthRequestBodyValidator, validateRequest, authController.googleAuth);
+router.post(
+    '/google',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
+    googleAuthRequestBodyValidator,
+    validateRequest,
+    authController.googleAuth,
+);
 
-router.post('/verify/otp', verifyOtpRequestBodyValidator, validateRequest, authController.verifyOtp);
+router.post(
+    '/verify/otp',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 }),
+    verifyOtpRequestBodyValidator,
+    validateRequest,
+    authController.verifyOtp,
+);
 
-router.post('/resend-otp', resendOtpRequestBodyValidator, validateRequest, authController.resendOtp);
+router.post(
+    '/resend-otp',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 }),
+    resendOtpRequestBodyValidator,
+    validateRequest,
+    authController.resendOtp,
+);
 
 router.post(
     '/password/forgot',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 }),
     forgotPasswordRequestBodyValidator,
     validateRequest,
     authController.forgotPassword,
@@ -38,6 +69,7 @@ router.post(
 
 router.post(
     '/verify/reset-token',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     verifyTokenRequestBodyValidator,
     validateRequest,
     authController.verifyResetToken,
@@ -45,6 +77,7 @@ router.post(
 
 router.post(
     '/password/reset',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 }),
     resetPasswordRequestBodyValidator,
     validateRequest,
     authController.resetPassword,
@@ -52,11 +85,12 @@ router.post(
 
 router.patch(
     '/block-unblock/:userId',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     mongoIdParamsValidator('userId'),
     validateRequest,
     authController.blockUnblockUser,
 );
 
-router.post('/logout', authController.logout);
+router.post('/logout', rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }), authController.logout);
 
 export { router as authRoutes };

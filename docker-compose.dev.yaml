@@ -28,9 +28,21 @@ services:
         restart: always
         env_file:
             - ./backend/.env.development
+        environment:
+            - REDIS_URL=redis://redis:6379
         volumes:
             - ./backend:/app
             - /app/node_modules
+        depends_on:
+            - redis
+        networks:
+            - restaurant_network
+    redis:
+        image: redis:7-alpine
+        container_name: redis-container-dev
+        ports:
+            - 6379:6379
+        restart: always
         networks:
             - restaurant_network
 

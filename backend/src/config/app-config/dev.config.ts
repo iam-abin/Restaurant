@@ -16,6 +16,7 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     SERVER_URL: process.env.SERVER_URL! || `http://localhost:${PORT}`,
     DB_NAME: process.env.DB_NAME!,
     MONGO_URI: process.env.MONGODB_CONNECTION_STRING!,
+    REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
     NODE_ENVIRONMENT: process.env.NODE_ENV as NodeEnvironment,
     API_PREFIX: '/api/v1',
     LOG_FILE_PATH: 'error.log',
@@ -44,6 +45,6 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     PAYMENT_CANCEL_URL: `${DEFAULT_FRONTEND_URL}/cart`,
 });
 
-const optionalEnvVariables: string[] = ['PORT', 'FRONTEND_URLS', 'SERVER_URL'];
+const optionalEnvVariables: string[] = ['PORT', 'FRONTEND_URLS', 'SERVER_URL', 'REDIS_URL'];
 
 export { appConfig, optionalEnvVariables };

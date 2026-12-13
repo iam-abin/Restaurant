@@ -46,7 +46,7 @@ app.use(compression());
 app.use(cookieParser());
 if (!isProductionENV) app.use(morgan('dev'));
 
-app.use(rateLimiter);
+app.use(rateLimiter({ limit: 10000, perRoute: false }));
 
 // Webhook route: Use express.raw() to preserve the raw payload as a Buffer.
 // This is necessary for signature verification of Stripe webhooks.

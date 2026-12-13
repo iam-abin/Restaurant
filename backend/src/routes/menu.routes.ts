@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, multerUpload, validateRequest } from '../middlewares';
+import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
 import {
     addMenuRequestBodyValidator,
     updateMenuRequestBodyValidator,
@@ -17,6 +17,7 @@ router.post(
     '/',
     checkCurrentUser,
     auth(UserRole.RESTAURANT),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
     addMenuRequestBodyValidator,
     validateRequest,
@@ -26,6 +27,7 @@ router.post(
 router.get(
     '/:menuItemId',
     checkCurrentUser,
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     mongoIdParamsValidator('menuItemId'),
     validateRequest,
     menuController.getMenuItem,
@@ -34,6 +36,7 @@ router.get(
 router.get(
     '/restaurant/:restaurantId',
     checkCurrentUser,
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     mongoIdParamsValidator('restaurantId'),
     paginationValidator,
     validateRequest,
@@ -44,6 +47,7 @@ router.patch(
     '/:menuItemId',
     checkCurrentUser,
     auth(UserRole.RESTAURANT),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
     mongoIdParamsValidator('menuItemId'),
     updateMenuRequestBodyValidator,
@@ -53,6 +57,7 @@ router.patch(
 
 router.patch(
     '/close-open/:menuItemId',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     mongoIdParamsValidator('menuItemId'),
     validateRequest,
     menuController.closeOpenMenuItem,

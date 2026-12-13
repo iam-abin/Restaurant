@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, validateRequest } from '../middlewares';
+import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import { addRatingRequestBodyValidator } from '../utils';
 import { RatingController } from '../controllers';
 import { UserRole } from '../types';
@@ -12,6 +12,7 @@ router.post(
     '/',
     checkCurrentUser,
     auth(UserRole.USER),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     addRatingRequestBodyValidator,
     validateRequest,
     ratingController.addRating,

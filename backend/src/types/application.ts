@@ -2,6 +2,7 @@ export interface IAppConfig {
     PORT: number;
     DB_NAME: string;
     MONGO_URI: string;
+    REDIS_URL: string;
     NODE_ENVIRONMENT: NodeEnvironment;
     API_PREFIX: string;
     LOG_FILE_PATH: string;
