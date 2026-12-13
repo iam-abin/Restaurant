@@ -1,8 +1,9 @@
-import { UserRole } from './roles';
+import { AuthSubjectType, UserRole } from './roles';
 
 export interface IJwtPayload {
     userId: string;
     role: UserRole;
+    userType?: AuthSubjectType;
 }
 
 // Enum for token types

@@ -104,10 +104,10 @@ export class RestaurantRepository {
             {
                 $unwind: '$address',
             },
-            // Lookup owner details
+            // Lookup owner details from company_users
             {
                 $lookup: {
-                    from: 'users',
+                    from: 'company_users',
                     localField: 'ownerId',
                     foreignField: '_id',
                     as: 'owner',
@@ -243,10 +243,10 @@ export class RestaurantRepository {
         limit: number = 0,
     ): Promise<ISearchRestaurantResult> => {
         const pipeline: PipelineStage[] = [
-            // Lookup the associated user details
+            // Lookup the associated company user details
             {
                 $lookup: {
-                    from: 'users',
+                    from: 'company_users',
                     localField: 'ownerId',
                     foreignField: '_id',
                     as: 'ownerId', // Name of the field to include user details

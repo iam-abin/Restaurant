@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { HTTP_STATUS_CODE } from '../constants';
-import { RbacService } from '../services';
+import { CreateCompanyUserDto, RbacService } from '../services';
 import { IJwtPayload, PermissionEffect } from '../types';
 import { createSuccessResponse } from '../utils';
 
@@ -81,6 +81,27 @@ export class RbacController {
         const detail = await this.rbacService.removeUserPermission(userId, permissionName);
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('User permission override removed successfully', detail),
+        );
+    };
+
+    public createCompanyUser = async (req: Request, res: Response): Promise<void> => {
+        const actor = req.currentUser as IJwtPayload;
+        const created = await this.rbacService.createCompanyUser(req.body as CreateCompanyUserDto, {
+            userId: actor.userId,
+            role: actor.role,
+        });
+        res.status(HTTP_STATUS_CODE.CREATED).json(
+            createSuccessResponse('Company user created successfully', created),
+        );
+    };
+
+    public getCompanyUsers = async (req: Request, res: Response): Promise<void> => {
+        const actor = req.currentUser as IJwtPayload;
+        const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+        const role = typeof req.query.role === 'string' ? req.query.role : undefined;
+        const companyUsers = await this.rbacService.getCompanyUsers(actor.role, search, role);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Company users fetched successfully', companyUsers),
         );
     };
 }

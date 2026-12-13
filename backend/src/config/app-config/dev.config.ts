@@ -43,8 +43,20 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
 
     PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success`,
     PAYMENT_CANCEL_URL: `${DEFAULT_FRONTEND_URL}/cart`,
+
+    SUPER_ADMIN_NAME: process.env.SUPER_ADMIN_NAME || 'Super Admin',
+    SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL!,
+    SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD!,
+    SUPER_ADMIN_PHONE: process.env.SUPER_ADMIN_PHONE || '',
 });
 
-const optionalEnvVariables: string[] = ['PORT', 'FRONTEND_URLS', 'SERVER_URL', 'REDIS_URL'];
+const optionalEnvVariables: string[] = [
+    'PORT',
+    'FRONTEND_URLS',
+    'SERVER_URL',
+    'REDIS_URL',
+    'SUPER_ADMIN_NAME',
+    'SUPER_ADMIN_PHONE',
+];
 
 export { appConfig, optionalEnvVariables };

@@ -13,15 +13,25 @@ import {
     checkIsOtpTokenExpired,
 } from '../utils';
 import {
+    CompanyUserRepository,
     OtpTokenRepository,
     ProfileRepository,
     RestaurantRepository,
     RoleRepository,
     UserRepository,
 } from '../database/repositories';
-import { IOtpTokenDocument, IProfileDocument, IRestaurantDocument, IUserDocument } from '../database/models';
 import {
+    ICompanyUserDocument,
+    IOtpTokenDocument,
+    IProfileDocument,
+    IRestaurantDocument,
+    IUserDocument,
+} from '../database/models';
+import {
+    COMPANY_USER_ROLES,
+    CompanyRole,
     DecodedGoogleToken,
+    ICompanyUser,
     IEmailTemplate,
     IGoogleAuth,
     IGoogleAuthCredential,
@@ -40,6 +50,7 @@ import { getEmailVerificationTemplate } from '../templates/signupVerificationEma
 export class UserService {
     constructor(
         private readonly userRepository: UserRepository,
+        private readonly companyUserRepository: CompanyUserRepository,
         private readonly otpTokenRepository: OtpTokenRepository,
         private readonly profileRepository: ProfileRepository,
         private readonly restaurantRepository: RestaurantRepository,
@@ -114,11 +125,15 @@ export class UserService {
 
     public signIn = async (userSignInDto: ISignin): Promise<ISigninData> => {
         const { email, password, role } = userSignInDto;
-        const existingUser: IUser | null = await this.userRepository.findUserByEmail(email);
-        if (!existingUser) throw new BadRequestError('Invalid email or password');
-        const { password: hashedPassword, ...user } = existingUser;
-        // Check if the user is signedup using google
-        if (user.googleId) throw new BadRequestError('use another way to login');
+        const isCompanyUser = COMPANY_USER_ROLES.includes(role as CompanyRole);
+        const existingAccount: IUser | ICompanyUser | null = isCompanyUser
+            ? await this.companyUserRepository.findByEmail(email)
+            : await this.userRepository.findUserByEmail(email);
+
+        if (!existingAccount) throw new BadRequestError('Invalid email or password');
+        const { password: hashedPassword, ...user } = existingAccount;
+        // Check if the customer is signedup using google
+        if ('googleId' in user && user.googleId) throw new BadRequestError('use another way to login');
         if (user.role !== role) throw new BadRequestError('Role is not matching');
 
         if (user.isBlocked) throw new ForbiddenError('You are a blocked user');
@@ -130,7 +145,7 @@ export class UserService {
             throw new ForbiddenError('You are not verified yet. Pleas verify by signup again to get otp.');
         }
 
-        const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingUser);
+        const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingAccount);
         return { user, jwtAccessToken, jwtRefreshToken };
     };
 
@@ -224,8 +239,11 @@ export class UserService {
 
     public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<{ jwtAccessToken: string }> => {
         if (!jwtRefreshToken) throw new BadRequestError('Token refresh failed, signin again!');
-        const { userId }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
-        const user: IUserDocument | null = await this.userRepository.findUserById(userId);
+        const { userId, role, userType }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
+        const isCompanyUser = userType === 'company' || COMPANY_USER_ROLES.includes(role as CompanyRole);
+        const user: IUserDocument | ICompanyUserDocument | null = isCompanyUser
+            ? await this.companyUserRepository.findById(userId)
+            : await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
 
         // Generate JWT
@@ -236,16 +254,22 @@ export class UserService {
     public updateBlockStatus = async (
         userId: string,
         actorRole?: UserRole,
-    ): Promise<IUserDocument | null> => {
+    ): Promise<IUserDocument | ICompanyUserDocument | null> => {
+        const companyUser: ICompanyUserDocument | null = await this.companyUserRepository.findById(userId);
+        if (companyUser) {
+            if (companyUser.role === UserRole.SUPER_ADMIN) {
+                throw new ForbiddenError('Cannot block or unblock a superAdmin account');
+            }
+            if (companyUser.role === UserRole.ADMIN && actorRole && actorRole !== UserRole.SUPER_ADMIN) {
+                throw new ForbiddenError('Only superAdmin can block or unblock an admin account');
+            }
+            return this.companyUserRepository.updateCompanyUser(userId, {
+                isBlocked: !companyUser.isBlocked,
+            });
+        }
+
         const user: IUserDocument | null = await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
-
-        if (user.role === UserRole.SUPER_ADMIN) {
-            throw new ForbiddenError('Cannot block or unblock a superAdmin account');
-        }
-        if (user.role === UserRole.ADMIN && actorRole && actorRole !== UserRole.SUPER_ADMIN) {
-            throw new ForbiddenError('Only superAdmin can block or unblock an admin account');
-        }
 
         const userWithUpdatedBlockStatus: IUserDocument | null = await this.userRepository.updateUser(
             userId,
@@ -256,11 +280,14 @@ export class UserService {
         return userWithUpdatedBlockStatus;
     };
 
-    private generateTokens = async (user: IUserDocument | IUser): Promise<Tokens> => {
-        // Generate JWT tokens
+    private generateTokens = async (
+        user: IUserDocument | ICompanyUserDocument | IUser | ICompanyUser,
+    ): Promise<Tokens> => {
+        const isCompanyUser = COMPANY_USER_ROLES.includes(user.role as CompanyRole);
         const userPayload: IJwtPayload = {
             userId: user._id.toString(),
             role: user.role,
+            userType: isCompanyUser ? 'company' : 'customer',
         };
         const jwtAccessToken: string = createJwtAccessToken(userPayload);
         const jwtRefreshToken: string = createJwtRefreshToken(userPayload);

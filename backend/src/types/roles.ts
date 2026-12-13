@@ -6,6 +6,21 @@ export enum UserRole {
     USER = 'user',
 }
 
+export type CompanyRole =
+    | UserRole.SUPER_ADMIN
+    | UserRole.ADMIN
+    | UserRole.BRANCH_ADMIN
+    | UserRole.BRANCH_EXECUTIVE;
+
+export const COMPANY_USER_ROLES: readonly CompanyRole[] = [
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.BRANCH_ADMIN,
+    UserRole.BRANCH_EXECUTIVE,
+];
+
+export type AuthSubjectType = 'customer' | 'company';
+
 export interface IRole {
     _id: string;
     name: UserRole | string;
@@ -36,5 +51,6 @@ export interface IUserPermission {
     userId: string;
     permissionId: string;
     effect: PermissionEffect;
+    userType?: AuthSubjectType;
     assignedBy?: string;
 }

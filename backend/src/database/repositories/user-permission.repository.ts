@@ -1,6 +1,6 @@
 import { ClientSession } from 'mongoose';
 import { singleton } from 'tsyringe';
-import { IPermission, PermissionEffect } from '../../types';
+import { AuthSubjectType, IPermission, PermissionEffect } from '../../types';
 import { IUserPermissionDocument, UserPermissionModel } from '../models';
 
 export interface UserPermissionEntry {
@@ -33,6 +33,7 @@ export class UserPermissionRepository {
             userId: string;
             permissionId: string;
             effect: PermissionEffect;
+            userType?: AuthSubjectType;
             assignedBy?: string;
         },
         session?: ClientSession,
@@ -42,6 +43,7 @@ export class UserPermissionRepository {
             {
                 $set: {
                     effect: data.effect,
+                    ...(data.userType ? { userType: data.userType } : {}),
                     ...(data.assignedBy ? { assignedBy: data.assignedBy } : {}),
                 },
             },

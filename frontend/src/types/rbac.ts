@@ -29,6 +29,7 @@ export interface IRbacUserSummary {
     name: string;
     email: string;
     role: UserRole | string;
+    userType?: 'customer' | 'company';
     isBlocked: boolean;
     isVerified: boolean;
 }

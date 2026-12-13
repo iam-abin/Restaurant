@@ -31,9 +31,13 @@ const userPermissionSchema = new Schema<IUserPermissionDocument>(
             required: true,
             default: 'allow',
         },
+        userType: {
+            type: String,
+            enum: ['customer', 'company'],
+        },
         assignedBy: {
             type: Schema.Types.ObjectId,
-            ref: 'User',
+            ref: 'CompanyUser',
         },
     },
     {

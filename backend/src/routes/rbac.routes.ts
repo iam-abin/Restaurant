@@ -4,7 +4,7 @@ import { container } from 'tsyringe';
 import { PERMISSIONS } from '../constants';
 import { RbacController } from '../controllers';
 import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
-import { UserRole } from '../types';
+import { COMPANY_USER_ROLES, UserRole } from '../types';
 import { mongoIdParamsValidator } from '../utils';
 
 const rbacController = container.resolve(RbacController);
@@ -33,7 +33,18 @@ const setUserPermissionBodyValidator = [
         .withMessage('effect must be allow or deny'),
 ];
 
-const removeUserPermissionBodyValidator = [permissionNameValidator];
+const createCompanyUserBodyValidator = [
+    body('name').notEmpty().withMessage('name is required').isString().trim().isLength({ min: 1, max: 50 }),
+    body('email').notEmpty().withMessage('email is required').isEmail().toLowerCase().trim(),
+    body('password').notEmpty().withMessage('password is required').isString().isLength({ min: 4, max: 50 }),
+    body('phone').optional().isNumeric().isLength({ min: 10, max: 10 }).toInt(),
+    body('role')
+        .notEmpty()
+        .withMessage('role is required')
+        .isIn(COMPANY_USER_ROLES.filter((r) => r !== UserRole.SUPER_ADMIN))
+        .withMessage('Invalid company user role'),
+    body('branchId').optional().isMongoId().withMessage('branchId must be a valid Mongo ID'),
+];
 
 const usersSearchValidator = [
     query('search').optional().isString().trim(),
@@ -126,9 +137,33 @@ router.delete(
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     mongoIdParamsValidator('userId'),
-    removeUserPermissionBodyValidator,
+    [permissionNameValidator],
     validateRequest,
     rbacController.removeUserPermission,
+);
+
+router.get(
+    '/company-users',
+    checkCurrentUser,
+    auth([PERMISSIONS.ADMIN_READ, PERMISSIONS.BRANCH_ADMIN_READ, PERMISSIONS.BRANCH_EXECUTIVE_READ], {
+        mode: 'any',
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
+    usersSearchValidator,
+    validateRequest,
+    rbacController.getCompanyUsers,
+);
+
+router.post(
+    '/company-users',
+    checkCurrentUser,
+    auth([PERMISSIONS.ADMIN_CREATE, PERMISSIONS.BRANCH_ADMIN_CREATE, PERMISSIONS.BRANCH_EXECUTIVE_CREATE], {
+        mode: 'any',
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    createCompanyUserBodyValidator,
+    validateRequest,
+    rbacController.createCompanyUser,
 );
 
 export { router as rbacRoutes };

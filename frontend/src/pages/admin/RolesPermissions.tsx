@@ -352,6 +352,7 @@ const RolesPermissions: React.FC = () => {
                                         <Typography variant="body2" color="text.secondary">
                                             User ID: <span className="font-mono">{userDetail.user._id}</span>{' '}
                                             | Role: <strong>{userDetail.user.role}</strong>
+                                            {userDetail.user.userType ? ` (${userDetail.user.userType})` : ''}
                                         </Typography>
                                     </div>
                                     <div className="flex gap-2">

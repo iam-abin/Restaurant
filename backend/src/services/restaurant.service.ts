@@ -12,10 +12,10 @@ import {
 import {
     AddressRepository,
     CartRepository,
+    CompanyUserRepository,
     RatingRepository,
     RestaurantCuisineRepository,
     RestaurantRepository,
-    UserRepository,
 } from '../database/repositories';
 import {
     IAddressDocument,
@@ -34,7 +34,7 @@ import { NotFoundError } from '../errors';
 @autoInjectable()
 export class RestaurantService {
     constructor(
-        private readonly userRepository: UserRepository,
+        private readonly companyUserRepository: CompanyUserRepository,
         private readonly addressRepository: AddressRepository,
         private readonly restaurantRepository: RestaurantRepository,
         private readonly restaurantCuisineRepository: RestaurantCuisineRepository,
@@ -112,8 +112,8 @@ export class RestaurantService {
         const { name, phone, city, country, deliveryTime } = restaurantData;
 
         return executeTransaction(async (session) => {
-            // user
-            await this.userRepository.updateUser(ownerId, { name, phone }, session);
+            // company user
+            await this.companyUserRepository.updateCompanyUser(ownerId, { name, phone }, session);
             // address
             const addressData: IAddressDocument | null = await this.addressRepository.updateAddress(
                 ownerId,

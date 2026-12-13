@@ -1,7 +1,9 @@
 import { autoInjectable } from 'tsyringe';
+import { appConfig } from '../config/app-config';
 import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, ROLE_DESCRIPTIONS } from '../constants';
-import { IPermissionDocument, IRoleDocument, IUserDocument } from '../database/models';
+import { ICompanyUserDocument, IPermissionDocument, IRoleDocument, IUserDocument } from '../database/models';
 import {
+    CompanyUserRepository,
     PermissionRepository,
     RolePermissionRepository,
     RoleRepository,
@@ -9,19 +11,46 @@ import {
     UserPermissionRepository,
     UserRepository,
 } from '../database/repositories';
-import { BadRequestError, NotFoundError } from '../errors';
-import { IUser, PermissionEffect, UserRole } from '../types';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
+import {
+    AuthSubjectType,
+    COMPANY_USER_ROLES,
+    CompanyRole,
+    ICompanyUser,
+    IUser,
+    PermissionEffect,
+    UserRole,
+} from '../types';
 
 export interface RbacSubject {
     userId: string;
     role: UserRole | string;
 }
 
+export interface RbacUserSummary {
+    _id: string;
+    name: string;
+    email: string;
+    role: UserRole | string;
+    userType: AuthSubjectType;
+    isBlocked: boolean;
+    isVerified: boolean;
+}
+
 export interface UserPermissionsDetail {
-    user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'isBlocked' | 'isVerified'>;
+    user: RbacUserSummary;
     rolePermissions: string[];
     userPermissions: UserPermissionEntry[];
     effectivePermissions: string[];
+}
+
+export interface CreateCompanyUserDto {
+    name: string;
+    email: string;
+    password: string;
+    phone?: number;
+    role: CompanyRole;
+    branchId?: string;
 }
 
 @autoInjectable()
@@ -32,10 +61,12 @@ export class RbacService {
         private readonly rolePermissionRepository: RolePermissionRepository,
         private readonly userPermissionRepository: UserPermissionRepository,
         private readonly userRepository: UserRepository,
+        private readonly companyUserRepository: CompanyUserRepository,
     ) {}
 
     /**
-     * Idempotently seeds default roles, colon-separated permissions, and initial role-permission mappings in DB.
+     * Idempotently seeds default roles, colon-separated permissions, role-permission mappings,
+     * ensures company_users / user_permissions collections exist, and migrates non-customer users.
      */
     public seedRolesAndPermissions = async (): Promise<void> => {
         for (const permissionName of ALL_PERMISSIONS) {
@@ -83,9 +114,43 @@ export class RbacService {
             }
         }
 
-        // Ensure user_permissions collection/index exists even when empty, and backfill users.roleId
+        await this.companyUserRepository.ensureCollection();
         await this.userPermissionRepository.ensureCollection();
-        await this.userRepository.migrateLegacyRolesAndBackfillRoleIds(roleIdByName);
+        await this.userRepository.migrateNonCustomersToCompanyUsers(
+            roleIdByName,
+            this.companyUserRepository.upsertRawCompanyUser,
+        );
+        await this.seedDefaultSuperAdmin(roleIdByName.get(UserRole.SUPER_ADMIN));
+    };
+
+    private seedDefaultSuperAdmin = async (superAdminRoleId?: string): Promise<void> => {
+        const email = appConfig.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+        const password = appConfig.SUPER_ADMIN_PASSWORD;
+
+        if (!email || !password) {
+            throw new Error(
+                'Missing required environment variables: SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be set.',
+            );
+        }
+
+        const existingSuperAdmin = await this.companyUserRepository.findOneByRole(UserRole.SUPER_ADMIN);
+        if (existingSuperAdmin) return;
+
+        const existingByEmail = await this.companyUserRepository.findByEmail(email);
+        if (existingByEmail) return;
+
+        const parsedPhone = appConfig.SUPER_ADMIN_PHONE ? Number(appConfig.SUPER_ADMIN_PHONE) : undefined;
+
+        await this.companyUserRepository.createCompanyUser({
+            name: appConfig.SUPER_ADMIN_NAME || 'Super Admin',
+            email,
+            password,
+            ...(parsedPhone && !Number.isNaN(parsedPhone) ? { phone: parsedPhone } : {}),
+            role: UserRole.SUPER_ADMIN,
+            ...(superAdminRoleId ? { roleId: superAdminRoleId } : {}),
+            isVerified: true,
+            isBlocked: false,
+        });
     };
 
     /**
@@ -116,7 +181,6 @@ export class RbacService {
             userEntries.map((entry) => [entry.permissionName, entry.effect]),
         );
 
-        // Only query role permissions if at least one required permission is not resolved at userId level
         const unresolved = normalizedRequired.filter((perm) => !userOverrideMap.has(perm));
         const rolePermissionSet = new Set<string>(
             unresolved.length > 0 ? await this.getRolePermissionsFromDb(subject.role) : [],
@@ -199,16 +263,66 @@ export class RbacService {
         return this.getRolePermissionsFromDb(role.name);
     };
 
-    public getUsersForRbac = async (search?: string, role?: string): Promise<IUser[]> => {
-        return this.userRepository.findUsersForRbac(search, role);
+    private resolveAccountById = async (
+        targetUserId: string,
+    ): Promise<{
+        account: ICompanyUserDocument | IUserDocument;
+        userType: AuthSubjectType;
+    }> => {
+        const companyUser = await this.companyUserRepository.findById(targetUserId);
+        if (companyUser) {
+            return { account: companyUser, userType: 'company' };
+        }
+
+        const customer = await this.userRepository.findUserById(targetUserId);
+        if (customer) {
+            return { account: customer, userType: 'customer' };
+        }
+
+        throw new NotFoundError('User not found');
+    };
+
+    public getUsersForRbac = async (search?: string, role?: string): Promise<RbacUserSummary[]> => {
+        const isCompanyFilter = role ? COMPANY_USER_ROLES.includes(role as CompanyRole) : false;
+        const isCustomerFilter = role === UserRole.USER;
+
+        const [companyUsers, customers] = await Promise.all([
+            !role || isCompanyFilter
+                ? this.companyUserRepository.findAllCompanyUsers({ search, role })
+                : Promise.resolve([] as ICompanyUser[]),
+            !role || isCustomerFilter
+                ? this.userRepository.findUsersForRbac(search)
+                : Promise.resolve([] as IUser[]),
+        ]);
+
+        const companySummaries: RbacUserSummary[] = companyUsers.map((u) => ({
+            _id: u._id.toString(),
+            name: u.name,
+            email: u.email,
+            role: u.role,
+            userType: 'company',
+            isBlocked: u.isBlocked,
+            isVerified: u.isVerified,
+        }));
+
+        const customerSummaries: RbacUserSummary[] = customers.map((u) => ({
+            _id: u._id.toString(),
+            name: u.name,
+            email: u.email,
+            role: u.role,
+            userType: 'customer',
+            isBlocked: u.isBlocked,
+            isVerified: u.isVerified,
+        }));
+
+        return [...companySummaries, ...customerSummaries];
     };
 
     public getUserPermissionsDetail = async (targetUserId: string): Promise<UserPermissionsDetail> => {
-        const user: IUserDocument | null = await this.userRepository.findUserById(targetUserId);
-        if (!user) throw new NotFoundError('User not found');
+        const { account, userType } = await this.resolveAccountById(targetUserId);
 
         const [rolePermissions, userPermissions] = await Promise.all([
-            this.getRolePermissionsFromDb(user.role),
+            this.getRolePermissionsFromDb(account.role),
             this.userPermissionRepository.findByUserId(targetUserId),
         ]);
 
@@ -223,12 +337,13 @@ export class RbacService {
 
         return {
             user: {
-                _id: user._id.toString(),
-                name: user.name,
-                email: user.email,
-                role: user.role,
-                isBlocked: user.isBlocked,
-                isVerified: user.isVerified,
+                _id: account._id.toString(),
+                name: account.name,
+                email: account.email,
+                role: account.role,
+                userType,
+                isBlocked: account.isBlocked,
+                isVerified: account.isVerified,
             },
             rolePermissions,
             userPermissions,
@@ -242,10 +357,9 @@ export class RbacService {
         effect: PermissionEffect,
         assignedBy?: string,
     ): Promise<UserPermissionsDetail> => {
-        const user: IUserDocument | null = await this.userRepository.findUserById(targetUserId);
-        if (!user) throw new NotFoundError('User not found');
+        const { account, userType } = await this.resolveAccountById(targetUserId);
 
-        if (user.role === UserRole.SUPER_ADMIN && effect === 'deny') {
+        if (account.role === UserRole.SUPER_ADMIN && effect === 'deny') {
             throw new BadRequestError('Cannot deny permissions on a superAdmin account');
         }
 
@@ -256,6 +370,7 @@ export class RbacService {
             userId: targetUserId,
             permissionId: permission._id.toString(),
             effect,
+            userType,
             assignedBy,
         });
 
@@ -266,13 +381,65 @@ export class RbacService {
         targetUserId: string,
         permissionName: string,
     ): Promise<UserPermissionsDetail> => {
-        const user: IUserDocument | null = await this.userRepository.findUserById(targetUserId);
-        if (!user) throw new NotFoundError('User not found');
+        await this.resolveAccountById(targetUserId);
 
         const permission = await this.permissionRepository.findByName(permissionName);
         if (!permission) throw new NotFoundError(`Permission '${permissionName}' not found`);
 
         await this.userPermissionRepository.removeUserPermission(targetUserId, permission._id.toString());
         return this.getUserPermissionsDetail(targetUserId);
+    };
+
+    public createCompanyUser = async (
+        dto: CreateCompanyUserDto,
+        actor: { userId: string; role: UserRole },
+    ): Promise<ICompanyUserDocument> => {
+        if (dto.role === UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Cannot create superAdmin via API');
+        }
+        if (dto.role === UserRole.ADMIN && actor.role !== UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Only superAdmin can create admin accounts');
+        }
+        if (
+            dto.role === UserRole.BRANCH_ADMIN &&
+            actor.role !== UserRole.SUPER_ADMIN &&
+            actor.role !== UserRole.ADMIN
+        ) {
+            throw new ForbiddenError('Only superAdmin or admin can create branchAdmin accounts');
+        }
+
+        const existing = await this.companyUserRepository.findByEmail(dto.email);
+        if (existing) throw new BadRequestError('Company user with this email already exists');
+
+        const roleDoc = await this.roleRepository.findByName(dto.role);
+        return this.companyUserRepository.createCompanyUser({
+            ...dto,
+            ...(roleDoc ? { roleId: roleDoc._id.toString() } : {}),
+            createdBy: actor.userId,
+            isVerified: true,
+            isBlocked: false,
+        });
+    };
+
+    public getCompanyUsers = async (
+        actorRole: UserRole,
+        search?: string,
+        role?: string,
+    ): Promise<ICompanyUser[]> => {
+        if (role && !COMPANY_USER_ROLES.includes(role as CompanyRole)) {
+            throw new BadRequestError('Invalid company user role filter');
+        }
+        const allowedRoles: readonly CompanyRole[] | undefined =
+            actorRole === UserRole.SUPER_ADMIN
+                ? undefined
+                : actorRole === UserRole.ADMIN
+                  ? [UserRole.BRANCH_ADMIN, UserRole.BRANCH_EXECUTIVE]
+                  : [UserRole.BRANCH_EXECUTIVE];
+
+        return this.companyUserRepository.findAllCompanyUsers({
+            search,
+            role,
+            roles: allowedRoles,
+        });
     };
 }

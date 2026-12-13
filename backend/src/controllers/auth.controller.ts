@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
-import { IUserDocument } from '../database/models';
+import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { createSuccessResponse } from '../utils';
 import { OtpService, UserService } from '../services';
 import {
@@ -142,7 +142,10 @@ export class AuthController {
     public blockUnblockUser = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.params;
         const { role: actorRole } = (req.currentUser ?? {}) as Partial<IJwtPayload>;
-        const user: IUserDocument | null = await this.userService.updateBlockStatus(userId, actorRole);
+        const user: IUserDocument | ICompanyUserDocument | null = await this.userService.updateBlockStatus(
+            userId,
+            actorRole,
+        );
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse(`user ${user?.isBlocked ? 'blocked' : 'unBlocked'}  successfully`, user),
         );

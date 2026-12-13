@@ -1,6 +1,6 @@
-import { IUserDocument } from '../database/models';
+import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { IOtpTokenData } from './otp';
-import { UserRole } from './roles';
+import { AuthSubjectType, CompanyRole, UserRole } from './roles';
 
 export interface IUser {
     _id: string;
@@ -14,6 +14,24 @@ export interface IUser {
     isBlocked: boolean;
     isVerified: boolean;
 }
+
+export interface ICompanyUser {
+    _id: string;
+    name: string;
+    email: string;
+    phone?: number;
+    password?: string;
+    role: CompanyRole;
+    roleId?: string;
+    branchId?: string;
+    createdBy?: string;
+    isBlocked: boolean;
+    isVerified: boolean;
+}
+
+export type AuthenticatedUserAccount = (IUserDocument | ICompanyUserDocument) & {
+    userType?: AuthSubjectType;
+};
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ISignup extends Omit<IUser, '_id' | 'isBlocked' | 'isVerified'> {}
@@ -40,7 +58,7 @@ export type DecodedGoogleToken = {
 };
 
 export interface ISigninData {
-    user: IUserDocument | Omit<IUser, 'password'>;
+    user: IUserDocument | ICompanyUserDocument | Omit<IUser, 'password'> | Omit<ICompanyUser, 'password'>;
     jwtAccessToken: string;
     jwtRefreshToken: string;
 }

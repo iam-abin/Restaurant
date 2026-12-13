@@ -1,12 +1,12 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import { IRestaurant } from '../../types';
 import { omitDocFields } from '../../utils';
-import { IUserDocument } from './user.model';
+import { ICompanyUserDocument } from './company-user.model';
 import { IAddressDocument } from './address.model';
 
 export interface IRestaurantDocument extends Document, Omit<IRestaurant, 'ownerId' | 'addressId'> {
     _id: Types.ObjectId;
-    ownerId: Types.ObjectId | Pick<IUserDocument, 'name' | 'email' | 'phone'>;
+    ownerId: Types.ObjectId | Pick<ICompanyUserDocument, 'name' | 'email' | 'phone'>;
     addressId: Types.ObjectId | IAddressDocument;
     isBlocked: boolean;
 }
@@ -15,7 +15,7 @@ const restaurantSchema = new Schema<IRestaurantDocument>(
     {
         ownerId: {
             type: Schema.Types.ObjectId,
-            ref: 'User',
+            ref: 'CompanyUser',
             required: true,
             unique: true,
         },

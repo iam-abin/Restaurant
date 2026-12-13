@@ -1,5 +1,6 @@
 export * from './address.repository';
 export * from './cart.repository';
+export * from './company-user.repository';
 export * from './cuisine.repository';
 export * from './menu.repository';
 export * from './order.repository';

@@ -46,7 +46,7 @@ export class OrderRepository {
 
             {
                 $lookup: {
-                    from: 'users',
+                    from: 'company_users',
                     localField: 'restaurantDetails.ownerId',
                     foreignField: '_id',
                     as: 'restaurantDetails',

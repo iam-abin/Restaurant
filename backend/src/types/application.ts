@@ -30,6 +30,11 @@ export interface IAppConfig {
 
     PAYMENT_SUCCESS_URL: string;
     PAYMENT_CANCEL_URL: string;
+
+    SUPER_ADMIN_NAME: string;
+    SUPER_ADMIN_EMAIL: string;
+    SUPER_ADMIN_PASSWORD: string;
+    SUPER_ADMIN_PHONE: string;
 }
 
 export type CustomCookieOptions = {

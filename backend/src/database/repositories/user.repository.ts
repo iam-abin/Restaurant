@@ -57,11 +57,8 @@ export class UserRepository {
         return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
     };
 
-    findUsersForRbac = async (search?: string, role?: string): Promise<IUser[]> => {
+    findUsersForRbac = async (search?: string): Promise<IUser[]> => {
         const filter: Record<string, unknown> = {};
-        if (role) {
-            filter.role = role;
-        }
         if (search && search.trim()) {
             const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const regex = new RegExp(escaped, 'i');
@@ -70,22 +67,41 @@ export class UserRepository {
 
         return UserModel.find(filter)
             .select(['-password', '-createdAt', '-updatedAt', '-__v'])
-            .sort({ role: 1, name: 1 })
+            .sort({ name: 1 })
             .limit(100)
             .lean<IUser[]>();
     };
 
-    migrateLegacyRolesAndBackfillRoleIds = async (roleIdByName: Map<string, string>): Promise<void> => {
-        // Migrate legacy 'restaurant' role to 'branchAdmin' if any exist in DB
-        await UserModel.updateMany(
-            { role: 'restaurant' as unknown as string },
-            { $set: { role: 'branchAdmin' } },
-        );
+    migrateNonCustomersToCompanyUsers = async (
+        roleIdByName: Map<string, string>,
+        upsertRawCompanyUser: (doc: Record<string, unknown>) => Promise<void>,
+    ): Promise<void> => {
+        const legacyStaff = await UserModel.find({ role: { $ne: 'user' } }).lean();
+        for (const doc of legacyStaff) {
+            const rawRole = doc.role as unknown as string;
+            const mappedRole = rawRole === 'restaurant' ? 'branchAdmin' : rawRole;
+            const roleId = roleIdByName.get(mappedRole);
+            await upsertRawCompanyUser({
+                _id: doc._id,
+                name: doc.name,
+                email: doc.email,
+                phone: doc.phone,
+                password: doc.password,
+                role: mappedRole,
+                roleId: doc.roleId ?? roleId,
+                isVerified: doc.isVerified ?? true,
+                isBlocked: doc.isBlocked ?? false,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+            await UserModel.deleteOne({ _id: doc._id });
+        }
 
-        for (const [roleName, roleId] of roleIdByName.entries()) {
+        const userRoleId = roleIdByName.get('user');
+        if (userRoleId) {
             await UserModel.updateMany(
-                { role: roleName, $or: [{ roleId: { $exists: false } }, { roleId: null }] },
-                { $set: { roleId } },
+                { role: 'user', $or: [{ roleId: { $exists: false } }, { roleId: null }] },
+                { $set: { roleId: userRoleId } },
             );
         }
     };

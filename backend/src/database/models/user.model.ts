@@ -34,7 +34,8 @@ const userSchema = new Schema<IUserDocument>(
         role: {
             type: String,
             required: true,
-            enum: Object.values(UserRole),
+            enum: [UserRole.USER],
+            default: UserRole.USER,
         },
         roleId: {
             type: Schema.Types.ObjectId,
