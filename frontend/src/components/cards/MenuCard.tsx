@@ -23,7 +23,10 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
     const dispatch = useAppDispatch();
 
     const isUser: boolean = checkRole(UserRole.USER, authData?.role);
-    const isRestaurant: boolean = checkRole(UserRole.RESTAURANT, authData?.role);
+    const isBranchManager: boolean =
+        checkRole(UserRole.BRANCH_ADMIN, authData?.role) || checkRole(UserRole.RESTAURANT, authData?.role);
+    const isBranchExecutive: boolean = checkRole(UserRole.BRANCH_EXECUTIVE, authData?.role);
+    const isRestaurant: boolean = isBranchManager || isBranchExecutive;
 
     const [isEditMenuOpen, setIsEditMenuOpen] = useState(false);
     const handleEditMenuOpen = (): void => setIsEditMenuOpen(true);
@@ -144,9 +147,11 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                                 handleCloseOpenButton={() => handleCloseOpenButton(menu._id, menu.isClosed)}
                                 isClosed={menu.isClosed}
                             />
-                            <CustomButton onClick={handleEditMenuOpen} className="sm:w-full">
-                                Edit
-                            </CustomButton>
+                            {isBranchManager && (
+                                <CustomButton onClick={handleEditMenuOpen} className="sm:w-full">
+                                    Edit
+                                </CustomButton>
+                            )}
                         </div>
                     ) : (
                         <></>

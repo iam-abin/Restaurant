@@ -18,8 +18,12 @@ export interface ISignup extends Omit<IUser, '_id' | 'isBlocked' | 'isVerified'>
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ISignupResponse extends IOtpResponse {}
 
-export interface ISignin extends Pick<IUser, 'email' | 'role'> {
+export type SignInRole = UserRole | 'branch';
+
+export interface ISignin {
+    email: string;
     password: string;
+    role: SignInRole;
 }
 
 export interface IGoogleAuth extends Pick<IUser, 'role'> {

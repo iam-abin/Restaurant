@@ -2,7 +2,7 @@ import { body, ValidationChain } from 'express-validator';
 import { UserRole } from '../../types';
 import { validateAllowedFields } from './allowed-fields.validation';
 
-const SIGNIN_ROLES: UserRole[] = Object.values(UserRole);
+const SIGNIN_ROLES: string[] = [...Object.values(UserRole), 'branch'];
 const SIGNUP_ROLES: UserRole[] = [UserRole.USER];
 
 const signinAllowedFields: string[] = ['email', 'password', 'role'];

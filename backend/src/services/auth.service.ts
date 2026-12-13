@@ -125,7 +125,8 @@ export class UserService {
 
     public signIn = async (userSignInDto: ISignin): Promise<ISigninData> => {
         const { email, password, role } = userSignInDto;
-        const isCompanyUser = COMPANY_USER_ROLES.includes(role as CompanyRole);
+        const isBranchPortalLogin = (role as string) === 'branch';
+        const isCompanyUser = isBranchPortalLogin || COMPANY_USER_ROLES.includes(role as CompanyRole);
         const existingAccount: IUser | ICompanyUser | null = isCompanyUser
             ? await this.companyUserRepository.findByEmail(email)
             : await this.userRepository.findUserByEmail(email);
@@ -134,7 +135,13 @@ export class UserService {
         const { password: hashedPassword, ...user } = existingAccount;
         // Check if the customer is signedup using google
         if ('googleId' in user && user.googleId) throw new BadRequestError('use another way to login');
-        if (user.role !== role) throw new BadRequestError('Role is not matching');
+        if (isBranchPortalLogin) {
+            if (user.role !== UserRole.BRANCH_ADMIN && user.role !== UserRole.BRANCH_EXECUTIVE) {
+                throw new BadRequestError('Role is not matching');
+            }
+        } else if (user.role !== role) {
+            throw new BadRequestError('Role is not matching');
+        }
 
         if (user.isBlocked) throw new ForbiddenError('You are a blocked user');
         const isSamePassword: boolean = await comparePassword(password!, hashedPassword!);

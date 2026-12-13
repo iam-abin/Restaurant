@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { Navigate } from 'react-router';
 import { AuthenticatedUser } from '../AuthenticatedUser';
 
 const Auth = lazy(() => import('../../pages/common/Auth'));
@@ -8,6 +9,7 @@ const Otp = lazy(() => import('../../pages/common/Otp'));
 const ResetPasswordSended = lazy(() => import('../../pages/common/ResetPasswordSended'));
 
 const AuthRoutes = () => [
+    // 1. Customers Login / Signup
     {
         path: '/auth',
         element: (
@@ -16,22 +18,7 @@ const AuthRoutes = () => [
             </AuthenticatedUser>
         ),
     },
-    {
-        path: '/auth/restaurant',
-        element: (
-            <AuthenticatedUser>
-                <Auth />
-            </AuthenticatedUser>
-        ),
-    },
-    {
-        path: '/auth/admin',
-        element: (
-            <AuthenticatedUser>
-                <Auth />
-            </AuthenticatedUser>
-        ),
-    },
+    // 2. Super Admin Login
     {
         path: '/auth/super-admin',
         element: (
@@ -39,6 +26,24 @@ const AuthRoutes = () => [
                 <Auth />
             </AuthenticatedUser>
         ),
+    },
+    // 3. Branch Portal Login (Branch Admin & Branch Executive)
+    {
+        path: '/auth/branch',
+        element: (
+            <AuthenticatedUser>
+                <Auth />
+            </AuthenticatedUser>
+        ),
+    },
+    // Legacy redirects
+    {
+        path: '/auth/restaurant',
+        element: <Navigate to="/auth/branch" replace />,
+    },
+    {
+        path: '/auth/admin',
+        element: <Navigate to="/auth/super-admin" replace />,
     },
     {
         path: '/forgot-password/email',

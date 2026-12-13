@@ -76,7 +76,7 @@ export class RestaurantService {
 
     public getMyRestaurant = async (userId: string): Promise<IRestaurantWithCuisines> => {
         const restaurant: IRestaurantDocument | null =
-            await this.restaurantRepository.findRestaurantByOwnerId(userId);
+            await this.restaurantRepository.findRestaurantForCompanyUser(userId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
         const [cuisines, restaurantRating, restaurantRatingsCount]: [
@@ -111,29 +111,49 @@ export class RestaurantService {
     ): Promise<IRestaurantDocument | null> => {
         const { name, phone, city, country, deliveryTime } = restaurantData;
 
+        const existingBranch = await this.restaurantRepository.findRestaurantForCompanyUser(ownerId);
+        if (!existingBranch) throw new NotFoundError('Restaurant not found');
+
+        let imageUrl: string | undefined;
+        if (file) {
+            imageUrl = await uploadImageOnCloudinary(file);
+        }
+
         return executeTransaction(async (session) => {
-            // company user
             await this.companyUserRepository.updateCompanyUser(ownerId, { name, phone }, session);
-            // address
-            const addressData: IAddressDocument | null = await this.addressRepository.updateAddress(
-                ownerId,
-                { userId: ownerId, city, country },
+
+            const existingAddressId =
+                existingBranch.addressId &&
+                typeof existingBranch.addressId === 'object' &&
+                '_id' in existingBranch.addressId
+                    ? existingBranch.addressId._id?.toString()
+                    : existingBranch.addressId
+                      ? String(existingBranch.addressId)
+                      : undefined;
+
+            const addressData: IAddressDocument | null = existingAddressId
+                ? await this.addressRepository.updateAddressById(
+                      existingAddressId,
+                      { city, country },
+                      session,
+                  )
+                : await this.addressRepository.updateAddress(
+                      ownerId,
+                      { userId: ownerId, city, country },
+                      session,
+                  );
+
+            return this.restaurantRepository.updateBranchById(
+                existingBranch._id.toString(),
+                {
+                    name,
+                    phone,
+                    addressId: addressData?._id.toString() ?? existingAddressId,
+                    deliveryTime,
+                    ...(imageUrl ? { imageUrl } : {}),
+                },
                 session,
             );
-
-            // resturant
-            let imageUrl: string | undefined;
-            if (file) {
-                imageUrl = await uploadImageOnCloudinary(file);
-            }
-
-            const restaurant: IRestaurantDocument | null = await this.restaurantRepository.updateRestaurant(
-                ownerId,
-                { addressId: addressData?._id.toString(), deliveryTime, imageUrl },
-                session,
-            );
-
-            return restaurant;
         });
     };
 

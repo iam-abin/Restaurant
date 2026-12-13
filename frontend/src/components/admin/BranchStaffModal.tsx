@@ -21,6 +21,7 @@ interface IBranchStaffModalProps {
     branchName: string;
     editingStaff: IBranchStaffItem | null;
     defaultRole: BranchStaffRole;
+    lockRoleToExecutive?: boolean;
     onClose: () => void;
     onSuccess: () => Promise<void> | void;
 }
@@ -47,6 +48,7 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
     branchName,
     editingStaff,
     defaultRole,
+    lockRoleToExecutive = false,
     onClose,
     onSuccess,
 }) => {
@@ -175,8 +177,9 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                         <InputLabel id="branch-staff-role-select-label">Branch Role</InputLabel>
                         <Select
                             labelId="branch-staff-role-select-label"
-                            value={form.role}
+                            value={lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role}
                             label="Branch Role"
+                            disabled={lockRoleToExecutive}
                             onChange={(e) =>
                                 setForm((prev) => ({
                                     ...prev,
@@ -184,7 +187,9 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                                 }))
                             }
                         >
-                            <MenuItem value={UserRole.BRANCH_ADMIN}>Branch Admin (Manager)</MenuItem>
+                            {!lockRoleToExecutive && (
+                                <MenuItem value={UserRole.BRANCH_ADMIN}>Branch Admin (Manager)</MenuItem>
+                            )}
                             <MenuItem value={UserRole.BRANCH_EXECUTIVE}>Branch Executive (Staff)</MenuItem>
                         </Select>
                     </FormControl>

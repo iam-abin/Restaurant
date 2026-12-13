@@ -1,15 +1,15 @@
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Input, Typography, Divider } from '@mui/material';
-import { Email, Person, Lock, LocalPhone } from '@mui/icons-material';
+import { Divider, Input, Typography } from '@mui/material';
+import { Email, LocalPhone, Lock, Person } from '@mui/icons-material';
 import { CredentialResponse, GoogleLogin } from '@react-oauth/google';
 
-import { hotToastMessage, signInSchema, signUpSchema, checkRole, getRoleFromPath } from '../../utils';
+import { checkRole, hotToastMessage, signInSchema, signUpSchema } from '../../utils';
 import { useAppDispatch } from '../../redux/hooks';
 import { googleAuthThunk, signinUser } from '../../redux/thunk/authThunk';
 import { signupApi } from '../../api/apiMethods';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
-import { ISignup, ISignupResponse, UserRole } from '../../types';
+import { ISignup, ISignupResponse, IUser, SignInRole, UserRole } from '../../types';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
 import { fetchUserProfile } from '../../redux/thunk/profileThunk';
 import AuthRestaurantImage from '../../assets/auth/auth-restaurant.png';
@@ -18,33 +18,80 @@ import AuthAdminImage from '../../assets/auth/auth-admin.png';
 import CustomButton from '../../components/Button/CustomButton';
 import { addOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
 
+type PortalType = 'customer' | 'superAdmin' | 'branch';
+
+const PORTAL_META: Record<
+    PortalType,
+    {
+        badge: string;
+        badgeClass: string;
+        title: string;
+        subtitle: string;
+        bgClass: string;
+    }
+> = {
+    customer: {
+        badge: 'Customer Portal',
+        badgeClass: 'bg-orange-50 text-orange-700 border-orange-200',
+        title: 'Customer',
+        subtitle: 'Sign in to browse branches, order food, and track deliveries',
+        bgClass: 'bg-gray-300',
+    },
+    superAdmin: {
+        badge: 'Restro Enterprise Console',
+        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        title: 'Super Admin Login',
+        subtitle: 'Platform-wide analytics, branches, customers, and RBAC administration',
+        bgClass: 'bg-slate-950',
+    },
+    branch: {
+        badge: 'Branch Operations Portal',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        title: 'Branch Portal Login',
+        subtitle: 'Sign in with your Branch Admin or Branch Executive credentials',
+        bgClass: 'bg-slate-900',
+    },
+};
+
 const Auth: React.FC = () => {
     const [isLogin, setIsLogin] = useState<boolean>(true);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const dispatch = useAppDispatch();
-    const naivgate = useNavigate();
+    const navigate = useNavigate();
     const location = useLocation();
 
-    const isRestaurantPage: boolean = getRoleFromPath(UserRole.RESTAURANT, location);
-    const isSuperAdminPage: boolean = location.pathname.includes('super-admin');
-    const isAdminPage: boolean = isSuperAdminPage || getRoleFromPath(UserRole.ADMIN, location);
+    const portal: PortalType = location.pathname.includes('branch')
+        ? 'branch'
+        : location.pathname.includes('super-admin')
+          ? 'superAdmin'
+          : 'customer';
 
-    const role: UserRole = isRestaurantPage
-        ? UserRole.RESTAURANT
+    const isCustomerPage = portal === 'customer';
+    const isSuperAdminPage = portal === 'superAdmin';
+    const isBranchPage = portal === 'branch';
+
+    const signinRole: SignInRole = isBranchPage
+        ? 'branch'
         : isSuperAdminPage
           ? UserRole.SUPER_ADMIN
-          : isAdminPage
-            ? UserRole.ADMIN
-            : UserRole.USER;
+          : UserRole.USER;
 
     const [input, setInput] = useState<ISignup>({
         name: '',
         email: '',
         phone: '',
         password: '',
-        role,
+        role: UserRole.USER,
     });
     const [errors, setErrors] = useState<Partial<ISignup>>({});
+
+    // Force login mode when navigating onto non-customer portals
+    useEffect(() => {
+        if (!isCustomerPage) {
+            setIsLogin(true);
+        }
+        setErrors({});
+    }, [portal, isCustomerPage]);
 
     const changeEventHandler = (e: ChangeEvent<HTMLInputElement>): void => {
         const { name, value } = e.target;
@@ -55,10 +102,25 @@ const Auth: React.FC = () => {
         setIsLogin((state) => !state);
     };
 
+    const redirectAfterAuth = (userRole?: UserRole): void => {
+        if (checkRole(UserRole.SUPER_ADMIN, userRole) || checkRole(UserRole.ADMIN, userRole)) {
+            navigate('/admin');
+            return;
+        }
+        if (checkRole(UserRole.BRANCH_EXECUTIVE, userRole)) {
+            navigate('/restaurant/orders');
+            return;
+        }
+        if (checkRole(UserRole.BRANCH_ADMIN, userRole) || checkRole(UserRole.RESTAURANT, userRole)) {
+            navigate('/restaurant');
+            return;
+        }
+        navigate('/');
+    };
+
     const handleSubmitForm = async (e: FormEvent): Promise<void> => {
         try {
             e.preventDefault();
-            // Clear existing errors
             setErrors({});
             setIsLoading(true);
 
@@ -68,42 +130,46 @@ const Auth: React.FC = () => {
                 phone: input.phone ? Number(input.phone) : undefined,
             };
 
-            // Form validation
             const result = isLogin ? signInSchema.safeParse(filteredData) : signUpSchema.safeParse(inputData);
-
             if (!result.success) {
                 const fieldErrors = result.error.formErrors.fieldErrors;
                 setErrors(fieldErrors as Partial<ISignup>);
                 return;
             }
+
             if (isLogin) {
                 const response = await dispatch(
                     signinUser({
                         email: input.email!,
                         password: input.password!,
-                        role: role!,
+                        role: signinRole,
                     }),
                 );
                 if (response.meta.requestStatus === 'rejected') {
                     return;
                 }
 
-                if (checkRole(UserRole.RESTAURANT, role)) {
-                    await dispatch(fetchMyRestaurant());
-                }
+                const signedInUser = response.payload as IUser;
+                const resolvedRole = signedInUser?.role;
 
-                if (checkRole(UserRole.USER, role)) {
+                if (
+                    checkRole(UserRole.BRANCH_ADMIN, resolvedRole) ||
+                    checkRole(UserRole.BRANCH_EXECUTIVE, resolvedRole) ||
+                    checkRole(UserRole.RESTAURANT, resolvedRole)
+                ) {
+                    await dispatch(fetchMyRestaurant());
+                } else if (checkRole(UserRole.USER, resolvedRole)) {
                     await dispatch(fetchUserProfile());
                 }
 
-                naivgate('/');
+                redirectAfterAuth(resolvedRole);
             } else {
-                const response = await signupApi(input);
+                const response = await signupApi({ ...input, role: UserRole.USER });
                 const { user, otpOrTokenExpiresAt } = response.data as ISignupResponse;
                 dispatch(addOtpTokenTimer(otpOrTokenExpiresAt));
                 if (response.data) {
                     hotToastMessage(response.message, 'success');
-                    naivgate('/signup/otp', {
+                    navigate('/signup/otp', {
                         state: {
                             userId: user._id,
                             role: user.role,
@@ -118,13 +184,12 @@ const Auth: React.FC = () => {
         }
     };
 
-    // google login
     const handleSuccess = async (googleResponse: CredentialResponse): Promise<void> => {
         const { credential } = googleResponse;
-        const response = await dispatch(googleAuthThunk({ credential: credential!, role }));
-        // Check if the action was rejected
+        const response = await dispatch(googleAuthThunk({ credential: credential!, role: UserRole.USER }));
         if (response.meta.requestStatus !== 'rejected') {
-            naivgate('/');
+            await dispatch(fetchUserProfile());
+            navigate('/');
         } else {
             hotToastMessage(response.payload as string, 'error');
         }
@@ -134,47 +199,43 @@ const Auth: React.FC = () => {
         hotToastMessage('Login failed', 'error');
     };
 
+    const meta = PORTAL_META[portal];
+
     return (
-        <div
-            className={`${
-                isAdminPage ? 'bg-slate-950' : 'bg-gray-300'
-            } min-h-screen flex justify-center items-center`}
-        >
+        <div className={`${meta.bgClass} min-h-screen flex justify-center items-center`}>
             {/* Left side */}
-            <div className="md:w-1/2 flex h-screen justify-center items-center">
-                {/* Login or Signup form */}
+            <div className="md:w-1/2 flex min-h-screen py-8 justify-center items-center w-full">
                 <form
                     onSubmit={handleSubmitForm}
                     className={`${
-                        isAdminPage
+                        !isCustomerPage
                             ? 'bg-white shadow-2xl border border-slate-200 rounded-2xl'
-                            : 'bg-slate-200 border-black rounded-lg'
-                    } items-center justify-center max-h-5/6 w-11/12 md:w-8/12 gap-5 p-8`}
+                            : 'bg-slate-200 border border-slate-300 rounded-xl shadow-md'
+                    } items-center justify-center w-11/12 md:w-8/12 gap-5 p-8`}
                 >
-                    <div className="w-full flex flex-col gap-4 mb-10">
-                        <div className="mb-4 flex flex-col items-center gap-2">
-                            {isAdminPage && (
-                                <span className="px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                    Restro Enterprise Console
-                                </span>
-                            )}
+                    <div className="w-full flex flex-col gap-4 mb-8">
+                        <div className="mb-2 flex flex-col items-center gap-2 text-center">
+                            <span
+                                className={`px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider border ${meta.badgeClass}`}
+                            >
+                                {meta.badge}
+                            </span>
                             <h1 className="font-bold text-2xl text-slate-900">
-                                {isAdminPage
-                                    ? 'Super Admin & Staff Login'
-                                    : `${role} ${isLogin ? 'Login' : 'Signup'}`}
+                                {isCustomerPage ? `Customer ${isLogin ? 'Login' : 'Signup'}` : meta.title}
                             </h1>
+                            <p className="text-xs text-slate-500 max-w-sm">{meta.subtitle}</p>
                         </div>
-                        {!isLogin && (
+
+                        {!isLogin && isCustomerPage && (
                             <div className="items-center relative">
                                 <Person className="mr-2 absolute inset-y-2 pointer-events-none" />
-
                                 <Input
                                     className="w-full p-1 pl-8"
                                     type="text"
                                     name="name"
                                     value={input.name}
                                     onChange={changeEventHandler}
-                                    placeholder={`Enter your ${isRestaurantPage ? 'restaurant' : ''}name`}
+                                    placeholder="Enter your name"
                                     autoComplete="name"
                                 />
                                 {errors.name && (
@@ -182,6 +243,7 @@ const Auth: React.FC = () => {
                                 )}
                             </div>
                         )}
+
                         <div className="items-center relative">
                             <Email className="mr-2 absolute inset-y-2 pointer-events-none" />
                             <Input
@@ -197,10 +259,10 @@ const Auth: React.FC = () => {
                                 <Typography className="text-sm text-red-500">{errors.email}</Typography>
                             )}
                         </div>
-                        {!isLogin && (
+
+                        {!isLogin && isCustomerPage && (
                             <div className="items-center relative">
                                 <LocalPhone className="mr-2 absolute inset-y-2 pointer-events-none" />
-
                                 <Input
                                     className="w-full p-1 pl-8"
                                     type="text"
@@ -215,9 +277,9 @@ const Auth: React.FC = () => {
                                 )}
                             </div>
                         )}
-                        <div className=" items-center relative">
-                            <Lock className="mr-2 absolute inset-y-2 pointer-events-none" />
 
+                        <div className="items-center relative">
+                            <Lock className="mr-2 absolute inset-y-2 pointer-events-none" />
                             <Input
                                 className="p-1 pl-8 bg-none w-full"
                                 type="password"
@@ -232,11 +294,12 @@ const Auth: React.FC = () => {
                             )}
                         </div>
                     </div>
+
                     <CustomButton type="submit" className="w-full" disabled={isLoading}>
                         {isLoading ? (
-                            <label className="flex items-center gap-4">
+                            <span className="flex items-center gap-4">
                                 Please wait <LoaderCircle />
-                            </label>
+                            </span>
                         ) : isLogin ? (
                             'Login'
                         ) : (
@@ -244,56 +307,76 @@ const Auth: React.FC = () => {
                         )}
                     </CustomButton>
 
-                    {!isAdminPage && (
-                        <div className="flex justify-end mt-2">
-                            <Link className="text-sm hover:text-blue-700" to="/forgot-password/email">
-                                Forgot Password
-                            </Link>
-                        </div>
-                    )}
-                    {!isAdminPage && (
-                        <div className="flex justify-center items-center p-3">
-                            <Divider className="mt-5 mb-5 bg-red-500" />
-                            <GoogleLogin onSuccess={handleSuccess} onError={handleError} />
-                        </div>
+                    {isCustomerPage && (
+                        <>
+                            <div className="flex justify-end mt-2">
+                                <Link className="text-sm hover:text-blue-700" to="/forgot-password/email">
+                                    Forgot Password
+                                </Link>
+                            </div>
+                            <div className="flex justify-center items-center p-3">
+                                <GoogleLogin onSuccess={handleSuccess} onError={handleError} />
+                            </div>
+                            <div className="mt-3">
+                                <Divider className="mt-4" />
+                                <Typography variant="caption" component="div" className="text-sm flex mt-3">
+                                    {isLogin ? (
+                                        <>
+                                            Don&apos;t have an account?{' '}
+                                            <button
+                                                type="button"
+                                                onClick={handlePageSwitch}
+                                                className="ml-1 text-blue-700 hover:text-blue-500 cursor-pointer font-medium"
+                                            >
+                                                signup
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            Already have an account?{' '}
+                                            <button
+                                                type="button"
+                                                onClick={handlePageSwitch}
+                                                className="ml-1 text-blue-700 hover:text-blue-500 cursor-pointer font-medium"
+                                            >
+                                                signin
+                                            </button>
+                                        </>
+                                    )}
+                                </Typography>
+                            </div>
+                        </>
                     )}
 
-                    {!isAdminPage && (
-                        <div className="mt-5">
-                            <Divider className="mt-5" />
-                            <Typography variant="caption" component={'h1'} className="text-sm flex mt-3">
-                                {isLogin ? (
-                                    <>
-                                        Dont have an account?{' '}
-                                        <p
-                                            onClick={handlePageSwitch}
-                                            className="ml-1 text-blue-700 hover:text-blue-500 cursor-pointer"
-                                        >
-                                            signup
-                                        </p>
-                                    </>
-                                ) : (
-                                    <>
-                                        Already have an account?{' '}
-                                        <p
-                                            onClick={handlePageSwitch}
-                                            className="ml-1 text-blue-700 hover:text-blue-500 cursor-pointer"
-                                        >
-                                            signin
-                                        </p>
-                                    </>
-                                )}
-                            </Typography>
-                        </div>
-                    )}
+                    {/* Cross-portal navigation footer */}
+                    <div className="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500">
+                        {!isCustomerPage && (
+                            <Link to="/auth" className="hover:text-indigo-600 font-medium">
+                                Customer Portal
+                            </Link>
+                        )}
+                        {!isBranchPage && (
+                            <Link to="/auth/branch" className="hover:text-indigo-600 font-medium">
+                                Branch Login
+                            </Link>
+                        )}
+                        {!isSuperAdminPage && (
+                            <Link to="/auth/super-admin" className="hover:text-indigo-600 font-medium">
+                                Super Admin
+                            </Link>
+                        )}
+                    </div>
                 </form>
             </div>
+
             {/* Right side image */}
             <div className="md:w-1/2 hidden md:block">
                 <img
                     src={
-                        isRestaurantPage ? AuthRestaurantImage : isAdminPage ? AuthAdminImage : AuthUserImage
+                        isBranchPage ? AuthRestaurantImage : isSuperAdminPage ? AuthAdminImage : AuthUserImage
                     }
+                    alt={`${portal} portal illustration`}
+                    className="w-full h-screen object-cover"
                 />
             </div>
         </div>

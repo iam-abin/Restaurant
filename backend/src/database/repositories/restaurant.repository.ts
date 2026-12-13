@@ -8,7 +8,7 @@ import {
     ISearchRestaurantResult,
     SearchFilterResult,
 } from '../../types';
-import { IRestaurantDocument, RestaurantModel } from '../models';
+import { CompanyUserModel, IRestaurantDocument, RestaurantModel } from '../models';
 import { buildBranchesPaginatedPipeline } from './branch-aggregation.helper';
 
 @singleton()
@@ -145,6 +145,21 @@ export class RestaurantRepository {
             })
             .select(this.excludedFields)
             .lean<IRestaurantDocument | null>();
+    };
+
+    findRestaurantForCompanyUser = async (
+        userId: string,
+        session?: ClientSession | null,
+    ): Promise<IRestaurantDocument | null> => {
+        const staff = await CompanyUserModel.findById(userId)
+            .session(session ?? null)
+            .select('branchId')
+            .lean();
+        if (staff?.branchId) {
+            const branch = await this.findRestaurantById(staff.branchId.toString(), session);
+            if (branch) return branch;
+        }
+        return this.findRestaurantByOwnerId(userId, session);
     };
 
     updateRestaurant = async (

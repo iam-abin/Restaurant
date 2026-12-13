@@ -42,10 +42,12 @@ export class MenuService {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
             const { cuisine } = menuData;
             if (!file) throw new BadRequestError('Must have image file to create menu');
-            const addressData: IAddressDocument | null = await this.addressRepository.findAddressByUserId(
-                userId,
-                session,
-            );
+            const restaurantAddress =
+                restaurant.addressId && typeof restaurant.addressId === 'object'
+                    ? (restaurant.addressId as IAddressDocument)
+                    : null;
+            const addressData: IAddressDocument | null =
+                restaurantAddress ?? (await this.addressRepository.findAddressByUserId(userId, session));
             if (!addressData) throw new BadRequestError('Must have address to create menu');
 
             // Ensure city and country are present
@@ -159,7 +161,7 @@ export class MenuService {
         session?: ClientSession,
     ): Promise<IRestaurantDocument> => {
         const restaurant: IRestaurantDocument | null =
-            await this.restaurantRepository.findRestaurantByOwnerId(userId, session);
+            await this.restaurantRepository.findRestaurantForCompanyUser(userId, session);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
         return restaurant;
     };

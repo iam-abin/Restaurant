@@ -5,7 +5,9 @@ import { IUser } from './user';
 
 export interface IRestaurant {
     _id?: string;
-    ownerId: IUser;
+    name?: string;
+    phone?: number;
+    ownerId?: IUser | null;
     addressId: IAddress;
     city: string;
     country: string;

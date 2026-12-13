@@ -23,7 +23,7 @@ const RestaurantProfile: React.FC = () => {
     );
 
     const [input, setInput] = useState<RestaurantFormSchema>({
-        name: restaurant?.ownerId.name ?? '',
+        name: restaurant?.name || restaurant?.ownerId?.name || '',
         city: '',
         country: '',
         deliveryTime: 0,
@@ -42,11 +42,13 @@ const RestaurantProfile: React.FC = () => {
         if (restaurant) {
             setInput((prevInput) => ({
                 ...prevInput,
-                name: restaurant.ownerId.name || '',
+                name: restaurant.name || restaurant.ownerId?.name || '',
                 city: restaurant?.addressId?.city || '',
                 country: restaurant?.addressId?.country || '',
                 deliveryTime: restaurant?.deliveryTime,
-                phone: (restaurant?.ownerId as IUser).phone,
+                phone: restaurant?.phone
+                    ? String(restaurant.phone)
+                    : (restaurant?.ownerId as IUser)?.phone || '',
             }));
         }
     }, [restaurant]);

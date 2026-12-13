@@ -11,10 +11,12 @@ export const AuthenticatedUser = ({ children }: { children: React.ReactNode }) =
         const redirectPath =
             checkRole(UserRole.SUPER_ADMIN, CURRENT_USER_ROLE) || checkRole(UserRole.ADMIN, CURRENT_USER_ROLE)
                 ? '/admin'
-                : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE) ||
-                    checkRole(UserRole.BRANCH_ADMIN, CURRENT_USER_ROLE)
-                  ? '/restaurant'
-                  : '/';
+                : checkRole(UserRole.BRANCH_EXECUTIVE, CURRENT_USER_ROLE)
+                  ? '/restaurant/orders'
+                  : checkRole(UserRole.RESTAURANT, CURRENT_USER_ROLE) ||
+                      checkRole(UserRole.BRANCH_ADMIN, CURRENT_USER_ROLE)
+                    ? '/restaurant'
+                    : '/';
         return <Navigate to={redirectPath} replace />;
     }
     return children;
