@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { RoleProtectedRoute } from '../ProtectedRoute';
 import { UserRole } from '../../types';
 
-const MainLayout = lazy(() => import('../../layout/MainLayout'));
+const AdminLayout = lazy(() => import('../../layout/AdminLayout'));
 const AdminDashboard = lazy(() => import('../../pages/admin/AdminDashboard'));
 const Users = lazy(() => import('../../pages/admin/UsersList'));
 const RestaurantsList = lazy(() => import('../../pages/admin/RestaurantsList'));
@@ -12,7 +12,7 @@ const AdminRoutes = () => ({
     path: '/admin',
     element: (
         <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN]}>
-            <MainLayout />
+            <AdminLayout />
         </RoleProtectedRoute>
     ),
     children: [

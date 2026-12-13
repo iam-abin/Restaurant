@@ -5,7 +5,7 @@ import { PERMISSIONS } from '../constants';
 import { RbacController } from '../controllers';
 import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
 import { COMPANY_USER_ROLES, UserRole } from '../types';
-import { mongoIdParamsValidator } from '../utils';
+import { mongoIdParamsValidator, paginationValidator } from '../utils';
 
 const rbacController = container.resolve(RbacController);
 const router: Router = express.Router();
@@ -149,7 +149,11 @@ router.get(
         mode: 'any',
     }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
-    usersSearchValidator,
+    [
+        ...usersSearchValidator,
+        ...paginationValidator,
+        query('branchId').optional().isMongoId().withMessage('branchId must be a valid Mongo ID'),
+    ],
     validateRequest,
     rbacController.getCompanyUsers,
 );

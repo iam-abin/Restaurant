@@ -45,3 +45,34 @@ export interface IUserPermissionsDetail {
     userPermissions: IUserPermissionOverride[];
     effectivePermissions: string[];
 }
+
+export type CompanyStaffRole = UserRole.ADMIN | UserRole.BRANCH_ADMIN | UserRole.BRANCH_EXECUTIVE;
+
+export interface ICreateCompanyUserPayload {
+    name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    role: CompanyStaffRole | string;
+    branchId?: string;
+}
+
+export interface ICompanyUserSummary {
+    _id: string;
+    name: string;
+    email: string;
+    phone?: number;
+    role: UserRole | string;
+    branchId?: string | null;
+    isBlocked: boolean;
+    isVerified: boolean;
+    createdAt?: string;
+}
+
+export interface IPaginatedCompanyUsersResponse {
+    companyUsers: ICompanyUserSummary[];
+    numberOfPages: number;
+    totalCount: number;
+    page: number;
+    limit: number;
+}

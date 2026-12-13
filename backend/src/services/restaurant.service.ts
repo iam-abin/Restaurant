@@ -4,10 +4,10 @@ import {
     IRestaurantsData,
     IRestaurantUpdate,
     IRestaurantWithCuisines,
-    SearchFilterData,
-    SearchRestaurant,
-    SearchFilterResult,
     ISearchRestaurantData,
+    SearchFilterData,
+    SearchFilterResult,
+    SearchRestaurant,
 } from '../types';
 import {
     AddressRepository,

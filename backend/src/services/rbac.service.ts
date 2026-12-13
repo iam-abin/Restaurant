@@ -1,6 +1,13 @@
 import { autoInjectable } from 'tsyringe';
 import { appConfig } from '../config/app-config';
-import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, ROLE_DESCRIPTIONS } from '../constants';
+import {
+    ALL_PERMISSIONS,
+    DEFAULT_LIMIT_VALUE,
+    DEFAULT_PAGE_VALUE,
+    DEFAULT_ROLE_PERMISSIONS,
+    ROLE_DESCRIPTIONS,
+} from '../constants';
+import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { ICompanyUserDocument, IPermissionDocument, IRoleDocument, IUserDocument } from '../database/models';
 import {
     CompanyUserRepository,
@@ -421,6 +428,12 @@ export class RbacService {
         });
     };
 
+    private getAllowedCompanyRoles = (actorRole: UserRole): readonly CompanyRole[] | undefined => {
+        if (actorRole === UserRole.SUPER_ADMIN) return undefined;
+        if (actorRole === UserRole.ADMIN) return [UserRole.BRANCH_ADMIN, UserRole.BRANCH_EXECUTIVE];
+        return [UserRole.BRANCH_EXECUTIVE];
+    };
+
     public getCompanyUsers = async (
         actorRole: UserRole,
         search?: string,
@@ -429,17 +442,51 @@ export class RbacService {
         if (role && !COMPANY_USER_ROLES.includes(role as CompanyRole)) {
             throw new BadRequestError('Invalid company user role filter');
         }
-        const allowedRoles: readonly CompanyRole[] | undefined =
-            actorRole === UserRole.SUPER_ADMIN
-                ? undefined
-                : actorRole === UserRole.ADMIN
-                  ? [UserRole.BRANCH_ADMIN, UserRole.BRANCH_EXECUTIVE]
-                  : [UserRole.BRANCH_EXECUTIVE];
-
         return this.companyUserRepository.findAllCompanyUsers({
             search,
             role,
-            roles: allowedRoles,
+            roles: this.getAllowedCompanyRoles(actorRole),
         });
+    };
+
+    public getCompanyUsersPaginated = async (options: {
+        actorRole: UserRole;
+        page?: number;
+        limit?: number;
+        search?: string;
+        role?: string;
+        branchId?: string;
+    }): Promise<{
+        companyUsers: ICompanyUser[];
+        numberOfPages: number;
+        totalCount: number;
+        page: number;
+        limit: number;
+    }> => {
+        const page = options.page ?? DEFAULT_PAGE_VALUE;
+        const limit = options.limit ?? DEFAULT_LIMIT_VALUE;
+        if (options.role && !COMPANY_USER_ROLES.includes(options.role as CompanyRole)) {
+            throw new BadRequestError('Invalid company user role filter');
+        }
+        const allowedRoles = this.getAllowedCompanyRoles(options.actorRole);
+        if (options.role && allowedRoles && !allowedRoles.includes(options.role as CompanyRole)) {
+            throw new ForbiddenError('You do not have permission to view this role');
+        }
+        const skip = getPaginationSkipValue(page, limit);
+        const { users, totalCount } = await this.companyUserRepository.findCompanyUsersPaginated({
+            search: options.search,
+            role: options.role,
+            roles: allowedRoles,
+            branchId: options.branchId,
+            skip,
+            limit,
+        });
+        return {
+            companyUsers: users,
+            numberOfPages: getPaginationTotalNumberOfPages(totalCount, limit),
+            totalCount,
+            page,
+            limit,
+        };
     };
 }

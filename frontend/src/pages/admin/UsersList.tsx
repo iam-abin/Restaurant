@@ -94,9 +94,10 @@ const UsersList: React.FC = () => {
             Header: 'Status',
             element: (row: { userId?: { isBlocked: string } }) => (
                 <Chip
-                    label={row?.userId?.isBlocked ? 'inActive' : 'active'}
+                    label={row?.userId?.isBlocked ? 'Blocked' : 'Active'}
                     color={row?.userId?.isBlocked ? 'error' : 'success'}
-                    variant="filled"
+                    size="small"
+                    variant="outlined"
                 />
             ),
         },
@@ -105,11 +106,13 @@ const UsersList: React.FC = () => {
             element: (row: { userId: { _id: string; isBlocked: boolean } }) => (
                 <CustomButton
                     sx={{
-                        backgroundColor: row?.userId?.isBlocked ? '#3B9212' : '#D10000',
+                        backgroundColor: row?.userId?.isBlocked ? '#059669' : '#dc2626',
                         '&:hover': {
-                            backgroundColor: row?.userId?.isBlocked ? '#2B690D' : '#A30000',
+                            backgroundColor: row?.userId?.isBlocked ? '#047857' : '#b91c1c',
                         },
-                        fontWeight: 'bold',
+                        fontWeight: 600,
+                        borderRadius: '10px',
+                        textTransform: 'none',
                     }}
                     onClick={() => {
                         handleBlockUnblockButton(row?.userId?._id, row?.userId?.isBlocked);
@@ -122,17 +125,27 @@ const UsersList: React.FC = () => {
     ];
 
     return (
-        <div className="text-center mx-10">
-            <h1 className="font-semibold text-5xl mt-4 mb-10">Users Management</h1>
-            <div className="flex flex-row justify-end my-2">
-                <SearchBar placeholder={'search with name'} onSearch={setSearchKey} />
+        <div className="space-y-5">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 className="text-xl font-bold text-slate-900">Customers Management</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                        Search customer profiles and manage active or blocked account status.
+                    </p>
+                </div>
+                <div className="w-full sm:w-auto">
+                    <SearchBar placeholder="Search customers by name..." onSearch={setSearchKey} />
+                </div>
             </div>
-            <Table
-                columns={columns}
-                data={profilesData!}
-                numberOfPages={numberOfPages}
-                fetchData={fetchUsers}
-            />
+
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 overflow-hidden">
+                <Table
+                    columns={columns}
+                    data={profilesData!}
+                    numberOfPages={numberOfPages}
+                    fetchData={fetchUsers}
+                />
+            </div>
         </div>
     );
 };

@@ -18,27 +18,29 @@ export const LineGraph: React.FC<LineGraphProps> = ({
 
     return (
         <LineChart
-            height={470}
+            height={420}
+            grid={{ horizontal: true }}
             series={[
                 {
                     data: countRestaurantsByMonthArray,
-                    label: 'restaurants',
-                    color: 'green',
+                    label: 'Restaurants',
+                    color: '#10b981',
+                    curve: 'monotoneX',
                 },
                 {
                     data: countProfilesByMonthArray,
-                    label: 'users',
-                    color: 'blue',
+                    label: 'Customers',
+                    color: '#4f46e5',
+                    curve: 'monotoneX',
                 },
             ]}
             xAxis={[{ scaleType: 'point', data: months, label: 'Months' }]}
             yAxis={[
                 {
-                    position: 'left', // You can also use 'right' for a secondary Y axis
+                    position: 'left',
                     label: 'Account creation count',
-                    min: 0, // Optional: Set minimum value for the Y axis
-                    max: maxValue, // Optional: Set maximum value for the Y axis
-                    // tickCount: 5,     // Optional: Control the number of ticks (steps)
+                    min: 0,
+                    max: maxValue,
                 },
             ]}
         />

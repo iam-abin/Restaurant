@@ -2,8 +2,10 @@ import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { createSuccessResponse } from '../utils';
 import { IRestaurantDocument } from '../database/models';
-import { RestaurantService } from '../services';
+import { BranchService, RestaurantService } from '../services';
 import {
+    IBranchCreateInput,
+    IBranchUpdateInput,
     IJwtPayload,
     IRestaurantResult,
     IRestaurantsData,
@@ -14,12 +16,16 @@ import {
     RestaurantId,
     SearchFilterData,
     SearchQueryParams,
+    UserRole,
 } from '../types';
 import { DEFAULT_LIMIT_VALUE, DEFAULT_PAGE_VALUE, HTTP_STATUS_CODE } from '../constants';
 
 @autoInjectable()
 export class RestaurantController {
-    constructor(private readonly restaurantService: RestaurantService) {}
+    constructor(
+        private readonly restaurantService: RestaurantService,
+        private readonly branchService: BranchService,
+    ) {}
 
     public editRestaurant = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
@@ -95,6 +101,133 @@ export class RestaurantController {
         });
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Searched restaurants fetched successfully', restaurant),
+        );
+    };
+
+    public getBranches = async (req: Request, res: Response): Promise<void> => {
+        const page = Number(req.query.page) || DEFAULT_PAGE_VALUE;
+        const limit = Number(req.query.limit) || DEFAULT_LIMIT_VALUE;
+        const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+        const status =
+            req.query.status === 'active' || req.query.status === 'blocked'
+                ? (req.query.status as 'active' | 'blocked')
+                : undefined;
+
+        const data = await this.branchService.getBranchesPaginated({
+            page,
+            limit,
+            search,
+            status,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Branches fetched successfully', data));
+    };
+
+    public createBranch = async (req: Request, res: Response): Promise<void> => {
+        const { userId } = req.currentUser as IJwtPayload;
+        const branch = await this.branchService.createBranch(
+            req.body as IBranchCreateInput,
+            userId,
+            req.file,
+        );
+        res.status(HTTP_STATUS_CODE.CREATED).json(
+            createSuccessResponse('Branch created successfully', branch),
+        );
+    };
+
+    public updateBranch = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const branch = await this.branchService.updateBranch(
+            restaurantId,
+            req.body as IBranchUpdateInput,
+            req.file,
+        );
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Branch updated successfully', branch));
+    };
+
+    public toggleBranchBlock = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const branch = await this.branchService.toggleBranchBlock(restaurantId);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse(
+                `Branch ${branch.isBlocked ? 'blocked' : 'activated'} successfully`,
+                branch,
+            ),
+        );
+    };
+
+    public getBranchStaff = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
+        const page = Number(req.query.page) || DEFAULT_PAGE_VALUE;
+        const limit = Number(req.query.limit) || DEFAULT_LIMIT_VALUE;
+        const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+        const role = typeof req.query.role === 'string' ? req.query.role : undefined;
+
+        const data = await this.branchService.getBranchStaff({
+            branchId: restaurantId,
+            actorRole: actor.role,
+            page,
+            limit,
+            search,
+            role,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch staff fetched successfully', data),
+        );
+    };
+
+    public createBranchStaff = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
+        const body = req.body as {
+            name: string;
+            email: string;
+            password: string;
+            phone?: number;
+            role: UserRole.BRANCH_ADMIN | UserRole.BRANCH_EXECUTIVE;
+        };
+        const created = await this.branchService.createBranchStaff({
+            branchId: restaurantId,
+            dto: body,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.CREATED).json(
+            createSuccessResponse('Branch staff created successfully', created),
+        );
+    };
+
+    public updateBranchStaff = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId, userId } = req.params as { restaurantId: string; userId: string };
+        const actor = req.currentUser as IJwtPayload;
+        const body = req.body as {
+            name?: string;
+            phone?: number;
+            role?: UserRole.BRANCH_ADMIN | UserRole.BRANCH_EXECUTIVE;
+        };
+        const updated = await this.branchService.updateBranchStaff({
+            branchId: restaurantId,
+            userId,
+            dto: body,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch staff updated successfully', updated),
+        );
+    };
+
+    public toggleBranchStaffBlock = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId, userId } = req.params as { restaurantId: string; userId: string };
+        const actor = req.currentUser as IJwtPayload;
+        const updated = await this.branchService.toggleBranchStaffBlock({
+            branchId: restaurantId,
+            userId,
+            actorRole: actor.role,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse(
+                `Branch staff ${updated.isBlocked ? 'blocked' : 'unblocked'} successfully`,
+                updated,
+            ),
         );
     };
 }

@@ -1,4 +1,4 @@
-import { ClientSession } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 import { singleton } from 'tsyringe';
 import { ICompanyUser } from '../../types';
 import { CompanyUserModel, ICompanyUserDocument } from '../models';
@@ -87,5 +87,62 @@ export class CompanyUserRepository {
             .sort({ role: 1, name: 1 })
             .limit(100)
             .lean<ICompanyUser[]>();
+    };
+
+    findCompanyUsersPaginated = async (options: {
+        search?: string;
+        role?: string;
+        roles?: readonly string[];
+        branchId?: string;
+        skip: number;
+        limit: number;
+    }): Promise<{
+        users: ICompanyUser[];
+        totalCount: number;
+        countsByRole: Record<string, number>;
+    }> => {
+        const baseMatch: Record<string, unknown> = {};
+        if (options.branchId) {
+            baseMatch.branchId = options.branchId;
+        }
+        if (options.roles?.length && !options.role) {
+            baseMatch.role = { $in: [...options.roles] };
+        }
+        if (options.search && options.search.trim()) {
+            const escaped = options.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            baseMatch.$or = [{ name: regex }, { email: regex }];
+        }
+
+        const listMatch: Record<string, unknown> = { ...baseMatch };
+        if (options.role) {
+            listMatch.role = options.role;
+        }
+
+        const countsFilter: Record<string, unknown> = {};
+        if (options.branchId && Types.ObjectId.isValid(options.branchId)) {
+            countsFilter.branchId = new Types.ObjectId(options.branchId);
+        }
+
+        const [users, totalCount, groupedCounts] = await Promise.all([
+            CompanyUserModel.find(listMatch)
+                .select(['-password', ...this.excludedFields])
+                .sort({ createdAt: -1, name: 1 })
+                .skip(options.skip)
+                .limit(options.limit)
+                .lean<ICompanyUser[]>(),
+            CompanyUserModel.countDocuments(listMatch),
+            CompanyUserModel.aggregate<{ _id: string; count: number }>([
+                ...(Object.keys(countsFilter).length > 0 ? [{ $match: countsFilter }] : []),
+                { $group: { _id: '$role', count: { $sum: 1 } } },
+            ]),
+        ]);
+
+        const countsByRole: Record<string, number> = {};
+        for (const row of groupedCounts) {
+            countsByRole[row._id] = row.count;
+        }
+
+        return { users, totalCount, countsByRole };
     };
 }

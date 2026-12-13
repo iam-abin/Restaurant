@@ -1,7 +1,7 @@
 # Restaurant
 
 
-It is a Restaurant application where users can order food from different restaurants.
+It is a Restaurant application for companies which has multiple branches
 
 ### prerequsties
 - Vscode

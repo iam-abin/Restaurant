@@ -1,5 +1,5 @@
 export interface IAddress {
-    userId: string;
+    userId?: string;
     address: string;
     city: string;
     country: string;

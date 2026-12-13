@@ -199,7 +199,7 @@ export class OrderService {
         const order: IOrderDocument | null = await this.orderRepository.findOrderById(orderId);
         if (!order) throw new NotFoundError('Order not found');
 
-        if ((order.restaurantId as IRestaurantDocument).ownerId.toString() !== ownerId)
+        if ((order.restaurantId as IRestaurantDocument).ownerId?.toString() !== ownerId)
             throw new ForbiddenError('You cannot update other restaurants order status');
         const updatedOrder: IOrderDocument | null = await this.orderRepository.updateOrderStatus(
             orderId,

@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
-import { HTTP_STATUS_CODE } from '../constants';
+import { DEFAULT_LIMIT_VALUE, DEFAULT_PAGE_VALUE, HTTP_STATUS_CODE } from '../constants';
 import { CreateCompanyUserDto, RbacService } from '../services';
 import { IJwtPayload, PermissionEffect } from '../types';
 import { createSuccessResponse } from '../utils';
@@ -99,9 +99,19 @@ export class RbacController {
         const actor = req.currentUser as IJwtPayload;
         const search = typeof req.query.search === 'string' ? req.query.search : undefined;
         const role = typeof req.query.role === 'string' ? req.query.role : undefined;
-        const companyUsers = await this.rbacService.getCompanyUsers(actor.role, search, role);
+        const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : undefined;
+        const page = Number(req.query.page) || DEFAULT_PAGE_VALUE;
+        const limit = Number(req.query.limit) || DEFAULT_LIMIT_VALUE;
+        const companyUsersData = await this.rbacService.getCompanyUsersPaginated({
+            actorRole: actor.role,
+            page,
+            limit,
+            search,
+            role,
+            branchId,
+        });
         res.status(HTTP_STATUS_CODE.OK).json(
-            createSuccessResponse('Company users fetched successfully', companyUsers),
+            createSuccessResponse('Company users fetched successfully', companyUsersData),
         );
     };
 }

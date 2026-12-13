@@ -135,19 +135,33 @@ const Auth: React.FC = () => {
     };
 
     return (
-        <div className="bg-gray-300 min-h-screen flex justify-center items-center">
+        <div
+            className={`${
+                isAdminPage ? 'bg-slate-950' : 'bg-gray-300'
+            } min-h-screen flex justify-center items-center`}
+        >
             {/* Left side */}
             <div className="md:w-1/2 flex h-screen justify-center items-center">
                 {/* Login or Signup form */}
                 <form
                     onSubmit={handleSubmitForm}
-                    className="bg-slate-200 items-center justify-center max-h-5/6 w-11/12 md:w-8/12 gap-5 p-8 border-black rounded-lg"
+                    className={`${
+                        isAdminPage
+                            ? 'bg-white shadow-2xl border border-slate-200 rounded-2xl'
+                            : 'bg-slate-200 border-black rounded-lg'
+                    } items-center justify-center max-h-5/6 w-11/12 md:w-8/12 gap-5 p-8`}
                 >
                     <div className="w-full flex flex-col gap-4 mb-10">
-                        <div className="mb-4 flex justify-center ">
-                            {' '}
-                            <h1 className="font8-bold text-2xl">
-                                {role} {isLogin ? 'Login' : 'Signup'}
+                        <div className="mb-4 flex flex-col items-center gap-2">
+                            {isAdminPage && (
+                                <span className="px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    Restro Enterprise Console
+                                </span>
+                            )}
+                            <h1 className="font-bold text-2xl text-slate-900">
+                                {isAdminPage
+                                    ? 'Super Admin & Staff Login'
+                                    : `${role} ${isLogin ? 'Login' : 'Signup'}`}
                             </h1>
                         </div>
                         {!isLogin && (

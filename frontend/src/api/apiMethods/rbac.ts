@@ -1,6 +1,9 @@
 import makeApiCall from '../apiCall';
 import rbacApiUrls from '../urls/rbac';
 import {
+    ICompanyUserSummary,
+    ICreateCompanyUserPayload,
+    IPaginatedCompanyUsersResponse,
     IPermissionItem,
     IRbacUserSummary,
     IResponse,
@@ -60,4 +63,20 @@ export const removeUserPermissionApi = async (
     data: { permissionName: string },
 ): Promise<IResponse<IUserPermissionsDetail>> => {
     return makeApiCall<IUserPermissionsDetail>('delete', rbacApiUrls.userPermissionsUrl(userId), data);
+};
+
+export const getCompanyUsersApi = async (options?: {
+    search?: string;
+    role?: string;
+    branchId?: string;
+    page?: number;
+    limit?: number;
+}): Promise<IResponse<IPaginatedCompanyUsersResponse>> => {
+    return makeApiCall<IPaginatedCompanyUsersResponse>('get', rbacApiUrls.companyUsersUrl(options));
+};
+
+export const createCompanyUserApi = async (
+    data: ICreateCompanyUserPayload,
+): Promise<IResponse<ICompanyUserSummary>> => {
+    return makeApiCall<ICompanyUserSummary>('post', rbacApiUrls.companyUsersUrl(), data);
 };
