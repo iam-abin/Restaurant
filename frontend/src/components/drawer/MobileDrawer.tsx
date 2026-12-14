@@ -14,6 +14,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import LogoutIcon from '@mui/icons-material/Logout';
 import CloseIcon from '@mui/icons-material/Close';
 import { useAppSelector } from '../../redux/hooks';
+import { useThemeMode } from '../../context/themeContext';
 import { IUser } from '../../types';
 import { isActiveLink } from '../../utils';
 
@@ -33,6 +34,7 @@ interface IDrawerProps {
 }
 
 const MobileDrawer: React.FC<IDrawerProps> = ({ anchor, handleLogoutButton, navItems }) => {
+    const { isDark } = useThemeMode();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const location = useLocation();
     const [state, setState] = React.useState({
@@ -56,7 +58,8 @@ const MobileDrawer: React.FC<IDrawerProps> = ({ anchor, handleLogoutButton, navI
         <Box
             sx={{
                 width: 250,
-                bgcolor: '#f5f5f5',
+                bgcolor: isDark ? '#0f172a' : '#f5f5f5',
+                color: isDark ? '#f1f5f9' : 'inherit',
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',

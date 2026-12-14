@@ -12,6 +12,7 @@ import { useConfirmationContext } from '../../context/confirmationContext';
 import { IUser, UserRole } from '../../types';
 import { checkRole, isActiveLink } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
+import ThemeToggle from '../common/ThemeToggle';
 import { INavItems } from '../../types/navbar';
 import { clearProfile } from '../../redux/slice/profileSlice';
 import { clearMenus } from '../../redux/slice/menusSlice';
@@ -105,7 +106,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden md:flex gap-6 items-center">
+                    <div className="hidden md:flex gap-5 items-center">
                         {navItems.map((item) => (
                             <Link
                                 key={item.to}
@@ -117,6 +118,8 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                                 {item.value}
                             </Link>
                         ))}
+
+                        <ThemeToggle variant="navbar" />
 
                         {!currentUser ? (
                             <div className="flex items-center gap-3">
@@ -163,6 +166,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
 
                     {/* Mobile Menu */}
                     <div className="md:hidden flex items-center gap-2">
+                        <ThemeToggle variant="navbar" />
                         {!currentUser ? (
                             <Link
                                 to="/auth"

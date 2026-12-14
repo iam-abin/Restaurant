@@ -17,6 +17,7 @@ import AuthRestaurantImage from '../../assets/auth/auth-restaurant.png';
 import AuthUserImage from '../../assets/auth/auth-user.png';
 import AuthAdminImage from '../../assets/auth/auth-admin.png';
 import CustomButton from '../../components/Button/CustomButton';
+import ThemeToggle from '../../components/common/ThemeToggle';
 import { addOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
 
 type PortalType = 'customer' | 'superAdmin' | 'branch';
@@ -213,7 +214,10 @@ const Auth: React.FC = () => {
     const meta = PORTAL_META[portal];
 
     return (
-        <div className={`${meta.bgClass} min-h-screen flex justify-center items-center`}>
+        <div className={`${meta.bgClass} min-h-screen flex justify-center items-center relative`}>
+            <div className="fixed top-4 right-4 z-20">
+                <ThemeToggle />
+            </div>
             {/* Left side */}
             <div className="md:w-1/2 flex min-h-screen py-8 justify-center items-center w-full">
                 <form

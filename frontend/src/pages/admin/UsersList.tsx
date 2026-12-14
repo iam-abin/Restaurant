@@ -438,12 +438,6 @@ const UsersList: React.FC = () => {
                                                         textTransform: 'none',
                                                         borderRadius: '10px',
                                                         fontWeight: 600,
-                                                        borderColor: '#c7d2fe',
-                                                        color: '#4338ca',
-                                                        '&:hover': {
-                                                            borderColor: '#4f46e5',
-                                                            backgroundColor: '#eef2ff',
-                                                        },
                                                     }}
                                                 >
                                                     Manage

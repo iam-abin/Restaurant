@@ -6,6 +6,7 @@ import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
+import { useThemeMode } from '../../context/themeContext';
 
 const Transition = React.forwardRef(function Transition(
     props: TransitionProps & {
@@ -44,6 +45,8 @@ const ConfirmationDialogue: React.FC<IConfirmationDialogueProps> = ({
     okayText = 'Confirm',
     tone,
 }) => {
+    const { isDark } = useThemeMode();
+
     const handleClose = (): void => {
         onDisagree?.();
         setOpen(false);
@@ -73,9 +76,9 @@ const ConfirmationDialogue: React.FC<IConfirmationDialogueProps> = ({
                     width: '100%',
                     maxWidth: '420px',
                     borderRadius: '18px',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.22)',
+                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                    border: isDark ? '1px solid rgba(148, 163, 184, 0.2)' : '1px solid #e2e8f0',
+                    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.3)',
                     overflow: 'hidden',
                     m: 2,
                 },
