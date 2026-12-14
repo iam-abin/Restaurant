@@ -55,7 +55,7 @@ export class OtpService {
             );
             if (user.role === UserRole.USER) {
                 await this.profileRepository.createProfile({ userId }, session);
-            } else if (user.role === UserRole.RESTAURANT) {
+            } else if (user.role === UserRole.BRANCH_ADMIN) {
                 await this.restaurantRepository.createRestaurant({ ownerId: userId }, session);
             }
 

@@ -1,16 +1,21 @@
+import 'reflect-metadata';
+import { container } from 'tsyringe';
 import { appConfig } from './config/app-config';
 import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
-import { winstonLogError } from './utils';
+import { EventLogRepository } from './database/repositories';
+import { RbacService } from './services';
+import { winstonLogError, winstonLogInfo } from './utils';
 
 const PORT: number = appConfig.PORT;
 (async () => {
     await connectDb();
     await connectRedis();
+    await container.resolve(RbacService).seedRolesAndPermissions();
+    await container.resolve(EventLogRepository).ensureCollection();
     app.listen(PORT, (): void => {
-        // eslint-disable-next-line no-console
-        console.log(`Server is listening on port ${PORT}...🚀. Access by using ${appConfig.SERVER_URL}`);
+        winstonLogInfo(`Server listening on port ${PORT} (${appConfig.SERVER_URL})`);
     });
 })();
 

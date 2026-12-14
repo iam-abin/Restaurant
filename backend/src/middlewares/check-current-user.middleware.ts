@@ -2,9 +2,9 @@ import { container } from 'tsyringe';
 import { Request, Response, NextFunction } from 'express';
 import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import { verifyJwtAccessToken } from '../utils';
-import { UserRepository } from '../database/repositories';
-import { IJwtPayload } from '../types';
-import { IUserDocument } from '../database/models';
+import { CompanyUserRepository, UserRepository } from '../database/repositories';
+import { COMPANY_USER_ROLES, CompanyRole, IJwtPayload } from '../types';
+import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 
 // Extend Express's Request interface globally
@@ -17,6 +17,7 @@ declare global {
 }
 
 const userRepository = container.resolve(UserRepository);
+const companyUserRepository = container.resolve(CompanyUserRepository);
 
 // Middleware to get current user from token and assign it to req.currentUser
 export const checkCurrentUser = async (req: Request, res: Response, next: NextFunction) => {
@@ -25,11 +26,25 @@ export const checkCurrentUser = async (req: Request, res: Response, next: NextFu
         if (!jwtAccessToken) return next();
 
         const payload: IJwtPayload = verifyJwtAccessToken(jwtAccessToken);
-        const user: IUserDocument | null = await userRepository.findUserById(payload.userId);
-        if (!user) throw new NotFoundError('User Not found');
-        if (!user.isVerified) throw new ForbiddenError('Your are not verified');
-        if (user.isBlocked) throw new ForbiddenError('You are a blocked user');
-        req.currentUser = payload;
+        const isCompanyUser =
+            payload.userType === 'company' || COMPANY_USER_ROLES.includes(payload.role as CompanyRole);
+
+        const account: IUserDocument | ICompanyUserDocument | null = isCompanyUser
+            ? await companyUserRepository.findById(payload.userId)
+            : await userRepository.findUserById(payload.userId);
+
+        if (!account) throw new NotFoundError('User Not found');
+        if (!account.isVerified) throw new ForbiddenError('Your are not verified');
+        if (account.isBlocked) throw new ForbiddenError('You are a blocked user');
+        req.currentUser = {
+            ...payload,
+            userType: isCompanyUser ? 'company' : 'customer',
+            userName: account.name,
+            userEmail: account.email,
+            ...(isCompanyUser && 'branchId' in account && account.branchId
+                ? { branchId: account.branchId.toString() }
+                : {}),
+        };
 
         next();
     } catch (error: unknown) {

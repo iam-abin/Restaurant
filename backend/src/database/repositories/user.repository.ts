@@ -56,4 +56,53 @@ export class UserRepository {
 
         return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
     };
+
+    findUsersForRbac = async (search?: string): Promise<IUser[]> => {
+        const filter: Record<string, unknown> = {};
+        if (search && search.trim()) {
+            const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            filter.$or = [{ name: regex }, { email: regex }];
+        }
+
+        return UserModel.find(filter)
+            .select(['-password', '-createdAt', '-updatedAt', '-__v'])
+            .sort({ name: 1 })
+            .limit(100)
+            .lean<IUser[]>();
+    };
+
+    migrateNonCustomersToCompanyUsers = async (
+        roleIdByName: Map<string, string>,
+        upsertRawCompanyUser: (doc: Record<string, unknown>) => Promise<void>,
+    ): Promise<void> => {
+        const legacyStaff = await UserModel.find({ role: { $ne: 'user' } }).lean();
+        for (const doc of legacyStaff) {
+            const rawRole = doc.role as unknown as string;
+            const mappedRole = rawRole === 'restaurant' ? 'branchAdmin' : rawRole;
+            const roleId = roleIdByName.get(mappedRole);
+            await upsertRawCompanyUser({
+                _id: doc._id,
+                name: doc.name,
+                email: doc.email,
+                phone: doc.phone,
+                password: doc.password,
+                role: mappedRole,
+                roleId: doc.roleId ?? roleId,
+                isVerified: doc.isVerified ?? true,
+                isBlocked: doc.isBlocked ?? false,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+            await UserModel.deleteOne({ _id: doc._id });
+        }
+
+        const userRoleId = roleIdByName.get('user');
+        if (userRoleId) {
+            await UserModel.updateMany(
+                { role: 'user', $or: [{ roleId: { $exists: false } }, { roleId: null }] },
+                { $set: { roleId: userRoleId } },
+            );
+        }
+    };
 }

@@ -2,15 +2,77 @@ import mongoose from 'mongoose';
 import { IRestaurantCuisineDocument, IRestaurantDocument } from '../database/models';
 
 export interface IRestaurant {
-    ownerId: string;
+    ownerId?: string;
+    createdBy?: string;
     addressId: string;
     name: string;
-    phone: number;
+    phone?: number;
     city: string;
     country: string;
     deliveryTime: number;
     imageUrl?: string;
     cuisines: string;
+    isBlocked?: boolean;
+}
+
+export interface IBranchCreateInput {
+    name: string;
+    phone?: number;
+    address: string;
+    city: string;
+    country: string;
+    deliveryTime?: number;
+    imageUrl?: string;
+    ownerId?: string;
+}
+
+export interface IBranchUpdateInput {
+    name?: string;
+    phone?: number;
+    address?: string;
+    city?: string;
+    country?: string;
+    deliveryTime?: number;
+    imageUrl?: string;
+}
+
+export interface IBranchStaffCounts {
+    branchAdmins: number;
+    branchExecutives: number;
+    totalStaff: number;
+}
+
+export interface IBranchListItem {
+    _id: string;
+    name: string;
+    phone?: number;
+    deliveryTime: number;
+    imageUrl?: string;
+    isBlocked: boolean;
+    createdAt?: Date;
+    ownerId?: {
+        _id: string;
+        name: string;
+        email: string;
+        phone?: number;
+        isBlocked?: boolean;
+        role?: string;
+    } | null;
+    addressId?: {
+        _id: string;
+        address: string;
+        city: string;
+        country: string;
+    } | null;
+    staffCounts: IBranchStaffCounts;
+}
+
+export interface IBranchesPaginatedData {
+    restaurants: IBranchListItem[];
+    numberOfPages: number;
+    totalCount: number;
+    page: number;
+    limit: number;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

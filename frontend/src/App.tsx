@@ -17,10 +17,11 @@ export default function App() {
     return (
         <main>
             <Toaster
-                position="top-right"
+                position="bottom-right"
+                gutter={10}
+                containerStyle={{ bottom: 20, right: 20 }}
                 toastOptions={{
-                    duration: 6000,
-                    style: { marginTop: '80px' },
+                    duration: 4000,
                 }}
             />
             <AnimatePresence mode="wait">

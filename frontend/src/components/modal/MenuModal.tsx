@@ -186,11 +186,12 @@ const MenuModal: React.FC<IMenuModalProps> = ({
     const [cuisineOptions, setCuisineOptions] = useState<OptionType[]>([]);
 
     useEffect(() => {
+        if (!isOpen) return;
         (async () => {
             // To show in the dropdown area of cuisine
             await fetchCuisineSearchResult();
         })();
-    }, []);
+    }, [isOpen]);
 
     const fetchCuisineSearchResult = async (searchtext?: string): Promise<void> => {
         const result: IResponse = await searchCuisineApi(searchtext);

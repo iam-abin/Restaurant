@@ -23,7 +23,7 @@ const menusSlice = createSlice({
             state.menusData = null;
         },
         updateMenuItemCloseStatus: (state, action) => {
-            const { menuItemId, isClosed } = action.payload;
+            const { menuItemId, isClosed, branchDisabled, globalDisabled } = action.payload;
 
             if (state.menusData) {
                 state.menusData = state.menusData.map((menu: IMenu) => {
@@ -31,6 +31,8 @@ const menusSlice = createSlice({
                         return {
                             ...menu,
                             isClosed,
+                            ...(branchDisabled !== undefined ? { branchDisabled } : {}),
+                            ...(globalDisabled !== undefined ? { globalDisabled } : {}),
                         };
                     }
                     return menu;

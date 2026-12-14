@@ -33,7 +33,7 @@ export class DashboardService {
 
     public getRestaurantDashboardData = async (userId: string): Promise<IRestaurantDashboard> => {
         const restaurant: IRestaurantDocument | null =
-            await this.restaurantRepository.findRestaurantByOwnerId(userId);
+            await this.restaurantRepository.findRestaurantForCompanyUser(userId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
         const restaurantId: string = restaurant._id.toString();

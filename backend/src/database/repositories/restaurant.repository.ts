@@ -1,24 +1,103 @@
-import { ClientSession, PipelineStage } from 'mongoose';
+import { ClientSession, PipelineStage, Types } from 'mongoose';
 import { singleton } from 'tsyringe';
 import {
     CountByMonth,
+    IBranchListItem,
     IRestaurant,
     ISearchFilterRestaurantResult,
     ISearchRestaurantResult,
     SearchFilterResult,
 } from '../../types';
-import { IRestaurantDocument, RestaurantModel } from '../models';
+import { CompanyUserModel, IRestaurantDocument, RestaurantModel } from '../models';
+import { buildBranchesPaginatedPipeline } from './branch-aggregation.helper';
 
 @singleton()
 export class RestaurantRepository {
     private readonly excludedFields: string[] = ['-createdAt', '-updatedAt', '-__v'];
+    private ownerIndexChecked = false;
+
+    ensureNonUniqueOwnerIndex = async (): Promise<void> => {
+        if (this.ownerIndexChecked) return;
+        this.ownerIndexChecked = true;
+        try {
+            const indexes = await RestaurantModel.collection.indexes();
+            const uniqueOwnerIdx = indexes.find((idx) => idx.name === 'ownerId_1' && idx.unique);
+            if (uniqueOwnerIdx) {
+                await RestaurantModel.collection.dropIndex('ownerId_1');
+            }
+        } catch {
+            // Collection may not exist yet; mongoose will create non-unique index on first write
+        }
+    };
 
     createRestaurant = async (
         restaurantData: Pick<IRestaurant, 'ownerId' | 'imageUrl'>,
         session?: ClientSession,
     ): Promise<IRestaurantDocument> => {
+        await this.ensureNonUniqueOwnerIndex();
         const restaurant: IRestaurantDocument[] = await RestaurantModel.create([restaurantData], { session });
         return restaurant[0];
+    };
+
+    createBranch = async (
+        branchData: {
+            name: string;
+            phone?: number;
+            ownerId?: string;
+            createdBy?: string;
+            addressId: string;
+            deliveryTime: number;
+            imageUrl?: string;
+            isBlocked?: boolean;
+        },
+        session?: ClientSession,
+    ): Promise<IRestaurantDocument> => {
+        await this.ensureNonUniqueOwnerIndex();
+        const docs: IRestaurantDocument[] = await RestaurantModel.create([branchData], { session });
+        return docs[0];
+    };
+
+    updateBranchById = async (
+        restaurantId: string,
+        updateData: Partial<{
+            name: string;
+            phone: number;
+            ownerId: string;
+            addressId: string;
+            deliveryTime: number;
+            imageUrl: string;
+            isBlocked: boolean;
+        }>,
+        session?: ClientSession,
+    ): Promise<IRestaurantDocument | null> => {
+        return RestaurantModel.findByIdAndUpdate(restaurantId, updateData, {
+            new: true,
+            session,
+        });
+    };
+
+    findBranchWithDetailsById = async (restaurantId: string): Promise<IBranchListItem | null> => {
+        if (!Types.ObjectId.isValid(restaurantId)) return null;
+        const result = await this.findBranchesPaginated({
+            restaurantId,
+            skip: 0,
+            limit: 1,
+        });
+        return result.branches[0] ?? null;
+    };
+
+    findBranchesPaginated = async (options: {
+        search?: string;
+        status?: 'active' | 'blocked';
+        restaurantId?: string;
+        skip: number;
+        limit: number;
+    }): Promise<{ branches: IBranchListItem[]; totalCount: number }> => {
+        const pipeline = buildBranchesPaginatedPipeline(options);
+        const result = await RestaurantModel.aggregate(pipeline);
+        const branches: IBranchListItem[] = result[0]?.results || [];
+        const totalCount: number = result[0]?.totalCount?.[0]?.count || 0;
+        return { branches, totalCount };
     };
 
     findRestaurants = async (skip: number = 0, limit: number = 0): Promise<IRestaurantDocument[]> => {
@@ -68,6 +147,21 @@ export class RestaurantRepository {
             .lean<IRestaurantDocument | null>();
     };
 
+    findRestaurantForCompanyUser = async (
+        userId: string,
+        session?: ClientSession | null,
+    ): Promise<IRestaurantDocument | null> => {
+        const staff = await CompanyUserModel.findById(userId)
+            .session(session ?? null)
+            .select('branchId')
+            .lean();
+        if (staff?.branchId) {
+            const branch = await this.findRestaurantById(staff.branchId.toString(), session);
+            if (branch) return branch;
+        }
+        return this.findRestaurantByOwnerId(userId, session);
+    };
+
     updateRestaurant = async (
         ownerId: string,
         updatedData: Partial<Pick<IRestaurant, 'addressId' | 'deliveryTime' | 'imageUrl'>>,
@@ -104,17 +198,20 @@ export class RestaurantRepository {
             {
                 $unwind: '$address',
             },
-            // Lookup owner details
+            // Lookup owner details from company_users
             {
                 $lookup: {
-                    from: 'users',
+                    from: 'company_users',
                     localField: 'ownerId',
                     foreignField: '_id',
                     as: 'owner',
                 },
             },
             {
-                $unwind: '$owner',
+                $unwind: {
+                    path: '$owner',
+                    preserveNullAndEmptyArrays: true,
+                },
             },
             // Lookup ratings
             {
@@ -157,18 +254,21 @@ export class RestaurantRepository {
             // Match conditions
             {
                 $match: {
+                    isBlocked: { $ne: true },
                     $and: [
                         // Match city, country, or name based on searchText
                         {
                             $or: [
                                 { 'address.city': { $regex: searchText, $options: 'i' } },
                                 { 'address.country': { $regex: searchText, $options: 'i' } },
+                                { name: { $regex: searchText, $options: 'i' } },
                                 { 'owner.name': { $regex: searchText, $options: 'i' } },
                             ],
                         },
-                        // Match searchQuery in both owner name and cuisine names
+                        // Match searchQuery in both branch/owner name and cuisine names
                         {
                             $or: [
+                                { name: { $regex: searchQuery, $options: 'i' } },
                                 { 'owner.name': { $regex: searchQuery, $options: 'i' } },
                                 { 'cuisines.name': { $regex: searchQuery, $options: 'i' } },
                             ],
@@ -190,7 +290,7 @@ export class RestaurantRepository {
             {
                 $group: {
                     _id: '$_id',
-                    restaurantName: { $first: '$owner.name' },
+                    restaurantName: { $first: { $ifNull: ['$name', '$owner.name'] } },
                     city: { $first: '$address.city' },
                     country: { $first: '$address.country' },
                     imageUrl: { $first: '$imageUrl' },
@@ -243,10 +343,10 @@ export class RestaurantRepository {
         limit: number = 0,
     ): Promise<ISearchRestaurantResult> => {
         const pipeline: PipelineStage[] = [
-            // Lookup the associated user details
+            // Lookup the associated company user details
             {
                 $lookup: {
-                    from: 'users',
+                    from: 'company_users',
                     localField: 'ownerId',
                     foreignField: '_id',
                     as: 'ownerId', // Name of the field to include user details

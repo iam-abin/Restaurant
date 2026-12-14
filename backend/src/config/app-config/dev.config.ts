@@ -17,9 +17,9 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     DB_NAME: process.env.DB_NAME!,
     MONGO_URI: process.env.MONGODB_CONNECTION_STRING!,
     REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
-    NODE_ENVIRONMENT: process.env.NODE_ENV as NodeEnvironment,
+    NODE_ENVIRONMENT: (process.env.NODE_ENV as NodeEnvironment) || NodeEnvironment.DEVELOPMENT,
     API_PREFIX: '/api/v1',
-    LOG_FILE_PATH: 'error.log',
+    LOG_FILE_PATH: 'logs',
     JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET!,
     JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET!,
     JWT_ACCESS_EXPIRY_TIME: '3h',
@@ -43,8 +43,20 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
 
     PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success`,
     PAYMENT_CANCEL_URL: `${DEFAULT_FRONTEND_URL}/cart`,
+
+    SUPER_ADMIN_NAME: process.env.SUPER_ADMIN_NAME || 'Super Admin',
+    SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL!,
+    SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD!,
+    SUPER_ADMIN_PHONE: process.env.SUPER_ADMIN_PHONE || '',
 });
 
-const optionalEnvVariables: string[] = ['PORT', 'FRONTEND_URLS', 'SERVER_URL', 'REDIS_URL'];
+const optionalEnvVariables: string[] = [
+    'PORT',
+    'FRONTEND_URLS',
+    'SERVER_URL',
+    'REDIS_URL',
+    'SUPER_ADMIN_NAME',
+    'SUPER_ADMIN_PHONE',
+];
 
 export { appConfig, optionalEnvVariables };

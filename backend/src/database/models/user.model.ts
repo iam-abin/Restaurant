@@ -2,8 +2,9 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import { generateHashedPassword, omitDocFields } from '../../utils';
 import { ISignup, IUser, UserRole } from '../../types';
 
-export interface IUserDocument extends Document, Omit<IUser, '_id'> {
+export interface IUserDocument extends Document, Omit<IUser, '_id' | 'roleId'> {
     _id: Types.ObjectId;
+    roleId?: Types.ObjectId;
 }
 
 const userSchema = new Schema<IUserDocument>(
@@ -33,7 +34,13 @@ const userSchema = new Schema<IUserDocument>(
         role: {
             type: String,
             required: true,
-            enum: [UserRole.ADMIN, UserRole.RESTAURANT, UserRole.USER],
+            enum: [UserRole.USER],
+            default: UserRole.USER,
+        },
+        roleId: {
+            type: Schema.Types.ObjectId,
+            ref: 'Role',
+            index: true,
         },
         isVerified: {
             type: Boolean,

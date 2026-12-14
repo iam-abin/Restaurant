@@ -3,7 +3,7 @@ import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import { mongoIdParamsValidator, paginationValidator, updateOrderStatusRequestBodyValidator } from '../utils';
 import { OrderController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 
 const orderController = container.resolve(OrderController);
 const router: Router = express.Router();
@@ -11,7 +11,7 @@ const router: Router = express.Router();
 router.get(
     '/',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.ORDER_READ_OWN),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     paginationValidator,
     validateRequest,
@@ -21,7 +21,7 @@ router.get(
 router.post(
     '/payment/checkout',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.ORDER_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     orderController.addOrder,
 );
@@ -31,7 +31,7 @@ router.post('/stripe/confirm-order', orderController.confirmOrderStripeWebhook);
 router.get(
     '/restaurant/:restaurantId',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.ORDER_READ_BRANCH),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     mongoIdParamsValidator('restaurantId'),
     paginationValidator,
@@ -42,7 +42,7 @@ router.get(
 router.patch(
     '/restaurant/status/:orderId',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.ORDER_UPDATE_STATUS),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     mongoIdParamsValidator('orderId'),
     updateOrderStatusRequestBodyValidator,

@@ -7,25 +7,28 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import { NotFoundError } from './errors';
-import { errorHandler, rateLimiter } from './middlewares';
+import { errorHandler, eventLogger, rateLimiter } from './middlewares';
 import {
     authRoutes,
     cartRoutes,
     cuisineRoutes,
     dashboardRoutes,
+    eventLogRoutes,
     menuRoutes,
     orderRoutes,
     profileRoutes,
     ratingRoutes,
+    rbacRoutes,
     restaurantRoutes,
 } from './routes';
 import { appConfig } from './config/app-config';
-import { checkNodeEnvironment } from './utils';
+import { checkNodeEnvironment, winstonAppLogStream } from './utils';
 import { NodeEnvironment } from './types';
 
 const app: Application = express();
 
 const isProductionENV: boolean = checkNodeEnvironment(NodeEnvironment.PRODUCTION);
+const isTestENV: boolean = checkNodeEnvironment(NodeEnvironment.TEST);
 
 // Set trust proxy
 app.set('trust proxy', 1); // Trust the first proxy
@@ -44,7 +47,8 @@ app.use(
 
 app.use(compression());
 app.use(cookieParser());
-if (!isProductionENV) app.use(morgan('dev'));
+if (!isProductionENV && !isTestENV) app.use(morgan('dev'));
+if (!isTestENV) app.use(morgan('combined', { stream: winstonAppLogStream }));
 
 app.use(rateLimiter({ limit: 10000, perRoute: false }));
 
@@ -55,16 +59,19 @@ app.use(`${appConfig.API_PREFIX}/webhook`, express.raw({ type: 'application/json
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(eventLogger);
 
 // Other routes
 app.use(`${appConfig.API_PREFIX}/auth`, authRoutes);
 app.use(`${appConfig.API_PREFIX}/cart`, cartRoutes);
 app.use(`${appConfig.API_PREFIX}/cuisine`, cuisineRoutes);
 app.use(`${appConfig.API_PREFIX}/dashboard`, dashboardRoutes);
+app.use(`${appConfig.API_PREFIX}/event-logs`, eventLogRoutes);
 app.use(`${appConfig.API_PREFIX}/menu`, menuRoutes);
 app.use(`${appConfig.API_PREFIX}/order`, orderRoutes);
 app.use(`${appConfig.API_PREFIX}/profile`, profileRoutes);
 app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
+app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

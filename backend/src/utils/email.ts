@@ -3,6 +3,8 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { appConfig } from '../config/app-config';
 import { IEmailTemplate } from '../types';
 import { APPLICATION_NAME } from '../constants';
+import { InternalServerError } from '../errors';
+import { winstonLogError } from './winston-logger';
 
 // SMTP Transporter instance (reused for multiple emails)
 const transporter = nodemailer.createTransport({
@@ -19,9 +21,7 @@ const transporter = nodemailer.createTransport({
 
 /**
  * Sends an email using the provided template.
- * @param toEmail - Recipient's email address.
- * @param template - The email template containing subject and HTML content.
- * @returns A promise that resolves to the sent message info.
+ * Logs raw SMTP/provider failures internally and exposes only a safe error message to callers.
  */
 export const sendEmail = async (
     toEmail: string,
@@ -34,6 +34,12 @@ export const sendEmail = async (
         html: template.html,
     };
 
-    const info = await transporter.sendMail(mailOptions);
-    return info;
+    try {
+        const info = await transporter.sendMail(mailOptions);
+        return info;
+    } catch (error: unknown) {
+        const err = error instanceof Error ? error : new Error(String(error));
+        winstonLogError(err, `Email delivery failed to=${toEmail} subject="${template.emailSubject}"`);
+        throw new InternalServerError('Unable to send email at the moment. Please try again later.');
+    }
 };

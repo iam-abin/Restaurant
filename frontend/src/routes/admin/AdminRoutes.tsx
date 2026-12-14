@@ -2,22 +2,49 @@ import { lazy } from 'react';
 import { RoleProtectedRoute } from '../ProtectedRoute';
 import { UserRole } from '../../types';
 
-const MainLayout = lazy(() => import('../../layout/MainLayout'));
+const AdminLayout = lazy(() => import('../../layout/AdminLayout'));
 const AdminDashboard = lazy(() => import('../../pages/admin/AdminDashboard'));
 const Users = lazy(() => import('../../pages/admin/UsersList'));
 const RestaurantsList = lazy(() => import('../../pages/admin/RestaurantsList'));
+const ProductsList = lazy(() => import('../../pages/admin/ProductsList'));
+const RolesPermissions = lazy(() => import('../../pages/admin/RolesPermissions'));
+const EventLogs = lazy(() => import('../../pages/admin/EventLogs'));
 
 const AdminRoutes = () => ({
     path: '/admin',
     element: (
-        <RoleProtectedRoute allowedRoles={[UserRole.ADMIN]}>
-            <MainLayout />
+        <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN]}>
+            <AdminLayout />
         </RoleProtectedRoute>
     ),
     children: [
         { path: '', element: <AdminDashboard /> },
         { path: 'users', element: <Users /> },
         { path: 'restaurants', element: <RestaurantsList /> },
+        {
+            path: 'products',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <ProductsList />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: 'roles-permissions',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <RolesPermissions />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: 'event-logs',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <EventLogs />
+                </RoleProtectedRoute>
+            ),
+        },
     ],
 });
 

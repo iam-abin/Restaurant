@@ -1,9 +1,13 @@
+import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
-import { IUserDocument } from '../database/models';
+import { ICompanyUserDocument, IUserDocument } from '../database/models';
+import { CompanyUserRepository } from '../database/repositories';
 import { createSuccessResponse } from '../utils';
-import { OtpService, UserService } from '../services';
+import { EventLogService, OtpService, UserService } from '../services';
 import {
+    COMPANY_USER_ROLES,
+    CompanyRole,
     IOtpToken,
     IPassword,
     ISignin,
@@ -12,6 +16,7 @@ import {
     CustomCookieOptions,
     IGoogleAuthCredential,
     TokenType,
+    IJwtPayload,
     ISigninData,
     ISignupData,
     IOtpTokenData,
@@ -26,6 +31,8 @@ export class AuthController {
         // but doesn't create it(doesn't create instance of it)
         private readonly userService: UserService,
         private readonly otpService: OtpService,
+        private readonly eventLogService: EventLogService,
+        private readonly companyUserRepository: CompanyUserRepository,
     ) {}
 
     public signup = async (req: Request, res: Response): Promise<void> => {
@@ -45,6 +52,7 @@ export class AuthController {
 
         this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
         this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
+        this.recordCompanySignInEvent(req, user);
 
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Login success', user));
     };
@@ -55,8 +63,31 @@ export class AuthController {
         );
         this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
         this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
+        this.recordCompanySignInEvent(req, user);
 
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Login success', user));
+    };
+
+    private recordCompanySignInEvent = (req: Request, user: ISigninData['user']): void => {
+        if (!user || !COMPANY_USER_ROLES.includes(user.role as CompanyRole)) return;
+        const branchId = 'branchId' in user && user.branchId ? String(user.branchId) : undefined;
+        void this.eventLogService.recordCompanyEvent({
+            userId: String(user._id),
+            userName: user.name,
+            userEmail: user.email,
+            userRole: user.role as CompanyRole,
+            branchId,
+            actionType: 'COMPANY_SIGN_IN',
+            resource: 'auth',
+            method: req.method,
+            path: req.originalUrl || '/api/v1/auth/signin',
+            statusCode: HTTP_STATUS_CODE.OK,
+            outcome: 'success',
+            description: `Company user signed in as ${user.role}`,
+            metadata: { portalRole: (req.body as Partial<ISignin>)?.role },
+            ipAddress: req.ip,
+            userAgent: req.get('user-agent'),
+        });
     };
 
     public refresh = async (req: Request, res: Response): Promise<void> => {
@@ -140,13 +171,51 @@ export class AuthController {
 
     public blockUnblockUser = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.params;
-        const user: IUserDocument | null = await this.userService.updateBlockStatus(userId);
+        const { role: actorRole } = (req.currentUser ?? {}) as Partial<IJwtPayload>;
+        const user: IUserDocument | ICompanyUserDocument | null = await this.userService.updateBlockStatus(
+            userId,
+            actorRole,
+        );
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse(`user ${user?.isBlocked ? 'blocked' : 'unBlocked'}  successfully`, user),
         );
     };
 
     public logout = async (req: Request, res: Response): Promise<void> => {
+        const token = req.cookies?.jwtAccessToken || req.cookies?.jwtRefreshToken;
+        if (token) {
+            try {
+                const decoded = jwt.decode(token) as Partial<IJwtPayload> | null;
+                const isCompanyUser =
+                    decoded?.userId &&
+                    (decoded.userType === 'company' ||
+                        COMPANY_USER_ROLES.includes(decoded.role as CompanyRole));
+                if (isCompanyUser && decoded.userId) {
+                    const account = await this.companyUserRepository
+                        .findById(decoded.userId)
+                        .catch(() => null);
+                    void this.eventLogService.recordCompanyEvent({
+                        userId: decoded.userId,
+                        userName: account?.name || decoded.userName || decoded.role || 'Company User',
+                        userEmail: account?.email || decoded.userEmail,
+                        userRole: (decoded.role || account?.role) as CompanyRole,
+                        branchId: account?.branchId ? account.branchId.toString() : decoded.branchId,
+                        actionType: 'COMPANY_LOGOUT',
+                        resource: 'auth',
+                        method: req.method,
+                        path: req.originalUrl || '/api/v1/auth/logout',
+                        statusCode: HTTP_STATUS_CODE.OK,
+                        outcome: 'success',
+                        description: 'Company user signed out',
+                        ipAddress: req.ip,
+                        userAgent: req.get('user-agent'),
+                    });
+                }
+            } catch {
+                // Never block logout on audit log lookup errors
+            }
+        }
+
         res.clearCookie(TokenType.JwtAccessToken);
         res.clearCookie(TokenType.JwtRefreshToken);
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Successfully logged out'));

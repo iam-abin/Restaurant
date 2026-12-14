@@ -5,7 +5,7 @@ import { omitDocFields } from '../../utils';
 // Use Omit to exclude 'string type' userId from IAddress and redefine it in IAddressDocument
 export interface IAddressDocument extends Document, Omit<IAddress, 'userId'> {
     _id: Types.ObjectId;
-    userId: Types.ObjectId;
+    userId?: Types.ObjectId;
 }
 
 const addressSchema = new Schema<IAddressDocument>(
@@ -13,7 +13,7 @@ const addressSchema = new Schema<IAddressDocument>(
         userId: {
             type: Schema.Types.ObjectId,
             ref: 'User',
-            required: true,
+            required: false,
             index: true,
         },
         address: {

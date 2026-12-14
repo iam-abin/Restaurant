@@ -1,6 +1,14 @@
 import makeApiCall from '../apiCall';
 import restaurantApiUrls from '../urls/restaurant';
-import { IResponse } from '../../types/api';
+import {
+    IBranchesPaginatedResponse,
+    IBranchListItem,
+    IBranchStaffItem,
+    IBranchStaffPaginatedResponse,
+    ICreateBranchStaffPayload,
+    IResponse,
+    IUpdateBranchStaffPayload,
+} from '../../types';
 
 export const getARestaurantApi = async (restaurantId: string): Promise<IResponse> => {
     return await makeApiCall('get', restaurantApiUrls.getARestaurantUrl(restaurantId));
@@ -50,5 +58,68 @@ export const searchFilterRestaurantApi = async ({
             page,
             limit,
         }),
+    );
+};
+
+export const getBranchesApi = async (options?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+}): Promise<IResponse<IBranchesPaginatedResponse>> => {
+    return makeApiCall<IBranchesPaginatedResponse>('get', restaurantApiUrls.branchesUrl(options));
+};
+
+export const createBranchApi = async (data: FormData): Promise<IResponse<IBranchListItem>> => {
+    return makeApiCall<IBranchListItem>('post', restaurantApiUrls.branchesUrl(), data, true);
+};
+
+export const updateBranchApi = async (
+    restaurantId: string,
+    data: FormData,
+): Promise<IResponse<IBranchListItem>> => {
+    return makeApiCall<IBranchListItem>('patch', restaurantApiUrls.branchByIdUrl(restaurantId), data, true);
+};
+
+export const toggleBranchBlockApi = async (restaurantId: string): Promise<IResponse<IBranchListItem>> => {
+    return makeApiCall<IBranchListItem>('patch', restaurantApiUrls.branchBlockUrl(restaurantId));
+};
+
+export const getBranchStaffApi = async (
+    restaurantId: string,
+    options?: { page?: number; limit?: number; search?: string; role?: string },
+): Promise<IResponse<IBranchStaffPaginatedResponse>> => {
+    return makeApiCall<IBranchStaffPaginatedResponse>(
+        'get',
+        restaurantApiUrls.branchStaffUrl(restaurantId, options),
+    );
+};
+
+export const createBranchStaffApi = async (
+    restaurantId: string,
+    data: ICreateBranchStaffPayload,
+): Promise<IResponse<IBranchStaffItem>> => {
+    return makeApiCall<IBranchStaffItem>('post', restaurantApiUrls.branchStaffUrl(restaurantId), data);
+};
+
+export const updateBranchStaffApi = async (
+    restaurantId: string,
+    userId: string,
+    data: IUpdateBranchStaffPayload,
+): Promise<IResponse<IBranchStaffItem>> => {
+    return makeApiCall<IBranchStaffItem>(
+        'patch',
+        restaurantApiUrls.branchStaffMemberUrl(restaurantId, userId),
+        data,
+    );
+};
+
+export const toggleBranchStaffBlockApi = async (
+    restaurantId: string,
+    userId: string,
+): Promise<IResponse<IBranchStaffItem>> => {
+    return makeApiCall<IBranchStaffItem>(
+        'patch',
+        restaurantApiUrls.branchStaffBlockUrl(restaurantId, userId),
     );
 };

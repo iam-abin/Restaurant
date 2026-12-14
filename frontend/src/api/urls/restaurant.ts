@@ -18,6 +18,33 @@ const restaurantApiUrls = {
         limit,
     }: ISearchRestaurantApi): string =>
         `${RESTAURANT_URL}/search-filter?searchText=${searchText ?? ''}&searchQuery=${searchQuery ?? ''}&selectedCuisines=${selectedCuisines}&page=${page ?? 1}${limit ? `&limit=${limit}` : ''}`,
+    branchesUrl: (options?: { page?: number; limit?: number; search?: string; status?: string }) => {
+        const params = new URLSearchParams();
+        if (options?.page) params.set('page', String(options.page));
+        if (options?.limit) params.set('limit', String(options.limit));
+        if (options?.search) params.set('search', options.search);
+        if (options?.status) params.set('status', options.status);
+        const queryString = params.toString();
+        return `${RESTAURANT_URL}/branches${queryString ? `?${queryString}` : ''}`;
+    },
+    branchByIdUrl: (restaurantId: string) => `${RESTAURANT_URL}/branches/${restaurantId}`,
+    branchBlockUrl: (restaurantId: string) => `${RESTAURANT_URL}/branches/${restaurantId}/block`,
+    branchStaffUrl: (
+        restaurantId: string,
+        options?: { page?: number; limit?: number; search?: string; role?: string },
+    ) => {
+        const params = new URLSearchParams();
+        if (options?.page) params.set('page', String(options.page));
+        if (options?.limit) params.set('limit', String(options.limit));
+        if (options?.search) params.set('search', options.search);
+        if (options?.role) params.set('role', options.role);
+        const queryString = params.toString();
+        return `${RESTAURANT_URL}/branches/${restaurantId}/staff${queryString ? `?${queryString}` : ''}`;
+    },
+    branchStaffMemberUrl: (restaurantId: string, userId: string) =>
+        `${RESTAURANT_URL}/branches/${restaurantId}/staff/${userId}`,
+    branchStaffBlockUrl: (restaurantId: string, userId: string) =>
+        `${RESTAURANT_URL}/branches/${restaurantId}/staff/${userId}/block`,
 };
 
 export default restaurantApiUrls;

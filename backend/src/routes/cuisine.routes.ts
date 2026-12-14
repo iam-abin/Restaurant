@@ -3,7 +3,7 @@ import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import { searchCuisineValidator } from '../utils';
 import { CuisineController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 
 const cuisineController = container.resolve(CuisineController);
 const router: Router = express.Router();
@@ -11,7 +11,7 @@ const router: Router = express.Router();
 router.get(
     '/',
     checkCurrentUser,
-    auth(UserRole.USER),
+    auth(PERMISSIONS.CUISINE_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     cuisineController.getCuisines,
 );
@@ -19,7 +19,7 @@ router.get(
 router.get(
     '/search',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.CUISINE_SEARCH),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
     searchCuisineValidator,
     validateRequest,

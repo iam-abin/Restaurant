@@ -74,8 +74,16 @@ axiosInstance.interceptors.response.use(
                 return Promise.reject(refreshError);
             }
         } else if (error.response?.status === 403) {
-            // When the user has been blocked
-            clearAllState();
+            const apiError = error.response.data as ApiErrorResponse | undefined;
+            const firstMessage = apiError?.errors?.[0]?.message?.toLowerCase() ?? '';
+            const isAccountRestriction =
+                firstMessage.includes('blocked') || firstMessage.includes('not verified');
+
+            // Only force logout when the account itself is blocked or unverified,
+            // not when an authenticated user lacks RBAC permission for a single endpoint.
+            if (isAccountRestriction) {
+                clearAllState();
+            }
         }
         return Promise.reject(error);
     },

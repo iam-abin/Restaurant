@@ -98,8 +98,16 @@ export class OrderService {
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
-        if ((restaurant.ownerId as IUserDocument)._id.toString() !== ownerId)
+        const userBranch = await this.restaurantRepository.findRestaurantForCompanyUser(ownerId);
+        const ownerMatch =
+            restaurant.ownerId && typeof restaurant.ownerId === 'object'
+                ? (restaurant.ownerId as { _id?: { toString(): string } })._id?.toString() === ownerId
+                : (restaurant.ownerId as unknown as { toString(): string } | null)?.toString() === ownerId;
+        const staffBranchMatch = userBranch?._id.toString() === restaurant._id.toString();
+
+        if (!ownerMatch && !staffBranchMatch) {
             throw new ForbiddenError('You cannot access other restaurant orders');
+        }
 
         const skip: number = getPaginationSkipValue(page, limit);
 
@@ -199,8 +207,14 @@ export class OrderService {
         const order: IOrderDocument | null = await this.orderRepository.findOrderById(orderId);
         if (!order) throw new NotFoundError('Order not found');
 
-        if ((order.restaurantId as IRestaurantDocument).ownerId.toString() !== ownerId)
+        const orderRestaurantId = (order.restaurantId as IRestaurantDocument)._id.toString();
+        const userBranch = await this.restaurantRepository.findRestaurantForCompanyUser(ownerId);
+        const ownerMatch = (order.restaurantId as IRestaurantDocument).ownerId?.toString() === ownerId;
+        const staffBranchMatch = userBranch?._id.toString() === orderRestaurantId;
+
+        if (!ownerMatch && !staffBranchMatch) {
             throw new ForbiddenError('You cannot update other restaurants order status');
+        }
         const updatedOrder: IOrderDocument | null = await this.orderRepository.updateOrderStatus(
             orderId,
             status,

@@ -1,137 +1,390 @@
-import { useEffect, useState } from 'react';
-import { Chip } from '@mui/material';
-import { IResponse, IUser } from '../../types';
-import SearchBar from '../../components/search/SearchBar';
-import Table from '../../components/table/Table';
+import { useCallback, useEffect, useState } from 'react';
+import {
+    Avatar,
+    Button,
+    Chip,
+    CircularProgress,
+    FormControl,
+    IconButton,
+    InputAdornment,
+    InputLabel,
+    MenuItem,
+    Pagination,
+    Select,
+    TextField,
+    Tooltip,
+} from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import AddBusinessOutlinedIcon from '@mui/icons-material/AddBusinessOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+
+import { getBranchesApi, toggleBranchBlockApi } from '../../api/apiMethods/restaurant';
+import { IBranchListItem } from '../../types';
 import { hotToastMessage } from '../../utils';
-import { blockUnblockUserApi } from '../../api/apiMethods/auth';
 import { useConfirmationContext } from '../../context/confirmationContext';
-import CustomButton from '../../components/Button/CustomButton';
-import { useAppDispatch, useAppSelector } from '../../redux/hooks';
-import { fetchRestaurants, searchRestaurants } from '../../redux/thunk/restaurantThunk';
-import { updateRestaurantBlockStatus } from '../../redux/slice/restaurantSlice';
-import { DEFAULT_LIMIT_VALUE } from '../../constants';
+import BranchFormModal from '../../components/admin/BranchFormModal';
+import BranchStaffDrawer from '../../components/admin/BranchStaffDrawer';
 
 const RestaurantsList: React.FC = () => {
-    const [numberOfPages, setNumberOfPages] = useState<number>(1);
-    const [currentPage, setCurrentPage] = useState<number>(1);
-    const [searchKey, setSearchKey] = useState<string>('');
     const { showConfirmation } = useConfirmationContext();
-    const { restaurantListData } = useAppSelector((store) => store.restaurantReducer);
+    const [branches, setBranches] = useState<IBranchListItem[]>([]);
+    const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [search, setSearch] = useState<string>('');
+    const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<string>('');
+    const [page, setPage] = useState<number>(1);
+    const [limit, setLimit] = useState<number>(10);
+    const [totalPages, setTotalPages] = useState<number>(1);
+    const [totalCount, setTotalCount] = useState<number>(0);
 
-    const dispatch = useAppDispatch();
+    const [branchModalOpen, setBranchModalOpen] = useState<boolean>(false);
+    const [editingBranch, setEditingBranch] = useState<IBranchListItem | null>(null);
+    const [staffDrawerBranch, setStaffDrawerBranch] = useState<IBranchListItem | null>(null);
 
-    const fetchAllRestaurants = async (currentPage: number): Promise<void> => {
-        if (!searchKey) {
-            dispatch(
-                fetchRestaurants({
-                    setTotalNumberOfPages: setNumberOfPages,
-                    currentPage,
-                    limit: DEFAULT_LIMIT_VALUE,
-                }),
-            );
-        } else {
-            dispatch(
-                searchRestaurants({
-                    searchKey,
-                    setTotalNumberOfPages: setNumberOfPages,
-                    currentPage,
-                    limit: DEFAULT_LIMIT_VALUE,
-                }),
-            );
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(search);
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const fetchBranches = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const res = await getBranchesApi({
+                page,
+                limit,
+                search: debouncedSearch || undefined,
+                status: statusFilter || undefined,
+            });
+            if (res.data) {
+                setBranches(res.data.restaurants ?? []);
+                setTotalPages(Math.max(res.data.numberOfPages || 1, 1));
+                setTotalCount(res.data.totalCount ?? 0);
+            }
+        } catch (error: unknown) {
+            hotToastMessage((error as Error).message || 'Failed to load branches', 'error');
+        } finally {
+            setIsLoading(false);
         }
-    };
+    }, [page, limit, debouncedSearch, statusFilter]);
 
     useEffect(() => {
-        fetchAllRestaurants(currentPage); // Fetch initial data for the first page
-    }, [searchKey, currentPage]);
+        fetchBranches();
+    }, [fetchBranches]);
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchKey]);
-
-    const handleBlockUnblockButton = (userId: string, isBlocked: boolean): void => {
+    const handleToggleBlock = (branch: IBranchListItem): void => {
         showConfirmation({
-            title: `Do you want to ${isBlocked ? 'unblock' : 'block'} this restaurant`,
-            description: 'Are you sure?',
-            onAgree: () => handleBlockUnblock(userId),
-            closeText: 'No',
-            okayText: `Yes ${isBlocked ? 'unblock' : 'block'}`,
+            title: `${branch.isBlocked ? 'Activate' : 'Block'} ${branch.name}?`,
+            description: branch.isBlocked
+                ? 'Customers will be able to browse and order from this branch again.'
+                : 'This branch will be marked blocked across the platform.',
+            okayText: branch.isBlocked ? 'Activate' : 'Block',
+            closeText: 'Cancel',
+            onAgree: async () => {
+                try {
+                    const res = await toggleBranchBlockApi(branch._id);
+                    hotToastMessage(res.message || 'Branch status updated', 'success');
+                    await fetchBranches();
+                } catch (error: unknown) {
+                    hotToastMessage((error as Error).message || 'Failed to update branch status', 'error');
+                }
+            },
         });
     };
 
-    const handleBlockUnblock = async (userId: string): Promise<void> => {
-        try {
-            const updatedUser: IResponse | null = await blockUnblockUserApi(userId);
-
-            if (updatedUser) {
-                hotToastMessage(updatedUser.message, 'success');
-                dispatch(
-                    updateRestaurantBlockStatus({
-                        userId,
-                        isBlocked: (updatedUser.data as IUser).isBlocked,
-                    }),
-                );
-            }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message, 'error');
-        }
-    };
-
-    const columns = [
-        { Header: 'Name', accessor: 'ownerId.name' },
-        { Header: 'Email', accessor: 'ownerId.email' },
-        { Header: 'Phone', accessor: 'ownerId.phone' },
-        {
-            Header: 'Profile Image',
-            element: (row: { imageUrl: string }) => (
-                <div className="flex justify-center items-center">
-                    <img src={row.imageUrl} alt="Profile" className="w-10 h-10 rounded-full object-cover" />
-                </div>
-            ),
-        },
-        {
-            Header: 'Status',
-            element: (row: { ownerId?: { isBlocked: boolean } }) => (
-                <Chip
-                    label={row?.ownerId?.isBlocked ? 'inActive' : 'active'}
-                    color={row?.ownerId?.isBlocked ? 'error' : 'success'}
-                    variant="filled"
-                />
-            ),
-        },
-        {
-            Header: 'Action',
-            element: (row: { ownerId: { _id: string; isBlocked: boolean } }) => (
-                <CustomButton
-                    sx={{
-                        backgroundColor: row?.ownerId?.isBlocked ? '#3B9212' : '#D10000',
-                        '&:hover': {
-                            backgroundColor: row?.ownerId?.isBlocked ? '#2B690D' : '#A30000',
-                        },
-                        fontWeight: 'bold',
-                    }}
-                    onClick={() => {
-                        handleBlockUnblockButton(row?.ownerId?._id, row?.ownerId?.isBlocked);
-                    }}
-                >
-                    {row?.ownerId?.isBlocked ? 'Unblock' : 'Block'}
-                </CustomButton>
-            ),
-        },
-    ];
+    const startItem = totalCount === 0 ? 0 : (page - 1) * limit + 1;
+    const endItem = Math.min(page * limit, totalCount);
 
     return (
-        <div className="text-center mx-10">
-            <h1 className="font-semibold text-5xl mt-4 mb-10">Restaurants Management</h1>
-            <div className="flex flex-row justify-end my-2">
-                <SearchBar placeholder={'search with name'} onSearch={setSearchKey} />
+        <div className="space-y-5">
+            {/* Header & Primary Action */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div className="flex items-center gap-2.5">
+                        <h2 className="text-xl font-bold text-slate-900">Branches &amp; Restaurants</h2>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            {totalCount} total
+                        </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                        Create restaurant branches, manage locations, and oversee branch admins and branch
+                        executives per outlet.
+                    </p>
+                </div>
+
+                <Button
+                    variant="contained"
+                    startIcon={<AddBusinessOutlinedIcon />}
+                    onClick={() => {
+                        setEditingBranch(null);
+                        setBranchModalOpen(true);
+                    }}
+                    sx={{
+                        backgroundColor: '#4f46e5',
+                        '&:hover': { backgroundColor: '#4338ca' },
+                        textTransform: 'none',
+                        fontWeight: 600,
+                        borderRadius: '12px',
+                        px: 2.5,
+                        py: 1,
+                        boxShadow: '0 6px 18px rgba(79, 70, 229, 0.25)',
+                    }}
+                >
+                    Add Branch
+                </Button>
             </div>
-            <Table
-                columns={columns}
-                data={restaurantListData!}
-                numberOfPages={numberOfPages}
-                fetchData={fetchAllRestaurants}
+
+            {/* Filter Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <TextField
+                    size="small"
+                    placeholder="Search branch name, address, city, country..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="flex-1"
+                    slotProps={{
+                        input: {
+                            startAdornment: (
+                                <InputAdornment position="start">
+                                    <SearchIcon fontSize="small" className="text-slate-400" />
+                                </InputAdornment>
+                            ),
+                        },
+                    }}
+                />
+
+                <div className="flex flex-wrap items-center gap-3">
+                    <FormControl size="small" sx={{ minWidth: 150 }}>
+                        <InputLabel id="branch-status-filter-label">Status</InputLabel>
+                        <Select
+                            labelId="branch-status-filter-label"
+                            value={statusFilter}
+                            label="Status"
+                            onChange={(e) => {
+                                setStatusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                        >
+                            <MenuItem value="">All Statuses</MenuItem>
+                            <MenuItem value="active">Active Only</MenuItem>
+                            <MenuItem value="blocked">Blocked Only</MenuItem>
+                        </Select>
+                    </FormControl>
+
+                    <FormControl size="small" sx={{ minWidth: 120 }}>
+                        <InputLabel id="branch-page-limit-label">Per Page</InputLabel>
+                        <Select
+                            labelId="branch-page-limit-label"
+                            value={limit}
+                            label="Per Page"
+                            onChange={(e) => {
+                                setLimit(Number(e.target.value));
+                                setPage(1);
+                            }}
+                        >
+                            <MenuItem value={5}>5 rows</MenuItem>
+                            <MenuItem value={10}>10 rows</MenuItem>
+                            <MenuItem value={20}>20 rows</MenuItem>
+                        </Select>
+                    </FormControl>
+                </div>
+            </div>
+
+            {/* Paginated Branches Table */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                {isLoading ? (
+                    <div className="flex justify-center py-14">
+                        <CircularProgress />
+                    </div>
+                ) : branches.length === 0 ? (
+                    <div className="p-12 text-center">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+                            <StorefrontOutlinedIcon />
+                        </div>
+                        <p className="text-sm font-semibold text-slate-800">No branches found</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Try adjusting your search filter or click &ldquo;Add Branch&rdquo; to launch a new
+                            restaurant outlet.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th className="py-3.5 px-5">Branch</th>
+                                    <th className="py-3.5 px-4">Location &amp; Contact</th>
+                                    <th className="py-3.5 px-4">Branch Team</th>
+                                    <th className="py-3.5 px-4">Status</th>
+                                    <th className="py-3.5 px-5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-sm">
+                                {branches.map((branch) => (
+                                    <tr key={branch._id} className="hover:bg-slate-50/70 transition-colors">
+                                        <td className="py-4 px-5">
+                                            <div className="flex items-center gap-3.5">
+                                                <Avatar
+                                                    src={branch.imageUrl || undefined}
+                                                    variant="rounded"
+                                                    sx={{
+                                                        width: 44,
+                                                        height: 44,
+                                                        bgcolor: '#eef2ff',
+                                                        color: '#4338ca',
+                                                        borderRadius: '12px',
+                                                    }}
+                                                >
+                                                    <StorefrontOutlinedIcon fontSize="small" />
+                                                </Avatar>
+                                                <div className="min-w-0">
+                                                    <p className="font-bold text-slate-900 truncate">
+                                                        {branch.name}
+                                                    </p>
+                                                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                                        <AccessTimeOutlinedIcon sx={{ fontSize: 13 }} />
+                                                        {branch.deliveryTime ?? 30} mins prep
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </td>
+
+                                        <td className="py-4 px-4">
+                                            <p className="text-xs font-medium text-slate-800 flex items-center gap-1">
+                                                <LocationOnOutlinedIcon
+                                                    sx={{ fontSize: 14 }}
+                                                    className="text-slate-400"
+                                                />
+                                                {branch.addressId
+                                                    ? `${branch.addressId.city}, ${branch.addressId.country}`
+                                                    : 'Location pending'}
+                                            </p>
+                                            <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[230px]">
+                                                {branch.addressId?.address || '—'}
+                                                {branch.phone ? ` • ${branch.phone}` : ''}
+                                            </p>
+                                        </td>
+
+                                        <td className="py-4 px-4">
+                                            <button
+                                                type="button"
+                                                onClick={() => setStaffDrawerBranch(branch)}
+                                                className="flex flex-wrap items-center gap-1.5 group text-left"
+                                            >
+                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 group-hover:bg-indigo-100 transition-colors">
+                                                    {branch.staffCounts?.branchAdmins ?? 0} Admins
+                                                </span>
+                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 group-hover:bg-amber-100 transition-colors">
+                                                    {branch.staffCounts?.branchExecutives ?? 0} Executives
+                                                </span>
+                                            </button>
+                                        </td>
+
+                                        <td className="py-4 px-4">
+                                            <Chip
+                                                size="small"
+                                                label={branch.isBlocked ? 'Blocked' : 'Active'}
+                                                color={branch.isBlocked ? 'error' : 'success'}
+                                                variant="outlined"
+                                            />
+                                        </td>
+
+                                        <td className="py-4 px-5 text-right">
+                                            <div className="inline-flex items-center gap-2">
+                                                <Button
+                                                    size="small"
+                                                    variant="outlined"
+                                                    startIcon={<GroupOutlinedIcon sx={{ fontSize: 16 }} />}
+                                                    onClick={() => setStaffDrawerBranch(branch)}
+                                                    sx={{
+                                                        textTransform: 'none',
+                                                        borderRadius: '10px',
+                                                        fontWeight: 600,
+                                                        borderColor: '#c7d2fe',
+                                                        color: '#4338ca',
+                                                        '&:hover': {
+                                                            borderColor: '#4f46e5',
+                                                            backgroundColor: '#eef2ff',
+                                                        },
+                                                    }}
+                                                >
+                                                    Staff
+                                                </Button>
+
+                                                <Tooltip title="Edit branch details">
+                                                    <IconButton
+                                                        size="small"
+                                                        onClick={() => {
+                                                            setEditingBranch(branch);
+                                                            setBranchModalOpen(true);
+                                                        }}
+                                                        sx={{
+                                                            color: '#475569',
+                                                            border: '1px solid #e2e8f0',
+                                                            borderRadius: '10px',
+                                                        }}
+                                                    >
+                                                        <EditOutlinedIcon sx={{ fontSize: 17 }} />
+                                                    </IconButton>
+                                                </Tooltip>
+
+                                                <Button
+                                                    size="small"
+                                                    variant="contained"
+                                                    color={branch.isBlocked ? 'success' : 'error'}
+                                                    onClick={() => handleToggleBlock(branch)}
+                                                    sx={{
+                                                        textTransform: 'none',
+                                                        borderRadius: '10px',
+                                                        fontWeight: 600,
+                                                    }}
+                                                >
+                                                    {branch.isBlocked ? 'Activate' : 'Block'}
+                                                </Button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                {/* Backend Pagination Footer */}
+                <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500">
+                        Showing <span className="font-semibold text-slate-800">{startItem}</span>–
+                        <span className="font-semibold text-slate-800">{endItem}</span> of{' '}
+                        <span className="font-semibold text-slate-800">{totalCount}</span> branches
+                    </p>
+                    <Pagination
+                        shape="rounded"
+                        color="primary"
+                        count={totalPages}
+                        page={page}
+                        onChange={(_e, nextPage) => setPage(nextPage)}
+                    />
+                </div>
+            </div>
+
+            <BranchFormModal
+                open={branchModalOpen}
+                editingBranch={editingBranch}
+                onClose={() => setBranchModalOpen(false)}
+                onSuccess={fetchBranches}
+            />
+
+            <BranchStaffDrawer
+                open={Boolean(staffDrawerBranch)}
+                branch={staffDrawerBranch}
+                onClose={() => setStaffDrawerBranch(null)}
+                onStaffChanged={fetchBranches}
             />
         </div>
     );

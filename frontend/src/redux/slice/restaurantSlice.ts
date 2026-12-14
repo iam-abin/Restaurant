@@ -37,7 +37,7 @@ const restaurantSlice = createSlice({
             const { userId, isBlocked } = action.payload;
             if (state.restaurantListData) {
                 state.restaurantListData = state.restaurantListData.map((restaurant) => {
-                    if (restaurant.ownerId._id === userId) {
+                    if (restaurant.ownerId && restaurant.ownerId._id === userId) {
                         return {
                             ...restaurant,
                             ownerId: {

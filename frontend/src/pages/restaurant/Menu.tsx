@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { Alert } from '@mui/material';
 import { RestaurantMenu } from '@mui/icons-material';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMenus } from '../../redux/thunk/menusThunk';
-import { IMenu, IRestaurantResponse } from '../../types';
+import { IMenu, IRestaurantResponse, UserRole } from '../../types';
 import MenuModal from '../../components/modal/MenuModal';
 import MenuCard from '../../components/cards/MenuCard';
 import usePagination from '../../hooks/usePagination';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
 import CustomButton from '../../components/Button/CustomButton';
 import { DEFAULT_LIMIT_VALUE } from '../../constants';
+import { checkRole } from '../../utils';
 
 const Menu: React.FC = () => {
     const dispatch = useAppDispatch();
@@ -20,10 +22,14 @@ const Menu: React.FC = () => {
     const handleAddMenuOpen = (): void => setIsAddMenuOpen(true);
     const handleAddMenuClose = (): void => setIsAddMenuOpen(false);
 
+    const authData = useAppSelector((state) => state.authReducer.authData);
     const restaurantData: IRestaurantResponse | null = useAppSelector(
         (state) => state.restaurantReducer.restaurantData,
     );
     const menus = useAppSelector((state) => state.menusReducer.menusData);
+
+    const canManageMenu =
+        checkRole(UserRole.BRANCH_ADMIN, authData?.role) || checkRole(UserRole.RESTAURANT, authData?.role);
 
     useEffect(() => {
         if (restaurantData?.restaurant._id) {
@@ -42,13 +48,20 @@ const Menu: React.FC = () => {
         );
     };
     return (
-        <div className="my-5">
-            <div className="flex justify-between items-center">
-                <h1 className="text-2xl font-bold">Available menu</h1>
-                <div className="mt-3 flex flex-col items-end gap-5">
-                    <CustomButton onClick={handleAddMenuOpen}>Add menu</CustomButton>
-                </div>
+        <div className="space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+                <h1 className="text-2xl font-bold text-slate-900">
+                    {canManageMenu ? 'Available Menu' : 'Menu Availability'}
+                </h1>
+                {canManageMenu && <CustomButton onClick={handleAddMenuOpen}>Add menu</CustomButton>}
             </div>
+
+            {!canManageMenu && (
+                <Alert severity="info" sx={{ borderRadius: '12px' }}>
+                    Executive view: You can toggle menu item availability (open/close). Only your Branch Admin
+                    can add or edit menu items.
+                </Alert>
+            )}
             {/* Menu list */}
             {menus && menus.length > 0 ? (
                 <div className=" flex flex-col gap-2 items-center my-4">

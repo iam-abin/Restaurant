@@ -12,7 +12,8 @@ import {
     mongoIdParamsValidator,
     googleAuthRequestBodyValidator,
 } from '../utils';
-import { rateLimiter, validateRequest } from '../middlewares';
+import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
+import { PERMISSIONS } from '../constants';
 
 const authController = container.resolve(AuthController);
 const router: Router = express.Router();
@@ -85,6 +86,8 @@ router.post(
 
 router.patch(
     '/block-unblock/:userId',
+    checkCurrentUser,
+    auth(PERMISSIONS.USER_BLOCK),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     mongoIdParamsValidator('userId'),
     validateRequest,

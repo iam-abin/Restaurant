@@ -1,23 +1,42 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import { IRestaurant } from '../../types';
 import { omitDocFields } from '../../utils';
-import { IUserDocument } from './user.model';
+import { ICompanyUserDocument } from './company-user.model';
 import { IAddressDocument } from './address.model';
 
-export interface IRestaurantDocument extends Document, Omit<IRestaurant, 'ownerId' | 'addressId'> {
+export interface IRestaurantDocument
+    extends Document,
+        Omit<IRestaurant, 'ownerId' | 'createdBy' | 'addressId'> {
     _id: Types.ObjectId;
-    ownerId: Types.ObjectId | Pick<IUserDocument, 'name' | 'email' | 'phone'>;
-    addressId: Types.ObjectId | IAddressDocument;
+    ownerId?:
+        | Types.ObjectId
+        | Pick<ICompanyUserDocument, 'name' | 'email' | 'phone' | 'isBlocked' | 'role'>
+        | null;
+    createdBy?: Types.ObjectId;
+    addressId?: Types.ObjectId | IAddressDocument | null;
     isBlocked: boolean;
 }
 
 const restaurantSchema = new Schema<IRestaurantDocument>(
     {
+        name: {
+            type: String,
+            trim: true,
+            index: true,
+        },
+        phone: {
+            type: Number,
+        },
         ownerId: {
             type: Schema.Types.ObjectId,
-            ref: 'User',
-            required: true,
-            unique: true,
+            ref: 'CompanyUser',
+            required: false,
+            index: true,
+        },
+        createdBy: {
+            type: Schema.Types.ObjectId,
+            ref: 'CompanyUser',
+            required: false,
         },
         addressId: {
             type: Schema.Types.ObjectId,
@@ -25,11 +44,17 @@ const restaurantSchema = new Schema<IRestaurantDocument>(
         },
         deliveryTime: {
             type: Number,
-            default: 0,
+            default: 30,
         },
         imageUrl: {
             type: String,
             trim: true,
+        },
+        isBlocked: {
+            type: Boolean,
+            required: true,
+            default: false,
+            index: true,
         },
     },
     {

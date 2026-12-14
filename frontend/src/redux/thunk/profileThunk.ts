@@ -23,7 +23,7 @@ export const fetchUserProfile = createAsyncThunk<IProfile, void, { rejectValue: 
 
 export const updateUserProfile = createAsyncThunk<
     IProfile,
-    Partial<IProfile>,
+    Partial<ProfileUpdate>,
     { rejectValue: string | null }
 >('profile/updateUserProfile', async (updateData: Partial<ProfileUpdate>, { rejectWithValue }) => {
     try {

@@ -3,6 +3,7 @@ export * from './application';
 export * from './cart';
 export * from './cuisine';
 export * from './dashboard';
+export * from './event-log';
 export * from './jwt';
 export * from './menu';
 export * from './order';

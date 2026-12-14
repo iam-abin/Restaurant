@@ -1,7 +1,13 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Alert, Chip } from '@mui/material';
 
-import { checkFileType, hotToastMessage, RestaurantFormSchema, restaurantFromSchema } from '../../utils';
+import {
+    checkFileType,
+    hotToastMessage,
+    IDetectedLocation,
+    RestaurantFormSchema,
+    restaurantFromSchema,
+} from '../../utils';
 import { updateRestaurantApi } from '../../api/apiMethods';
 import { IResponse, ICuisineResponse, IRestaurant, IRestaurantResponse, IUser } from '../../types';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
@@ -9,6 +15,7 @@ import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import CustomButton from '../../components/Button/CustomButton';
+import DetectLocationButton from '../../components/common/DetectLocationButton';
 
 const RestaurantProfile: React.FC = () => {
     const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -23,7 +30,7 @@ const RestaurantProfile: React.FC = () => {
     );
 
     const [input, setInput] = useState<RestaurantFormSchema>({
-        name: restaurant?.ownerId.name ?? '',
+        name: restaurant?.name || restaurant?.ownerId?.name || '',
         city: '',
         country: '',
         deliveryTime: 0,
@@ -42,11 +49,13 @@ const RestaurantProfile: React.FC = () => {
         if (restaurant) {
             setInput((prevInput) => ({
                 ...prevInput,
-                name: restaurant.ownerId.name || '',
+                name: restaurant.name || restaurant.ownerId?.name || '',
                 city: restaurant?.addressId?.city || '',
                 country: restaurant?.addressId?.country || '',
                 deliveryTime: restaurant?.deliveryTime,
-                phone: (restaurant?.ownerId as IUser).phone,
+                phone: restaurant?.phone
+                    ? String(restaurant.phone)
+                    : (restaurant?.ownerId as IUser)?.phone || '',
             }));
         }
     }, [restaurant]);
@@ -163,6 +172,19 @@ const RestaurantProfile: React.FC = () => {
         }
     };
 
+    const handleDetectedLocation = (location: IDetectedLocation): void => {
+        setInput((prev) => ({
+            ...prev,
+            city: location.city || prev.city,
+            country: location.country || prev.country,
+        }));
+        setErrors((prev) => ({
+            ...prev,
+            city: undefined,
+            country: undefined,
+        }));
+    };
+
     const isProfileIncomplete: boolean =
         !input.name || !input.city || !input.country || !input.phone || input.deliveryTime <= 0;
 
@@ -176,7 +198,10 @@ const RestaurantProfile: React.FC = () => {
                         be available in the search list.
                     </Alert>
                 )}
-                <h1 className="font-extrabold text-2xl mb-5">Update Restaurant</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <h1 className="font-extrabold text-2xl">Update Restaurant</h1>
+                    <DetectLocationButton onDetected={handleDetectedLocation} disabled={isLoading} />
+                </div>
                 <form onSubmit={handleUpdateProfileButton} className="md:grid md:grid-cols-3 md:gap-6">
                     {/* Left Side Form Inputs */}
                     <div className="md:col-span-2 space-y-4">

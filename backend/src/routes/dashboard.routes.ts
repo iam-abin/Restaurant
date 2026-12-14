@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import { DashboardController } from '../controllers';
-import { UserRole } from '../types';
+import { PERMISSIONS } from '../constants';
 import { dashboardGraphRequestBodyValidator } from '../utils';
 
 const dashboardController = container.resolve(DashboardController);
@@ -11,7 +11,7 @@ const router: Router = express.Router();
 router.get(
     '/restaurant',
     checkCurrentUser,
-    auth(UserRole.RESTAURANT),
+    auth(PERMISSIONS.DASHBOARD_BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     dashboardController.getRestaurantDashboard,
 );
@@ -19,14 +19,14 @@ router.get(
 router.get(
     '/admin/card',
     checkCurrentUser,
-    auth(UserRole.ADMIN),
+    auth(PERMISSIONS.DASHBOARD_ADMIN_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     dashboardController.getAdminDashboardCards,
 );
 router.get(
     '/admin/graph',
     checkCurrentUser,
-    auth(UserRole.ADMIN),
+    auth(PERMISSIONS.DASHBOARD_ADMIN_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     dashboardGraphRequestBodyValidator,
     validateRequest,
