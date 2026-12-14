@@ -8,6 +8,7 @@ interface UseConfirmationOptions {
     onDisagree?: () => void;
     closeText?: string;
     okayText?: string;
+    tone?: 'default' | 'danger';
 }
 
 export const useConfirmation = () => {
@@ -36,6 +37,7 @@ export const useConfirmation = () => {
                 }}
                 closeText={options.closeText}
                 okayText={options.okayText}
+                tone={options.tone}
             />
         );
 

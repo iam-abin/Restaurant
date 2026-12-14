@@ -1,29 +1,22 @@
+import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Modal from '@mui/material/Modal';
-import IconButton from '@mui/material/IconButton';
+import { CircularProgress, Dialog, Fade, IconButton } from '@mui/material';
+import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
-import Typography from '@mui/material/Typography';
-import LoaderCircle from '../Loader/LoaderCircle';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+
 import { useAppSelector } from '../../redux/hooks';
 import { checkoutOrderApi } from '../../api/apiMethods/order';
 import { IAddress, ICart, ICheckoutResponse } from '../../types';
 import { hotToastMessage } from '../../utils';
-import CustomButton from '../Button/CustomButton';
 
-const style = {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    width: { xs: '90%', sm: '75%', md: '60%', lg: '45%' },
-    bgcolor: 'background.paper',
-    border: 'none',
-    borderRadius: '12px',
-    boxShadow: 24,
-    p: 4,
-};
+const Transition = React.forwardRef(function Transition(
+    props: TransitionProps & { children: React.ReactElement },
+    ref: React.Ref<unknown>,
+) {
+    return <Fade ref={ref} {...props} />;
+});
 
 interface ICheckoutReviewModalProps {
     isOpen: boolean;
@@ -37,8 +30,10 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const { cartData } = useAppSelector((store) => store.cartReducer);
 
+    const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
+
     const paymentCheckoutHandler = async (): Promise<void> => {
-        if (!cartData) return;
+        if (!cartData || cartData.length === 0) return;
 
         const cartItem: ICart = cartData[0];
         const restaurantId: string = cartItem.restaurantId;
@@ -54,99 +49,105 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
         }
     };
 
+    const details = [
+        { label: 'Recipient', value: authData?.name || 'Not set' },
+        { label: 'Email', value: authData?.email || 'Not set' },
+        { label: 'Phone', value: authData?.phone ? String(authData.phone) : 'Not set' },
+        { label: 'Street Address', value: savedAddress?.address || 'Not set' },
+        {
+            label: 'City & Country',
+            value: [savedAddress?.city, savedAddress?.country].filter(Boolean).join(', ') || 'Not set',
+        },
+    ];
+
     return (
-        <Modal
-            keepMounted
+        <Dialog
             open={isOpen}
-            onClose={handleClose}
-            aria-labelledby="checkout-review-modal-title"
-            aria-describedby="checkout-review-modal-description"
+            TransitionComponent={Transition}
+            transitionDuration={160}
+            onClose={() => !isLoading && handleClose()}
+            slotProps={{
+                backdrop: {
+                    sx: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.5)',
+                        backdropFilter: 'blur(3px)',
+                    },
+                },
+            }}
+            PaperProps={{
+                sx: {
+                    width: '100%',
+                    maxWidth: '480px',
+                    borderRadius: '20px',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.25)',
+                    overflow: 'hidden',
+                    m: 2,
+                },
+            }}
         >
-            <Box sx={style}>
-                {/* Close button */}
-                <IconButton
-                    sx={{
-                        position: 'absolute',
-                        top: 8,
-                        right: 8,
-                    }}
-                    onClick={handleClose}
-                >
-                    <CloseIcon />
-                </IconButton>
+            <div className="p-6 space-y-5">
+                <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 text-orange-600 border border-amber-200 flex items-center justify-center shrink-0">
+                            <LocalShippingOutlinedIcon fontSize="small" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-extrabold text-slate-900">
+                                Confirm Delivery Details
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                Verify your contact and delivery info before continuing to payment.
+                            </p>
+                        </div>
+                    </div>
+                    <IconButton size="small" onClick={handleClose} disabled={isLoading} aria-label="Close">
+                        <CloseIcon fontSize="small" />
+                    </IconButton>
+                </div>
 
-                {/* Header */}
-                <Typography
-                    id="checkout-review-modal-title"
-                    variant="h6"
-                    component="h2"
-                    align="center"
-                    sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' } }}
-                >
-                    Review your order
-                </Typography>
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 divide-y divide-slate-200/70">
+                    {details.map((row) => (
+                        <div
+                            key={row.label}
+                            className="px-4 py-2.5 flex items-center justify-between gap-4 text-xs"
+                        >
+                            <span className="font-medium text-slate-500 shrink-0">{row.label}</span>
+                            <span className="font-semibold text-slate-900 text-right truncate">
+                                {row.value}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </div>
 
-                {/* Description */}
-                <Typography
-                    id="checkout-review-modal-description"
-                    sx={{ mt: 2, fontSize: { xs: '0.9rem', sm: '1rem' } }}
-                    align="center"
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-end gap-2.5">
+                <Link
+                    to="/profile"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 text-center transition-colors"
                 >
-                    Double-check your delivery details and ensure everything is in order. When you are ready,
-                    hit confirm to finalize your order.
-                </Typography>
-
-                {/* Information Display */}
-                <Box sx={{ mt: 4, spaceY: 3, px: { xs: 1, sm: 3 } }}>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>Fullname:</strong> <span>{authData?.name || 'N/A'}</span>
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>Email:</strong> <span>{authData?.email || 'N/A'}</span>
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>Contact:</strong> <span>{authData?.phone || '73054654351'}</span>
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>Address:</strong>{' '}
-                        <span>{(myProfile?.addressId as IAddress)?.address || 'N/A'}</span>
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>City:</strong>{' '}
-                        <span>{(myProfile?.addressId as IAddress)?.city || 'N/A'}</span>
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontSize: { xs: '0.85rem', sm: '1rem' } }}>
-                        <strong>Country:</strong>{' '}
-                        <span>{(myProfile?.addressId as IAddress)?.country || 'N/A'}</span>
-                    </Typography>
-                </Box>
-
-                {/* Buttons */}
-                <Box
-                    sx={{
-                        display: 'flex',
-                        flexDirection: { xs: 'column', sm: 'row' },
-                        justifySelf: 'center',
-                        mt: 5,
-                        gap: 2,
-                    }}
+                    Update Details
+                </Link>
+                <button
+                    type="button"
+                    onClick={paymentCheckoutHandler}
+                    disabled={isLoading}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-orange-600 transition-colors disabled:opacity-60"
                 >
-                    <Link to={'/profile'} style={{ textDecoration: 'none' }}>
-                        <CustomButton variant="outlined">Update Details</CustomButton>
-                    </Link>
-                    <CustomButton onClick={paymentCheckoutHandler}>
-                        {isLoading ? (
-                            <>
-                                Please wait
-                                <LoaderCircle />
-                            </>
-                        ) : (
-                            <>Continue To Payment</>
-                        )}
-                    </CustomButton>
-                </Box>
-            </Box>
-        </Modal>
+                    {isLoading ? (
+                        <>
+                            <CircularProgress size={14} color="inherit" />
+                            Redirecting...
+                        </>
+                    ) : (
+                        <>
+                            Continue to Payment
+                            <ArrowForwardIcon sx={{ fontSize: 15 }} />
+                        </>
+                    )}
+                </button>
+            </div>
+        </Dialog>
     );
 };
 

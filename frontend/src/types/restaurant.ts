@@ -60,6 +60,7 @@ export interface IRestaurantResult {
 
 export interface IRestaurantResponse2 {
     _id: string; // Restaurant ID (MongoDB ObjectId as string)
+    name?: string;
     ownerId: Omit<IUser, 'role' | 'isBlocked' | 'isVerified'> | null;
     deliveryTime: number; // Delivery time in minutes (or other unit)
     addressId: IAddress | null;

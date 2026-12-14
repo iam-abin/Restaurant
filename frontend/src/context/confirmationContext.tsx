@@ -8,6 +8,7 @@ interface ConfirmationOptions {
     onDisagree?: () => void;
     closeText?: string;
     okayText?: string;
+    tone?: 'default' | 'danger';
 }
 
 interface ConfirmationContextProps {
@@ -49,6 +50,7 @@ export const ConfirmationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                     }}
                     closeText={options.closeText}
                     okayText={options.okayText}
+                    tone={options.tone}
                 />
             )}
         </ConfirmationContext.Provider>
