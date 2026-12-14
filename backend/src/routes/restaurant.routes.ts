@@ -2,18 +2,18 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
 import {
-    createBranchStaffValidator,
-    createBranchValidator,
-    getBranchesQueryValidator,
-    getBranchStaffQueryValidator,
-    mongoIdParamsValidator,
-    paginationValidator,
-    restaurantUpdateValidator,
-    searchRequestQueryValidator,
-    searchFilterRestaurantValidator,
-    updateBranchStaffValidator,
-    updateBranchValidator,
-} from '../utils';
+    createBranchSchema,
+    createBranchStaffSchema,
+    getBranchesQuerySchema,
+    getBranchStaffQuerySchema,
+    mongoIdParamsSchema,
+    restaurantUpdateSchema,
+    searchFilterRestaurantSchema,
+    searchRequestQuerySchema,
+    strictPaginationQuerySchema,
+    updateBranchSchema,
+    updateBranchStaffSchema,
+} from '../validations';
 import { RestaurantController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 
@@ -33,8 +33,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    paginationValidator,
-    validateRequest,
+    validateRequest({ query: strictPaginationQuerySchema }),
     restaurantController.getRestaurants,
 );
 
@@ -43,8 +42,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    getBranchesQueryValidator,
-    validateRequest,
+    validateRequest({ query: getBranchesQuerySchema }),
     restaurantController.getBranches,
 );
 
@@ -54,8 +52,7 @@ router.post(
     auth(PERMISSIONS.BRANCH_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    createBranchValidator,
-    validateRequest,
+    validateRequest({ body: createBranchSchema }),
     restaurantController.createBranch,
 );
 
@@ -65,9 +62,10 @@ router.patch(
     auth(PERMISSIONS.BRANCH_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
     multerUpload.single('image'),
-    mongoIdParamsValidator('restaurantId'),
-    updateBranchValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: updateBranchSchema,
+    }),
     restaurantController.updateBranch,
 );
 
@@ -76,8 +74,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_BLOCK),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    mongoIdParamsValidator('restaurantId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
     restaurantController.toggleBranchBlock,
 );
 
@@ -86,9 +83,10 @@ router.get(
     checkCurrentUser,
     auth([PERMISSIONS.BRANCH_ADMIN_READ, PERMISSIONS.BRANCH_EXECUTIVE_READ], { mode: 'any' }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    mongoIdParamsValidator('restaurantId'),
-    getBranchStaffQueryValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        query: getBranchStaffQuerySchema,
+    }),
     restaurantController.getBranchStaff,
 );
 
@@ -97,9 +95,10 @@ router.post(
     checkCurrentUser,
     auth([PERMISSIONS.BRANCH_ADMIN_CREATE, PERMISSIONS.BRANCH_EXECUTIVE_CREATE], { mode: 'any' }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    mongoIdParamsValidator('restaurantId'),
-    createBranchStaffValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: createBranchStaffSchema,
+    }),
     restaurantController.createBranchStaff,
 );
 
@@ -108,12 +107,10 @@ router.patch(
     checkCurrentUser,
     auth([PERMISSIONS.BRANCH_ADMIN_UPDATE, PERMISSIONS.BRANCH_EXECUTIVE_UPDATE], { mode: 'any' }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    [
-        ...mongoIdParamsValidator('restaurantId'),
-        ...mongoIdParamsValidator('userId'),
-        ...updateBranchStaffValidator,
-    ],
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema(['restaurantId', 'userId']),
+        body: updateBranchStaffSchema,
+    }),
     restaurantController.updateBranchStaff,
 );
 
@@ -122,8 +119,7 @@ router.patch(
     checkCurrentUser,
     auth([PERMISSIONS.BRANCH_ADMIN_BLOCK, PERMISSIONS.BRANCH_EXECUTIVE_BLOCK], { mode: 'any' }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    [...mongoIdParamsValidator('restaurantId'), ...mongoIdParamsValidator('userId')],
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema(['restaurantId', 'userId']) }),
     restaurantController.toggleBranchStaffBlock,
 );
 
@@ -132,16 +128,14 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    searchRequestQueryValidator,
-    validateRequest,
+    validateRequest({ query: searchRequestQuerySchema }),
     restaurantController.searchRestaurant,
 );
 
 router.get(
     '/search-filter',
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    searchFilterRestaurantValidator,
-    validateRequest,
+    validateRequest({ query: searchFilterRestaurantSchema }),
     restaurantController.searchFilterRestaurant,
 );
 
@@ -149,8 +143,7 @@ router.get(
     '/:restaurantId',
     checkCurrentUser,
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('restaurantId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
     restaurantController.getARestaurant,
 );
 
@@ -160,8 +153,7 @@ router.patch(
     auth(PERMISSIONS.BRANCH_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    restaurantUpdateValidator,
-    validateRequest,
+    validateRequest({ body: restaurantUpdateSchema }),
     restaurantController.editRestaurant,
 );
 

@@ -2,18 +2,18 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
 import {
-    addGlobalProductValidator,
-    addMenuRequestBodyValidator,
-    adminProductBranchesQueryValidator,
-    adminProductsQueryValidator,
-    categoriesQueryValidator,
-    createCategoryValidator,
-    mongoIdParamsValidator,
-    paginationValidator,
-    updateCategoryValidator,
-    updateGlobalProductValidator,
-    updateMenuRequestBodyValidator,
-} from '../utils';
+    addGlobalProductSchema,
+    addMenuSchema,
+    adminProductBranchesQuerySchema,
+    adminProductsQuerySchema,
+    categoriesQuerySchema,
+    createCategorySchema,
+    mongoIdParamsSchema,
+    strictPaginationQuerySchema,
+    updateCategorySchema,
+    updateGlobalProductSchema,
+    updateMenuSchema,
+} from '../validations';
 import { MenuController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 
@@ -24,8 +24,7 @@ const router: Router = express.Router();
 router.get(
     '/catalog/showcase',
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    adminProductsQueryValidator,
-    validateRequest,
+    validateRequest({ query: adminProductsQuerySchema }),
     menuController.getPublicCatalogShowcase,
 );
 
@@ -35,8 +34,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    adminProductsQueryValidator,
-    validateRequest,
+    validateRequest({ query: adminProductsQuerySchema }),
     menuController.getAdminProducts,
 );
 
@@ -46,8 +44,7 @@ router.post(
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    addGlobalProductValidator,
-    validateRequest,
+    validateRequest({ body: addGlobalProductSchema }),
     menuController.createAdminProduct,
 );
 
@@ -56,8 +53,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    categoriesQueryValidator,
-    validateRequest,
+    validateRequest({ query: categoriesQuerySchema }),
     menuController.getCategories,
 );
 
@@ -66,8 +62,7 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    createCategoryValidator,
-    validateRequest,
+    validateRequest({ body: createCategorySchema }),
     menuController.createCategory,
 );
 
@@ -76,8 +71,10 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    [...mongoIdParamsValidator('categoryId'), ...updateCategoryValidator],
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('categoryId'),
+        body: updateCategorySchema,
+    }),
     menuController.updateCategory,
 );
 
@@ -86,8 +83,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    mongoIdParamsValidator('categoryId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('categoryId') }),
     menuController.toggleCategoryStatus,
 );
 
@@ -97,9 +93,10 @@ router.patch(
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    mongoIdParamsValidator('menuItemId'),
-    updateGlobalProductValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('menuItemId'),
+        body: updateGlobalProductSchema,
+    }),
     menuController.updateAdminProduct,
 );
 
@@ -108,8 +105,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    mongoIdParamsValidator('menuItemId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('menuItemId') }),
     menuController.toggleAdminProductStatus,
 );
 
@@ -118,8 +114,10 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    [...mongoIdParamsValidator('menuItemId'), ...adminProductBranchesQueryValidator],
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('menuItemId'),
+        query: adminProductBranchesQuerySchema,
+    }),
     menuController.getAdminProductBranches,
 );
 
@@ -128,8 +126,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    [...mongoIdParamsValidator('menuItemId'), ...mongoIdParamsValidator('restaurantId')],
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema(['menuItemId', 'restaurantId']) }),
     menuController.toggleAdminProductBranchOverride,
 );
 
@@ -139,8 +136,7 @@ router.post(
     auth(PERMISSIONS.MENU_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    addMenuRequestBodyValidator,
-    validateRequest,
+    validateRequest({ body: addMenuSchema }),
     menuController.addMenuItem,
 );
 
@@ -148,8 +144,7 @@ router.get(
     '/:menuItemId',
     checkCurrentUser,
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('menuItemId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('menuItemId') }),
     menuController.getMenuItem,
 );
 
@@ -157,9 +152,10 @@ router.get(
     '/restaurant/:restaurantId',
     checkCurrentUser,
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('restaurantId'),
-    paginationValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        query: strictPaginationQuerySchema,
+    }),
     menuController.getMenu,
 );
 
@@ -169,9 +165,10 @@ router.patch(
     auth(PERMISSIONS.MENU_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     multerUpload.single('image'),
-    mongoIdParamsValidator('menuItemId'),
-    updateMenuRequestBodyValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('menuItemId'),
+        body: updateMenuSchema,
+    }),
     menuController.editMenuItem,
 );
 
@@ -180,8 +177,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.MENU_TOGGLE_STATUS),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    mongoIdParamsValidator('menuItemId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('menuItemId') }),
     menuController.closeOpenMenuItem,
 );
 

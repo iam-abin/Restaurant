@@ -1,16 +1,52 @@
-import { Request, Response, NextFunction } from 'express';
-import { Result, ValidationError, validationResult } from 'express-validator';
+import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { z } from 'zod';
 import { RequestValidationError } from '../errors';
 
+export interface RequestValidationSchemas {
+    params?: z.ZodType;
+    query?: z.ZodType;
+    body?: z.ZodType;
+}
+
 /**
- * This middleware is used to produce error if request is not valid (it's not an error handling middleware)
+ * Validates `req.params`, `req.query`, and `req.body` against Zod schemas,
+ * strips/transforms validated outputs cleanly, and throws `RequestValidationError` on failure.
  */
-export const validateRequest = (req: Request, res: Response, next: NextFunction): void => {
-    const errors: Result<ValidationError> = validationResult(req); // errors contain an object if the above validation fails
+export const validateRequest = (schemas: RequestValidationSchemas): RequestHandler => {
+    return (req: Request, _res: Response, next: NextFunction): void => {
+        const issues: z.core.$ZodIssue[] = [];
 
-    if (!errors.isEmpty()) {
-        throw new RequestValidationError(errors.array());
-    }
+        if (schemas.params) {
+            const parsed = schemas.params.safeParse(req.params);
+            if (!parsed.success) {
+                issues.push(...parsed.error.issues);
+            } else {
+                req.params = parsed.data as Request['params'];
+            }
+        }
 
-    next();
+        if (schemas.query) {
+            const parsed = schemas.query.safeParse(req.query);
+            if (!parsed.success) {
+                issues.push(...parsed.error.issues);
+            } else {
+                req.query = parsed.data as Request['query'];
+            }
+        }
+
+        if (schemas.body) {
+            const parsed = schemas.body.safeParse(req.body ?? {});
+            if (!parsed.success) {
+                issues.push(...parsed.error.issues);
+            } else {
+                req.body = parsed.data;
+            }
+        }
+
+        if (issues.length > 0) {
+            throw new RequestValidationError(issues);
+        }
+
+        next();
+    };
 };

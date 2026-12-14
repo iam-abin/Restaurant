@@ -2,14 +2,14 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { ProfileController } from '../controllers';
 import {
-    getCustomerOrdersQueryValidator,
-    getCustomersAdminQueryValidator,
-    mongoIdParamsValidator,
-    paginationValidator,
-    searchRequestQueryValidator,
-    updateCustomerAdminValidator,
-    updateProfileRequestBodyValidator,
-} from '../utils';
+    getCustomerOrdersQuerySchema,
+    getCustomersAdminQuerySchema,
+    mongoIdParamsSchema,
+    searchRequestQuerySchema,
+    strictPaginationQuerySchema,
+    updateCustomerAdminSchema,
+    updateProfileSchema,
+} from '../validations';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import { PERMISSIONS } from '../constants';
 
@@ -29,8 +29,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.USER_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    paginationValidator,
-    validateRequest,
+    validateRequest({ query: strictPaginationQuerySchema }),
     profileController.getProfiles,
 );
 
@@ -39,8 +38,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.USER_SEARCH),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    searchRequestQueryValidator,
-    validateRequest,
+    validateRequest({ query: searchRequestQuerySchema }),
     profileController.searchProfile,
 );
 
@@ -49,8 +47,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.USER_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    getCustomersAdminQueryValidator,
-    validateRequest,
+    validateRequest({ query: getCustomersAdminQuerySchema }),
     profileController.getCustomersAdmin,
 );
 
@@ -59,8 +56,10 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.USER_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    [...mongoIdParamsValidator('userId'), ...getCustomerOrdersQueryValidator],
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('userId'),
+        query: getCustomerOrdersQuerySchema,
+    }),
     profileController.getCustomerOrdersAdmin,
 );
 
@@ -69,8 +68,10 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.USER_BLOCK),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    [...mongoIdParamsValidator('userId'), ...updateCustomerAdminValidator],
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('userId'),
+        body: updateCustomerAdminSchema,
+    }),
     profileController.updateCustomerAdmin,
 );
 
@@ -79,8 +80,7 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.PROFILE_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    updateProfileRequestBodyValidator,
-    validateRequest,
+    validateRequest({ body: updateProfileSchema }),
     profileController.editProfile,
 );
 

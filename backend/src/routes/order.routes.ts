@@ -1,7 +1,12 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
-import { mongoIdParamsValidator, paginationValidator, updateOrderStatusRequestBodyValidator } from '../utils';
+import {
+    checkoutOrderSchema,
+    mongoIdParamsSchema,
+    strictPaginationQuerySchema,
+    updateOrderStatusSchema,
+} from '../validations';
 import { OrderController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 
@@ -13,8 +18,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.ORDER_READ_OWN),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    paginationValidator,
-    validateRequest,
+    validateRequest({ query: strictPaginationQuerySchema }),
     orderController.getMyOrders,
 );
 
@@ -23,6 +27,7 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.ORDER_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
+    validateRequest({ body: checkoutOrderSchema }),
     orderController.addOrder,
 );
 
@@ -33,9 +38,10 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.ORDER_READ_BRANCH),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('restaurantId'),
-    paginationValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        query: strictPaginationQuerySchema,
+    }),
     orderController.getRestaurantOrders,
 );
 
@@ -44,9 +50,10 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.ORDER_UPDATE_STATUS),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
-    mongoIdParamsValidator('orderId'),
-    updateOrderStatusRequestBodyValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('orderId'),
+        body: updateOrderStatusSchema,
+    }),
     orderController.updateOrderStatus,
 );
 

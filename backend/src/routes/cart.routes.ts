@@ -2,11 +2,11 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import {
-    addToCartRequestBodyValidator,
-    mongoIdParamsValidator,
-    paginationValidator,
-    updateCartRequestBodyValidator,
-} from '../utils';
+    addToCartSchema,
+    mongoIdParamsSchema,
+    strictPaginationQuerySchema,
+    updateCartSchema,
+} from '../validations';
 import { CartController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 
@@ -18,8 +18,7 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.CART_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
-    addToCartRequestBodyValidator,
-    validateRequest,
+    validateRequest({ body: addToCartSchema }),
     cartController.addToCart,
 );
 
@@ -28,9 +27,10 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.CART_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('restaurantId'),
-    paginationValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        query: strictPaginationQuerySchema,
+    }),
     cartController.getCartItems,
 );
 
@@ -39,9 +39,10 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.CART_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    mongoIdParamsValidator('cartItemId'),
-    updateCartRequestBodyValidator,
-    validateRequest,
+    validateRequest({
+        params: mongoIdParamsSchema('cartItemId'),
+        body: updateCartSchema,
+    }),
     cartController.updateQuantity,
 );
 
@@ -58,8 +59,7 @@ router.delete(
     checkCurrentUser,
     auth(PERMISSIONS.CART_DELETE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
-    mongoIdParamsValidator('cartItemId'),
-    validateRequest,
+    validateRequest({ params: mongoIdParamsSchema('cartItemId') }),
     cartController.removeCartItem,
 );
 

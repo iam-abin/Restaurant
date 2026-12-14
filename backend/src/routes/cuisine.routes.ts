@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
-import { searchCuisineValidator } from '../utils';
+import { searchCuisineQuerySchema } from '../validations';
 import { CuisineController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 
@@ -21,8 +21,8 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.CUISINE_SEARCH),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
-    searchCuisineValidator,
-    validateRequest,
+    validateRequest({ query: searchCuisineQuerySchema }),
     cuisineController.searchCuisine,
 );
+
 export { router as cuisineRoutes };

@@ -1,0 +1,37 @@
+import { z } from 'zod';
+import { UserRole } from '../types';
+import {
+    emailSchema,
+    enumSchema,
+    passwordSchema,
+    phone10DigitSchema,
+    trimmedString,
+} from './common.validation';
+
+const SIGNIN_ROLES = ['branch', ...Object.values(UserRole)] as const;
+const SIGNUP_ROLES = [UserRole.USER] as const;
+
+export const signinSchema = z
+    .object({
+        email: emailSchema('Email'),
+        password: trimmedString('Password', 1, 100),
+        role: enumSchema(SIGNIN_ROLES, 'Role is required', `Role must be one of ${SIGNIN_ROLES.join(', ')}`),
+    })
+    .strict();
+
+export const signupSchema = z
+    .object({
+        name: trimmedString('Name', 1, 50),
+        email: emailSchema('Email'),
+        phone: phone10DigitSchema,
+        password: passwordSchema(4, 50, 'Password'),
+        role: enumSchema(SIGNUP_ROLES, 'Role is required', `Role must be one of ${SIGNUP_ROLES.join(', ')}`),
+    })
+    .strict();
+
+export const googleAuthSchema = z
+    .object({
+        credential: trimmedString('Credential', 1, 4096),
+        role: enumSchema(SIGNUP_ROLES, 'Role is required', `Role must be one of ${SIGNUP_ROLES.join(', ')}`),
+    })
+    .strict();
