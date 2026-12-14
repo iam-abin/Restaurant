@@ -27,6 +27,7 @@ import {
 } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
+import ApiErrorState from '../common/ApiErrorState';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -55,6 +56,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     const { showConfirmation } = useConfirmationContext();
     const [companyUsers, setCompanyUsers] = useState<ICompanyUserSummary[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
     const [roleFilter, setRoleFilter] = useState<string>('');
@@ -80,6 +82,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
 
     const fetchCompanyUsers = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getCompanyUsersApi({
                 search: debouncedSearch || undefined,
@@ -91,7 +94,9 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
             setTotalPages(Math.max(res.data?.numberOfPages || 1, 1));
             setTotalCount(res.data?.totalCount ?? 0);
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load company staff', 'error');
+            setLoadError((error as Error).message || 'Something went wrong');
+            setCompanyUsers([]);
+            setTotalCount(0);
         } finally {
             setIsLoading(false);
         }
@@ -243,6 +248,8 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                     <div className="flex justify-center py-12">
                         <CircularProgress />
                     </div>
+                ) : loadError ? (
+                    <ApiErrorState message={loadError} onRetry={fetchCompanyUsers} />
                 ) : companyUsers.length === 0 ? (
                     <div className="p-10 text-center text-sm text-slate-500">
                         No company staff accounts matched the current filter.

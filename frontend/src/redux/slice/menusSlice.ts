@@ -41,10 +41,17 @@ const menusSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        addAsyncThunkCases(builder, fetchMenus, (state, action) => {
-            state.status = 'succeeded';
-            state.menusData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchMenus,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.menusData = action.payload;
+            },
+            (state) => {
+                state.menusData = null;
+            },
+        );
 
         addAsyncThunkCases(builder, updateMenu, (state, action) => {
             state.status = 'succeeded';

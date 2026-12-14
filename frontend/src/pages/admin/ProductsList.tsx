@@ -14,6 +14,7 @@ import ProductFormModal from '../../components/admin/ProductFormModal';
 import ProductBranchesDrawer from '../../components/admin/ProductBranchesDrawer';
 import CategoriesPanel from '../../components/admin/CategoriesPanel';
 import GlobalProductsPanel from '../../components/admin/GlobalProductsPanel';
+import StatSummaryCard from '../../components/cards/StatSummaryCard';
 
 const INITIAL_SUMMARY: IAdminProductsSummary = {
     totalProducts: 0,
@@ -30,6 +31,8 @@ const ProductsList: React.FC = () => {
     const [products, setProducts] = useState<IAdminProductItem[]>([]);
     const [summary, setSummary] = useState<IAdminProductsSummary>(INITIAL_SUMMARY);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [categoryTreeError, setCategoryTreeError] = useState<string | null>(null);
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<string>('');
@@ -45,11 +48,13 @@ const ProductsList: React.FC = () => {
     const [branchesDrawerProduct, setBranchesDrawerProduct] = useState<IAdminProductItem | null>(null);
 
     const loadCategoryTree = useCallback(async () => {
+        setCategoryTreeError(null);
         try {
             const res = await getAdminCategoryTreeApi();
             setCategoryTree(res.data ?? []);
-        } catch {
-            // Non-blocking fallback
+        } catch (error: unknown) {
+            setCategoryTree([]);
+            setCategoryTreeError((error as Error).message || 'Failed to load categories');
         }
     }, []);
 
@@ -67,6 +72,7 @@ const ProductsList: React.FC = () => {
 
     const fetchProducts = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getAdminProductsApi({
                 page,
@@ -83,7 +89,11 @@ const ProductsList: React.FC = () => {
                 setSummary(res.data.summary ?? INITIAL_SUMMARY);
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load products', 'error');
+            const message = (error as Error).message || 'Failed to load products';
+            setLoadError(message);
+            setProducts([]);
+            setTotalCount(0);
+            setSummary(INITIAL_SUMMARY);
         } finally {
             setIsLoading(false);
         }
@@ -117,37 +127,37 @@ const ProductsList: React.FC = () => {
         <div className="space-y-5">
             {/* Summary KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Global Catalog
-                    </p>
-                    <p className="text-2xl font-bold text-slate-900 mt-1">{summary.totalProducts}</p>
-                    <p className="text-xs text-slate-500 mt-1">Shared menu products</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Globally Active
-                    </p>
-                    <p className="text-2xl font-bold text-emerald-600 mt-1">{summary.globallyActive}</p>
-                    <p className="text-xs text-slate-500 mt-1">Enabled at HQ level</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Globally Disabled
-                    </p>
-                    <p className="text-2xl font-bold text-rose-600 mt-1">{summary.globallyDisabled}</p>
-                    <p className="text-xs text-slate-500 mt-1">Turned off across all branches</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Categories Tree
-                    </p>
-                    <p className="text-2xl font-bold text-indigo-600 mt-1">{categoryTree.length}</p>
-                    <p className="text-xs text-slate-500 mt-1">Active top-level categories</p>
-                </div>
+                <StatSummaryCard
+                    title="Global Catalog"
+                    value={summary.totalProducts}
+                    subtitle="Shared menu products"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Globally Active"
+                    value={summary.globallyActive}
+                    valueClassName="text-emerald-600"
+                    subtitle="Enabled at HQ level"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Globally Disabled"
+                    value={summary.globallyDisabled}
+                    valueClassName="text-rose-600"
+                    subtitle="Turned off across all branches"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Categories Tree"
+                    value={categoryTree.length}
+                    valueClassName="text-indigo-600"
+                    subtitle="Active top-level categories"
+                    isLoading={isLoading}
+                    error={categoryTreeError}
+                />
             </div>
 
             {/* Section Tabs */}

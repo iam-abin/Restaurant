@@ -8,6 +8,7 @@ import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepart
 import SearchIcon from '@mui/icons-material/Search';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
+import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 
 import { ICuisineResponse1, IMenu, IResponse, IRestaurantResponse2, IRestaurantResult } from '../../types';
 import { addToCartApi, getARestaurantApi } from '../../api/apiMethods';
@@ -29,7 +30,11 @@ const RestaurantDetails: React.FC = () => {
     const [restaurant, setRestaurant] = useState<IRestaurantResponse2 | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const { currentPage, handlePageChange, totalNumberOfPages, setTotalNumberOfPages } = usePagination({});
-    const menus = useAppSelector((state) => state.menusReducer.menusData);
+    const {
+        menusData: menus,
+        status: menusStatus,
+        error: menusError,
+    } = useAppSelector((state) => state.menusReducer);
 
     const [cartItemsCount, setCartItemsCount] = useState<number>(0);
     const [cuisines, setCuisines] = useState<CuisineState[]>([]);
@@ -60,9 +65,9 @@ const RestaurantDetails: React.FC = () => {
                 setRestaurant(result.restaurant);
                 setCuisines(result.restaurantCuisines ?? []);
                 setCartItemsCount(result.cartItemsCount ?? 0);
-            } catch (error: unknown) {
+            } catch {
                 if (isMounted) {
-                    hotToastMessage((error as Error).message || 'Failed to load branch details', 'error');
+                    setRestaurant(null);
                 }
             } finally {
                 if (isMounted) {
@@ -279,6 +284,14 @@ const RestaurantDetails: React.FC = () => {
                                 <Skeleton variant="text" width="100%" height={20} />
                             </div>
                         ))}
+                    </div>
+                ) : menusStatus === 'failed' ? (
+                    <div className="bg-white rounded-3xl border border-rose-200 p-12 text-center space-y-2">
+                        <ErrorOutlineOutlinedIcon className="text-rose-500 mb-1" sx={{ fontSize: 40 }} />
+                        <p className="text-base font-bold text-slate-800">Something went wrong</p>
+                        <p className="text-xs text-slate-500">
+                            {menusError || 'Unable to load menu items right now.'}
+                        </p>
                     </div>
                 ) : filteredMenus.length > 0 ? (
                     <>

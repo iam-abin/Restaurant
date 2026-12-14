@@ -31,6 +31,7 @@ const CategoriesPanel: React.FC<ICategoriesPanelProps> = ({ categoryTree, onCate
     const [categories, setCategories] = useState<ICategorySummaryItem[]>([]);
     const [summary, setSummary] = useState({ total: 0, topLevel: 0, subCategories: 0, active: 0 });
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
     const [typeFilter, setTypeFilter] = useState<string>('');
@@ -54,6 +55,7 @@ const CategoriesPanel: React.FC<ICategoriesPanelProps> = ({ categoryTree, onCate
 
     const fetchCategories = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getAdminCategoriesApi({
                 page,
@@ -69,7 +71,10 @@ const CategoriesPanel: React.FC<ICategoriesPanelProps> = ({ categoryTree, onCate
                 setSummary(res.data.summary ?? { total: 0, topLevel: 0, subCategories: 0, active: 0 });
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load categories', 'error');
+            setLoadError((error as Error).message || 'Something went wrong');
+            setCategories([]);
+            setTotalCount(0);
+            setSummary({ total: 0, topLevel: 0, subCategories: 0, active: 0 });
         } finally {
             setIsLoading(false);
         }
@@ -100,9 +105,15 @@ const CategoriesPanel: React.FC<ICategoriesPanelProps> = ({ categoryTree, onCate
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-lg font-bold text-slate-900">Categories &amp; Subcategories</h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            {summary.topLevel} Categories &bull; {summary.subCategories} Subcategories
-                        </span>
+                        {loadError ? (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">
+                                Something went wrong
+                            </span>
+                        ) : (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {summary.topLevel} Categories &bull; {summary.subCategories} Subcategories
+                            </span>
+                        )}
                     </div>
                     <p className="text-xs text-slate-500 mt-1">
                         Organize global products with top-level categories and nested subcategories.

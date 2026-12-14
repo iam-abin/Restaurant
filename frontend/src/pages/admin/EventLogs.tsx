@@ -6,7 +6,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 
 import { getEventLogsApi } from '../../api/apiMethods';
 import { IEventLogItem, IEventLogsResponse } from '../../types';
-import { hotToastMessage } from '../../utils';
+import StatSummaryCard from '../../components/cards/StatSummaryCard';
 
 const ROLE_OPTIONS = [
     { value: '', label: 'All Company Roles' },
@@ -43,6 +43,7 @@ const EventLogs: React.FC = () => {
     const [userRole, setUserRole] = useState<string>('');
     const [outcome, setOutcome] = useState<string>('');
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     useEffect(() => {
@@ -55,6 +56,7 @@ const EventLogs: React.FC = () => {
 
     const fetchLogs = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getEventLogsApi({
                 page,
@@ -75,7 +77,10 @@ const EventLogs: React.FC = () => {
                 setTotalPages(Math.max(res.data.numberOfPages || 1, 1));
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load event logs', 'error');
+            const message = (error as Error).message || 'Failed to load event logs';
+            setLoadError(message);
+            setLogs([]);
+            setSummary({ totalEvents: 0, successCount: 0, failureCount: 0 });
         } finally {
             setIsLoading(false);
         }
@@ -89,18 +94,26 @@ const EventLogs: React.FC = () => {
         <div className="space-y-6">
             {/* Summary Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Logged Company Events</p>
-                    <p className="text-2xl font-extrabold text-slate-900 mt-1">{summary.totalEvents}</p>
-                </div>
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Succeeded</p>
-                    <p className="text-2xl font-extrabold text-emerald-600 mt-1">{summary.successCount}</p>
-                </div>
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Failed</p>
-                    <p className="text-2xl font-extrabold text-rose-600 mt-1">{summary.failureCount}</p>
-                </div>
+                <StatSummaryCard
+                    title="Logged Company Events"
+                    value={summary.totalEvents}
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Succeeded"
+                    value={summary.successCount}
+                    valueClassName="text-emerald-600"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Failed"
+                    value={summary.failureCount}
+                    valueClassName="text-rose-600"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
             </div>
 
             {/* Filters */}

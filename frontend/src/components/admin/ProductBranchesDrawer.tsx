@@ -82,8 +82,8 @@ const ProductBranchesDrawer: React.FC<IProductBranchesDrawerProps> = ({
             if (res.data) {
                 setData(res.data);
             }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load branch status', 'error');
+        } catch {
+            setData(null);
         } finally {
             setIsLoading(false);
         }

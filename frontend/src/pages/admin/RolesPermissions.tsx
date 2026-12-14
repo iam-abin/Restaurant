@@ -25,10 +25,13 @@ import { hotToastMessage } from '../../utils';
 import RolePermissionsPanel from '../../components/admin/RolePermissionsPanel';
 import UserPermissionsPanel, { OverrideState } from '../../components/admin/UserPermissionsPanel';
 import CompanyUsersPanel from '../../components/admin/CompanyUsersPanel';
+import StatSummaryCard from '../../components/cards/StatSummaryCard';
+import ApiErrorState from '../../components/common/ApiErrorState';
 
 const RolesPermissions: React.FC = () => {
     const [activeTab, setActiveTab] = useState<number>(0);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [rolesData, setRolesData] = useState<IRoleWithPermissions[]>([]);
     const [allPermissions, setAllPermissions] = useState<IPermissionItem[]>([]);
     const [selectedRoleName, setSelectedRoleName] = useState<string>(UserRole.ADMIN);
@@ -61,13 +64,14 @@ const RolesPermissions: React.FC = () => {
         try {
             const res = await getRbacUsersApi(search || undefined, role || undefined);
             setUsersList(res.data ?? []);
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to fetch users', 'error');
+        } catch {
+            setUsersList([]);
         }
     }, []);
 
     const loadInitialRbac = async (): Promise<void> => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const [rolesRes, permissionsRes, usersRes] = await Promise.all([
                 getRbacRolesApi(),
@@ -82,7 +86,10 @@ const RolesPermissions: React.FC = () => {
                 setSelectedUserId(users[0]._id);
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load RBAC data', 'error');
+            setLoadError((error as Error).message || 'Something went wrong');
+            setRolesData([]);
+            setAllPermissions([]);
+            setUsersList([]);
         } finally {
             setIsLoading(false);
         }
@@ -109,8 +116,8 @@ const RolesPermissions: React.FC = () => {
             try {
                 const res = await getUserPermissionsDetailApi(selectedUserId);
                 setUserDetail(res.data ?? null);
-            } catch (error: unknown) {
-                hotToastMessage((error as Error).message || 'Failed to load user permissions', 'error');
+            } catch {
+                setUserDetail(null);
             } finally {
                 setIsLoadingUserDetail(false);
             }
@@ -192,23 +199,25 @@ const RolesPermissions: React.FC = () => {
                     </p>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        System Roles
-                    </p>
-                    <p className="text-2xl font-bold text-slate-900 mt-1">{rolesData.length}</p>
-                    <p className="text-xs text-indigo-600 font-medium mt-1">Database-backed RBAC</p>
-                </div>
+                <StatSummaryCard
+                    title="System Roles"
+                    value={rolesData.length}
+                    subtitle="Database-backed RBAC"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
 
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Registered Permissions
-                    </p>
-                    <p className="text-2xl font-bold text-slate-900 mt-1">{allPermissions.length}</p>
-                    <p className="text-xs text-slate-500 mt-1">
-                        Across {groupedPermissions.length} resource modules
-                    </p>
-                </div>
+                <StatSummaryCard
+                    title="Registered Permissions"
+                    value={allPermissions.length}
+                    subtitle={
+                        loadError
+                            ? 'Unable to load permissions'
+                            : `Across ${groupedPermissions.length} resource modules`
+                    }
+                    isLoading={isLoading}
+                    error={loadError}
+                />
             </div>
 
             {/* Navigation Tabs */}
@@ -244,33 +253,43 @@ const RolesPermissions: React.FC = () => {
                 </Tabs>
             </div>
 
-            {activeTab === 0 && (
-                <RolePermissionsPanel
-                    rolesData={rolesData}
-                    groupedPermissions={groupedPermissions}
-                    selectedRoleName={selectedRoleName}
-                    onSelectRole={setSelectedRoleName}
-                    updatingKey={updatingKey}
-                    onTogglePermission={handleRolePermissionToggle}
-                />
-            )}
+            {activeTab === 0 &&
+                (loadError ? (
+                    <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm">
+                        <ApiErrorState message={loadError} onRetry={loadInitialRbac} />
+                    </div>
+                ) : (
+                    <RolePermissionsPanel
+                        rolesData={rolesData}
+                        groupedPermissions={groupedPermissions}
+                        selectedRoleName={selectedRoleName}
+                        onSelectRole={setSelectedRoleName}
+                        updatingKey={updatingKey}
+                        onTogglePermission={handleRolePermissionToggle}
+                    />
+                ))}
 
-            {activeTab === 1 && (
-                <UserPermissionsPanel
-                    usersList={usersList}
-                    userSearch={userSearch}
-                    onUserSearchChange={setUserSearch}
-                    userRoleFilter={userRoleFilter}
-                    onUserRoleFilterChange={setUserRoleFilter}
-                    selectedUserId={selectedUserId}
-                    onSelectUser={setSelectedUserId}
-                    userDetail={userDetail}
-                    isLoadingUserDetail={isLoadingUserDetail}
-                    groupedPermissions={groupedPermissions}
-                    updatingKey={updatingKey}
-                    onChangeUserPermission={handleUserPermissionChange}
-                />
-            )}
+            {activeTab === 1 &&
+                (loadError ? (
+                    <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm">
+                        <ApiErrorState message={loadError} onRetry={loadInitialRbac} />
+                    </div>
+                ) : (
+                    <UserPermissionsPanel
+                        usersList={usersList}
+                        userSearch={userSearch}
+                        onUserSearchChange={setUserSearch}
+                        userRoleFilter={userRoleFilter}
+                        onUserRoleFilterChange={setUserRoleFilter}
+                        selectedUserId={selectedUserId}
+                        onSelectUser={setSelectedUserId}
+                        userDetail={userDetail}
+                        isLoadingUserDetail={isLoadingUserDetail}
+                        groupedPermissions={groupedPermissions}
+                        updatingKey={updatingKey}
+                        onChangeUserPermission={handleUserPermissionChange}
+                    />
+                ))}
 
             {activeTab === 2 && (
                 <CompanyUsersPanel

@@ -17,6 +17,7 @@ const persistConfig = {
     key: 'root',
     version: 1,
     storage,
+    whitelist: ['authReducer', 'otpTokenReducer'],
 };
 
 // Create a persisted reducer using redux-persist

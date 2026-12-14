@@ -49,4 +49,6 @@ export type DashboardCardData = {
     icon: JSX.Element;
     description?: string;
     symbol?: JSX.Element;
+    error?: string | null;
+    isLoading?: boolean;
 };

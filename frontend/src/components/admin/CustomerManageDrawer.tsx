@@ -89,8 +89,9 @@ const CustomerManageDrawer: React.FC<ICustomerManageDrawerProps> = ({
                     setCurrentCustomer(res.data.customer);
                 }
             }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load customer orders', 'error');
+        } catch {
+            setOrders([]);
+            setTotalOrdersCount(0);
         } finally {
             setIsLoadingOrders(false);
         }

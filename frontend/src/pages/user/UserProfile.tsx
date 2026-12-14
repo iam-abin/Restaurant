@@ -46,13 +46,7 @@ const Profile: React.FC = () => {
     const isLoading = status === 'loading';
 
     useEffect(() => {
-        const loadProfile = async (): Promise<void> => {
-            const response = await dispatch(fetchUserProfile());
-            if (response.meta.requestStatus === 'rejected') {
-                hotToastMessage(response.payload as string, 'error');
-            }
-        };
-        loadProfile();
+        dispatch(fetchUserProfile());
     }, [dispatch]);
 
     useEffect(() => {

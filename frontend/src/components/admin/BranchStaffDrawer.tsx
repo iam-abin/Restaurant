@@ -87,8 +87,10 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                 setTotalCount(res.data.totalCount ?? 0);
                 setCounts(res.data.counts ?? { branchAdmins: 0, branchExecutives: 0 });
             }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load branch staff', 'error');
+        } catch {
+            setStaff([]);
+            setTotalCount(0);
+            setCounts({ branchAdmins: 0, branchExecutives: 0 });
         } finally {
             setIsLoading(false);
         }

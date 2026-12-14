@@ -81,21 +81,17 @@ npm run dev
 npm run stripe
 ```
 
-7. Access the application from browser using:
+7. Access the application & login pages by role from the browser:
 
-***For user***
-```
-http://localhost:5000
-```
-***For restaurant***
-```
-http://localhost:5000/auth/restaurant
-```
+- **Customer (`user`)**
+  - Home / Landing: `http://localhost:5000`
+  - Login / Signup (`/auth`): `http://localhost:5000/auth`
 
-***For admin***
-```
-http://localhost:5000/auth/admin
-```
+- **Super Admin (`superAdmin`)**
+  - Login (`/auth/super-admin`): `http://localhost:5000/auth/super-admin` *(legacy `/auth/admin` redirects here)*
+
+- **Branch Admin (`branchAdmin`) & Branch Executive (`branchExecutive`)**
+  - Branch Portal Login (`/auth/branch`): `http://localhost:5000/auth/branch` *(legacy `/auth/restaurant` redirects here; routes to Branch Dashboard `/restaurant` for `branchAdmin` or Branch Orders `/restaurant/orders` for `branchExecutive`)*
 
 # Images
 ![Screenshot from 2025-01-21 08-18-25](https://github.com/user-attachments/assets/461c8020-cb3d-4fef-9651-78aafa1bc299)

@@ -11,6 +11,7 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
+import ApiErrorState from '../../components/common/ApiErrorState';
 
 import { updateOrderStatusApi } from '../../api/apiMethods';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
@@ -23,6 +24,7 @@ import usePagination from '../../hooks/usePagination';
 import CustomButton from '../../components/Button/CustomButton';
 import { DEFAULT_LIMIT_VALUE } from '../../constants';
 import { fetchRestaurantOrders } from '../../redux/thunk/orderThunk';
+import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
 import { updateOrderStatus } from '../../redux/slice/orderSlice';
 
 const OrdersListPage: React.FC = () => {
@@ -31,8 +33,34 @@ const OrdersListPage: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const { currentPage, handlePageChange, totalNumberOfPages, setTotalNumberOfPages } = usePagination({});
-    const restaurant = useAppSelector((store) => store.restaurantReducer.restaurantData?.restaurant);
-    const { restaurantOrdersList, status } = useAppSelector((store) => store.orderReducer);
+    const {
+        restaurantData,
+        status: restaurantStatus,
+        error: restaurantError,
+    } = useAppSelector((store) => store.restaurantReducer);
+    const restaurant = restaurantData?.restaurant;
+    const { restaurantOrdersList, status, error } = useAppSelector((store) => store.orderReducer);
+
+    const isOrdersLoading =
+        (status === 'loading' || (!restaurant?._id && restaurantStatus === 'loading')) &&
+        restaurantOrdersList.length === 0;
+    const isOrdersFailed = status === 'failed' || (!restaurant?._id && restaurantStatus === 'failed');
+    const ordersErrorMessage = error || restaurantError || 'Unable to load branch orders.';
+
+    const handleRetry = (): void => {
+        if (restaurant?._id) {
+            dispatch(
+                fetchRestaurantOrders({
+                    restaurantId: restaurant._id,
+                    setTotalNumberOfPages,
+                    currentPage,
+                    limit: DEFAULT_LIMIT_VALUE,
+                }),
+            );
+        } else {
+            dispatch(fetchMyRestaurant());
+        }
+    };
 
     useEffect(() => {
         (async () => {
@@ -85,8 +113,12 @@ const OrdersListPage: React.FC = () => {
                 Orders List
             </Typography>
             {/* Orders list table */}
-            {status === 'loading' && restaurantOrdersList.length === 0 ? (
+            {isOrdersLoading ? (
                 <OrdersTableRestaurantSkelton rowCount={DEFAULT_LIMIT_VALUE} />
+            ) : isOrdersFailed ? (
+                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-6">
+                    <ApiErrorState message={ordersErrorMessage} onRetry={handleRetry} />
+                </div>
             ) : restaurantOrdersList.length ? (
                 <TableContainer component={Paper}>
                     <Table>

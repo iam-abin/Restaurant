@@ -52,24 +52,45 @@ const restaurantSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        addAsyncThunkCases(builder, fetchMyRestaurant, (state, action) => {
-            state.status = 'succeeded';
-            state.restaurantData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchMyRestaurant,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.restaurantData = action.payload;
+            },
+            (state) => {
+                state.restaurantData = null;
+            },
+        );
         addAsyncThunkCases(builder, updateMyRestaurant, (state, action) => {
             state.status = 'succeeded';
             state.restaurantData = action.payload;
         });
 
-        addAsyncThunkCases(builder, fetchRestaurants, (state, action) => {
-            state.status = 'succeeded';
-            state.restaurantListData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchRestaurants,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.restaurantListData = action.payload;
+            },
+            (state) => {
+                state.restaurantListData = [];
+            },
+        );
 
-        addAsyncThunkCases(builder, searchRestaurants, (state, action) => {
-            state.status = 'succeeded';
-            state.restaurantListData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            searchRestaurants,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.restaurantListData = action.payload;
+            },
+            (state) => {
+                state.restaurantListData = [];
+            },
+        );
     },
 });
 
