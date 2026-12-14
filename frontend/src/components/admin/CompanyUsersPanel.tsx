@@ -26,6 +26,7 @@ import {
     UserRole,
 } from '../../types';
 import { hotToastMessage } from '../../utils';
+import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -65,6 +66,9 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     const [modalOpen, setModalOpen] = useState<boolean>(false);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [form, setForm] = useState<ICreateCompanyUserPayload>(INITIAL_FORM);
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof CreateCompanyUserFormSchema, string>>>(
+        {},
+    );
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -99,23 +103,29 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
 
     const handleCreateSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
-        if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
-            hotToastMessage('Name, email, and password are required', 'error');
+        setFormErrors({});
+
+        const validation = validateWithSchema(createCompanyUserSchema, form);
+        if (!validation.success) {
+            setFormErrors(validation.errors as Partial<Record<keyof CreateCompanyUserFormSchema, string>>);
             return;
         }
+
+        const data = validation.data;
         setIsSubmitting(true);
         try {
             const payload: ICreateCompanyUserPayload = {
-                name: form.name.trim(),
-                email: form.email.trim(),
-                password: form.password,
-                role: form.role,
-                ...(form.phone?.trim() ? { phone: form.phone.trim() } : {}),
+                name: data.name,
+                email: data.email,
+                password: data.password,
+                role: data.role,
+                ...(data.phone ? { phone: data.phone } : {}),
             };
             const res = await createCompanyUserApi(payload);
             hotToastMessage(res.message || 'Company staff created successfully', 'success');
             setModalOpen(false);
             setForm(INITIAL_FORM);
+            setFormErrors({});
             await fetchCompanyUsers();
             onCompanyUserCreated?.();
         } catch (error: unknown) {
@@ -328,7 +338,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                 fullWidth
                 maxWidth="xs"
             >
-                <form onSubmit={handleCreateSubmit}>
+                <form noValidate onSubmit={handleCreateSubmit}>
                     <DialogTitle sx={{ fontWeight: 700 }}>Create Company Staff</DialogTitle>
                     <DialogContent className="space-y-4 pt-2">
                         <TextField
@@ -338,7 +348,12 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             size="small"
                             label="Full Name"
                             value={form.name}
-                            onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                            error={!!formErrors.name}
+                            helperText={formErrors.name}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, name: e.target.value }));
+                                if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
+                            }}
                         />
                         <TextField
                             fullWidth
@@ -348,7 +363,13 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             type="email"
                             label="Work Email"
                             value={form.email}
-                            onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                            error={!!formErrors.email}
+                            helperText={formErrors.email}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, email: e.target.value }));
+                                if (formErrors.email)
+                                    setFormErrors((prev) => ({ ...prev, email: undefined }));
+                            }}
                         />
                         <TextField
                             fullWidth
@@ -358,7 +379,13 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             type="password"
                             label="Password"
                             value={form.password}
-                            onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
+                            error={!!formErrors.password}
+                            helperText={formErrors.password}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, password: e.target.value }));
+                                if (formErrors.password)
+                                    setFormErrors((prev) => ({ ...prev, password: undefined }));
+                            }}
                         />
                         <TextField
                             fullWidth
@@ -366,7 +393,13 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             size="small"
                             label="Phone (10 digits, optional)"
                             value={form.phone ?? ''}
-                            onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                            error={!!formErrors.phone}
+                            helperText={formErrors.phone}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, phone: e.target.value }));
+                                if (formErrors.phone)
+                                    setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                            }}
                         />
                         <FormControl fullWidth size="small" margin="dense">
                             <InputLabel id="new-staff-role-label">Assigned Role</InputLabel>

@@ -5,7 +5,8 @@ import { Typography } from '@mui/material';
 import { resendOtpApi, verifyOtpApi } from '../../api/apiMethods';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
 import { IOtp, IOtpResponse, IResponse, UserRole } from '../../types';
-import { calculateRemainingTime, checkPathIsSame, checkRole, hotToastMessage, otpSchema } from '../../utils';
+import { calculateRemainingTime, checkPathIsSame, checkRole, hotToastMessage } from '../../utils';
+import { otpSchema, validateWithSchema } from '../../schema';
 import CustomButton from '../../components/Button/CustomButton';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { addOtpTokenTimer, clearOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
@@ -93,16 +94,14 @@ const Otp: React.FC = () => {
             setErrors({});
 
             const otpString: string = otp.join('');
-            // Form validation
-            const result = otpSchema.safeParse({ otp: otpString });
+            const validation = validateWithSchema(otpSchema, { otp: otpString });
 
-            if (!result.success) {
-                const fieldErrors = result.error.formErrors.fieldErrors;
-                setErrors(fieldErrors as Partial<IOtp>);
+            if (!validation.success) {
+                setErrors(validation.errors as Partial<IOtp>);
                 return;
             }
 
-            const response: IResponse = await verifyOtpApi({ userId, otp: otpString });
+            const response: IResponse = await verifyOtpApi({ userId, otp: validation.data.otp });
             if (response.data) {
                 hotToastMessage(response.message, 'success');
                 dispatch(clearOtpTokenTimer());
@@ -131,7 +130,7 @@ const Otp: React.FC = () => {
                     <p className="text-sm text-gray-600">Enter the 6-digit code sent to your email address</p>
                 </div>
                 {/* Otp form */}
-                <form onSubmit={handleSubmitOtp}>
+                <form noValidate onSubmit={handleSubmitOtp}>
                     <div className="flex gap-2 justify-center">
                         {otp &&
                             otp.map((letter: string, index: number) => (

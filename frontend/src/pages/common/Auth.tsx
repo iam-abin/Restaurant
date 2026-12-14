@@ -4,7 +4,8 @@ import { Divider, Input, Typography } from '@mui/material';
 import { Email, LocalPhone, Lock, Person } from '@mui/icons-material';
 import { CredentialResponse, GoogleLogin } from '@react-oauth/google';
 
-import { checkRole, hotToastMessage, signInSchema, signUpSchema } from '../../utils';
+import { checkRole, hotToastMessage } from '../../utils';
+import { signInSchema, signUpSchema, validateWithSchema } from '../../schema';
 import { useAppDispatch } from '../../redux/hooks';
 import { googleAuthThunk, signinUser } from '../../redux/thunk/authThunk';
 import { signupApi } from '../../api/apiMethods';
@@ -96,6 +97,9 @@ const Auth: React.FC = () => {
     const changeEventHandler = (e: ChangeEvent<HTMLInputElement>): void => {
         const { name, value } = e.target;
         setInput({ ...input, [name]: value });
+        if (errors[name as keyof ISignup]) {
+            setErrors((prev) => ({ ...prev, [name]: undefined }));
+        }
     };
 
     const handlePageSwitch = (): void => {
@@ -124,24 +128,20 @@ const Auth: React.FC = () => {
             setErrors({});
             setIsLoading(true);
 
-            const filteredData = Object.fromEntries(Object.entries(input).filter(([, value]) => value));
-            const inputData = {
-                ...input,
-                phone: input.phone ? Number(input.phone) : undefined,
-            };
-
-            const result = isLogin ? signInSchema.safeParse(filteredData) : signUpSchema.safeParse(inputData);
-            if (!result.success) {
-                const fieldErrors = result.error.formErrors.fieldErrors;
-                setErrors(fieldErrors as Partial<ISignup>);
-                return;
-            }
-
             if (isLogin) {
+                const validation = validateWithSchema(signInSchema, {
+                    email: input.email,
+                    password: input.password,
+                });
+                if (!validation.success) {
+                    setErrors(validation.errors as Partial<ISignup>);
+                    return;
+                }
+
                 const response = await dispatch(
                     signinUser({
-                        email: input.email!,
-                        password: input.password!,
+                        email: validation.data.email,
+                        password: validation.data.password,
                         role: signinRole,
                     }),
                 );
@@ -164,7 +164,18 @@ const Auth: React.FC = () => {
 
                 redirectAfterAuth(resolvedRole);
             } else {
-                const response = await signupApi({ ...input, role: UserRole.USER });
+                const validation = validateWithSchema(signUpSchema, {
+                    name: input.name,
+                    email: input.email,
+                    phone: input.phone,
+                    password: input.password,
+                });
+                if (!validation.success) {
+                    setErrors(validation.errors as Partial<ISignup>);
+                    return;
+                }
+
+                const response = await signupApi({ ...validation.data, role: UserRole.USER });
                 const { user, otpOrTokenExpiresAt } = response.data as ISignupResponse;
                 dispatch(addOtpTokenTimer(otpOrTokenExpiresAt));
                 if (response.data) {
@@ -206,6 +217,7 @@ const Auth: React.FC = () => {
             {/* Left side */}
             <div className="md:w-1/2 flex min-h-screen py-8 justify-center items-center w-full">
                 <form
+                    noValidate
                     onSubmit={handleSubmitForm}
                     className={`${
                         !isCustomerPage

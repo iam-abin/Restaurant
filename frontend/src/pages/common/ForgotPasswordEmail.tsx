@@ -3,7 +3,8 @@ import { Link, NavigateFunction, useNavigate } from 'react-router';
 import { Input, Typography } from '@mui/material';
 import EmailIcon from '@mui/icons-material/Email';
 
-import { emailSchema, hotToastMessage } from '../../utils';
+import { hotToastMessage } from '../../utils';
+import { emailSchema, validateWithSchema } from '../../schema';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
 import { ForgotPasswordEmailApi } from '../../api/apiMethods';
 import { IResponse } from '../../types/api';
@@ -24,34 +25,24 @@ const ForgotPasswordEmail: React.FC = () => {
     const dispatch = useAppDispatch();
 
     const changeEventHandler = (e: ChangeEvent<HTMLInputElement>): void => {
-        setEmail(e.target.value);
-        const result = emailSchema.safeParse(email);
-        if (!result.success) {
-            const fieldErrors = result.error.formErrors.fieldErrors;
-            setErrors(fieldErrors as Partial<IForgotPasswordEmail>);
-            return;
-        }
+        const nextEmail = e.target.value;
+        setEmail(nextEmail);
+        const validation = validateWithSchema(emailSchema, { email: nextEmail });
+        setErrors(validation.success ? {} : (validation.errors as Partial<IForgotPasswordEmail>));
     };
 
     const handleSubmit = async (e: FormEvent): Promise<void> => {
         e.preventDefault();
-
         setErrors({});
 
-        if (Object.keys(errors).length) {
-            return;
-        }
-        // Form validation
-        const result = emailSchema.safeParse({ email });
-
-        if (!result.success) {
-            const fieldErrors = result.error.formErrors.fieldErrors;
-            setErrors(fieldErrors as Partial<IForgotPasswordEmail>);
+        const validation = validateWithSchema(emailSchema, { email });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<IForgotPasswordEmail>);
             return;
         }
         try {
             setIsLoading(true);
-            const response: IResponse = await ForgotPasswordEmailApi({ email });
+            const response: IResponse = await ForgotPasswordEmailApi({ email: validation.data.email });
             const { user, otpOrTokenExpiresAt } = response.data as ISignupResponse;
             dispatch(addOtpTokenTimer(otpOrTokenExpiresAt));
             if (user) {
@@ -69,7 +60,7 @@ const ForgotPasswordEmail: React.FC = () => {
     };
     return (
         <div className="flex items-center justify-center min-h-screen w-full">
-            <form onSubmit={handleSubmit} className="flex flex-col  w-10/12  md:w-2/6 ">
+            <form noValidate onSubmit={handleSubmit} className="flex flex-col  w-10/12  md:w-2/6 ">
                 <div className="text-center">
                     <h1 className="font-extrabold text-2xl mb-2">Forgot Password</h1>
                     <p className="text-sm text-gray-600">Enter your email address to reset your password</p>

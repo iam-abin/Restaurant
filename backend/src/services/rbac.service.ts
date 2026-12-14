@@ -107,7 +107,7 @@ export class RbacService {
             const existingMappingsCount = await this.rolePermissionRepository.countByRoleId(
                 role._id.toString(),
             );
-            if (existingMappingsCount === 0) {
+            if (roleName === UserRole.SUPER_ADMIN || existingMappingsCount === 0) {
                 const defaultPermissions = DEFAULT_ROLE_PERMISSIONS[roleName] ?? [];
                 for (const permissionName of defaultPermissions) {
                     const permissionId = permissionIdByName.get(permissionName);

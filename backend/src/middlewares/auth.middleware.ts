@@ -2,9 +2,11 @@ import { Request, Response, NextFunction } from 'express';
 import { container } from 'tsyringe';
 import { ForbiddenError, NotAuthorizedError } from '../errors';
 import { RbacService } from '../services';
+import { UserRole } from '../types';
 
 export interface AuthMiddlewareOptions {
     mode?: 'all' | 'any';
+    allowedRoles?: UserRole[];
 }
 
 /**
@@ -16,6 +18,13 @@ export const createAuthMiddleware = (rbacService: RbacService) => {
         return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
             try {
                 if (!req.currentUser) throw new NotAuthorizedError('Cannot access protected route');
+
+                if (
+                    options.allowedRoles &&
+                    !options.allowedRoles.includes(req.currentUser.role as UserRole)
+                ) {
+                    throw new ForbiddenError('You have no permission to access this route');
+                }
 
                 const permissions: string[] = Array.isArray(requiredPermissions)
                     ? requiredPermissions

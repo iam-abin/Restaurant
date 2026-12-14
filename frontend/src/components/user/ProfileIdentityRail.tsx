@@ -4,7 +4,7 @@ import { Avatar } from '@mui/material';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
-import { ProfileFormSchema } from '../../utils';
+import { ProfileFormSchema } from '../../schema';
 
 export interface ReadinessFieldItem {
     label: string;

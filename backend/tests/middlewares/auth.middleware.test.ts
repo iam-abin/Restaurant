@@ -59,4 +59,33 @@ describe('Permission-based auth middleware', () => {
         );
         expect(next).toHaveBeenCalledWith(expect.any(ForbiddenError));
     });
+
+    test('enforces allowedRoles strictly before permission check (allows superAdmin only)', async () => {
+        const mockRbacService = {
+            hasPermissions: jest.fn().mockResolvedValue(true),
+        } as unknown as RbacService;
+        const authMiddleware = createAuthMiddleware(mockRbacService);
+
+        const adminCtx = createReqResNext('admin-1', UserRole.ADMIN);
+        await authMiddleware('event_log:read', { allowedRoles: [UserRole.SUPER_ADMIN] })(
+            adminCtx.req,
+            adminCtx.res,
+            adminCtx.next,
+        );
+        expect(mockRbacService.hasPermissions).not.toHaveBeenCalled();
+        expect(adminCtx.next).toHaveBeenCalledWith(expect.any(ForbiddenError));
+
+        const superCtx = createReqResNext('super-1', UserRole.SUPER_ADMIN);
+        await authMiddleware('event_log:read', { allowedRoles: [UserRole.SUPER_ADMIN] })(
+            superCtx.req,
+            superCtx.res,
+            superCtx.next,
+        );
+        expect(mockRbacService.hasPermissions).toHaveBeenCalledWith(
+            { userId: 'super-1', role: UserRole.SUPER_ADMIN },
+            ['event_log:read'],
+            'all',
+        );
+        expect(superCtx.next).toHaveBeenCalledWith();
+    });
 });
