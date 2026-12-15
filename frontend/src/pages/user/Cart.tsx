@@ -20,13 +20,15 @@ import {
 import { IAddress, ICart, IUser, UserRole } from '../../types';
 import CheckoutReviewModal from '../../components/modal/CheckoutReviewModal';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import { CartSkeleton } from '../../components/shimmer';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import { checkRole } from '../../utils';
 import { DEFAULT_LIMIT_VALUE } from '../../constants';
 
 const Cart: React.FC = () => {
     const [isModalOpen, setModalOpen] = useState(false);
-    const { cartData } = useAppSelector((store) => store.cartReducer);
+    const { cartData, status, error } = useAppSelector((store) => store.cartReducer);
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const authData: IUser | null = useAppSelector((state) => state.authReducer.authData);
     const dispatch = useAppDispatch();
@@ -107,6 +109,21 @@ const Cart: React.FC = () => {
     const formattedAddress = [savedAddress?.address, savedAddress?.city, savedAddress?.country]
         .filter(Boolean)
         .join(', ');
+
+    if (status === 'loading' && cartData.length === 0) {
+        return <CartSkeleton />;
+    }
+
+    if (status === 'failed' && cartData.length === 0) {
+        return (
+            <div className="py-12">
+                <ApiErrorState
+                    message={error || 'Unable to load your cart right now.'}
+                    onRetry={() => fetchAllCartItems(currentPage)}
+                />
+            </div>
+        );
+    }
 
     if (cartData.length === 0) {
         return (

@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     Drawer,
     FormControl,
     IconButton,
@@ -28,6 +27,7 @@ import {
 } from '../../api/apiMethods/menu';
 import { IAdminProductBranchesResponse, IAdminProductBranchStatusItem, IAdminProductItem } from '../../types';
 import { hotToastMessage } from '../../utils';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface IProductBranchesDrawerProps {
     open: boolean;
@@ -286,9 +286,12 @@ const ProductBranchesDrawer: React.FC<IProductBranchesDrawerProps> = ({
 
                         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                             {isLoading ? (
-                                <div className="flex justify-center py-12">
-                                    <CircularProgress />
-                                </div>
+                                <TableRowsSkeleton
+                                    compact
+                                    rows={Math.min(limit, 5)}
+                                    columns={4}
+                                    hasAvatar={false}
+                                />
                             ) : !data?.branches.length ? (
                                 <div className="p-10 text-center text-sm text-slate-500">
                                     No branches matched the current filter.

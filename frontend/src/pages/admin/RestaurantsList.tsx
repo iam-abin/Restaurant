@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -29,6 +28,7 @@ import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchFormModal from '../../components/admin/BranchFormModal';
 import BranchStaffDrawer from '../../components/admin/BranchStaffDrawer';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const RestaurantsList: React.FC = () => {
     const { showConfirmation } = useConfirmationContext();
@@ -211,9 +211,7 @@ const RestaurantsList: React.FC = () => {
             {/* Paginated Branches Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-14">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 8)} columns={5} />
                 ) : loadError ? (
                     <ApiErrorState message={loadError} onRetry={fetchBranches} className="p-12" />
                 ) : branches.length === 0 ? (

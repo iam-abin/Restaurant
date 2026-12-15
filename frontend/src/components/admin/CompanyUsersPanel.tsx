@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     Button,
     Chip,
-    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -28,6 +27,7 @@ import {
 import { hotToastMessage } from '../../utils';
 import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
 import ApiErrorState from '../common/ApiErrorState';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -245,9 +245,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
             {/* Staff Table Card */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-12">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 6)} columns={5} hasAvatar={false} />
                 ) : loadError ? (
                     <ApiErrorState message={loadError} onRetry={fetchCompanyUsers} />
                 ) : companyUsers.length === 0 ? (

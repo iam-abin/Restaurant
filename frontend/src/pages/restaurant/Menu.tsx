@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, CircularProgress } from '@mui/material';
+import { Alert } from '@mui/material';
 import { RestaurantMenu } from '@mui/icons-material';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import { BranchMenuCardSkeleton } from '../../components/shimmer';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMenus } from '../../redux/thunk/menusThunk';
@@ -86,8 +87,10 @@ const Menu: React.FC = () => {
             )}
             {/* Menu list */}
             {isLoadingMenu ? (
-                <div className="flex justify-center items-center py-20">
-                    <CircularProgress />
+                <div className="flex flex-col gap-3 items-center my-4">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                        <BranchMenuCardSkeleton key={idx} />
+                    ))}
                 </div>
             ) : isMenuFailed ? (
                 <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-6">

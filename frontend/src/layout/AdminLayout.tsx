@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { Link, NavigateFunction, Outlet, useLocation, useNavigate } from 'react-router';
 import Avatar from '@mui/material/Avatar';
 import Drawer from '@mui/material/Drawer';
@@ -27,6 +27,7 @@ import { clearRestaurantList } from '../redux/slice/restaurantSlice';
 import { clearOtpTokenTimer } from '../redux/slice/otpTokenSlice';
 import PageTransition from '../components/framer-motion/PageTransition';
 import ThemeToggle from '../components/common/ThemeToggle';
+import { RouteContentSkeleton } from '../components/shimmer';
 
 interface IAdminNavItem {
     label: string;
@@ -347,7 +348,9 @@ const AdminLayout: React.FC = () => {
                 <main className="flex-1">
                     <PageTransition>
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                            <Outlet />
+                            <Suspense fallback={<RouteContentSkeleton />}>
+                                <Outlet />
+                            </Suspense>
                         </div>
                     </PageTransition>
                 </main>

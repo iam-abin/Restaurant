@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -21,6 +20,7 @@ import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import { IAdminProductItem, ICategoryTreeItem } from '../../types';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface IGlobalProductsPanelProps {
     products: IAdminProductItem[];
@@ -203,9 +203,7 @@ const GlobalProductsPanel: React.FC<IGlobalProductsPanelProps> = ({
             {/* Paginated Products Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-14">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 8)} columns={6} />
                 ) : products.length === 0 ? (
                     <div className="p-12 text-center">
                         <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">

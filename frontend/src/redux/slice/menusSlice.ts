@@ -53,9 +53,7 @@ const menusSlice = createSlice({
             },
         );
 
-        addAsyncThunkCases(builder, updateMenu, (state, action) => {
-            state.status = 'succeeded';
-            // Safely update the `menusData` only if it's not null
+        builder.addCase(updateMenu.fulfilled, (state, action) => {
             if (state.menusData) {
                 state.menusData = state.menusData.map((menuItem: IMenu) => {
                     if (menuItem._id === action.payload._id) return action.payload;

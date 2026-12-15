@@ -12,6 +12,7 @@ import { CountByMonth, DashboardCardData, UserRole } from '../../types';
 import LineGraph from '../../components/charts/LineGraph';
 import DashboardCard from '../../components/cards/DashboardCard';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import { LineGraphSkeleton } from '../../components/shimmer';
 import { restaurantIcon, totalTurnoverIcon, userIcon } from '../../components/icons/dashboardCard/SvgIcons';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchAdminDashboardCard, fetchAdminDashboardGraph } from '../../redux/thunk/dashboardThunk';
@@ -217,9 +218,7 @@ const AdminDashboard: React.FC = () => {
                             )}
                         />
                     ) : (
-                        <div className="h-[360px] flex items-center justify-center text-sm text-slate-400">
-                            Loading analytics data...
-                        </div>
+                        <LineGraphSkeleton />
                     )}
                 </div>
             </div>

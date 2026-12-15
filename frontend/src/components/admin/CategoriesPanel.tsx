@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -21,6 +20,7 @@ import { getAdminCategoriesApi, toggleAdminCategoryStatusApi } from '../../api/a
 import { ICategorySummaryItem, ICategoryTreeItem } from '../../types';
 import { hotToastMessage } from '../../utils';
 import CategoryFormModal from './CategoryFormModal';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface ICategoriesPanelProps {
     categoryTree: ICategoryTreeItem[];
@@ -220,9 +220,7 @@ const CategoriesPanel: React.FC<ICategoriesPanelProps> = ({ categoryTree, onCate
             {/* Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-12">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 6)} columns={5} hasAvatar={false} />
                 ) : categories.length === 0 ? (
                     <div className="p-10 text-center text-sm text-slate-500">
                         No categories found. Click &ldquo;Add Category / Subcategory&rdquo; to create your

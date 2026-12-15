@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     InputAdornment,
     InputLabel,
@@ -26,6 +25,7 @@ import { useConfirmationContext } from '../../context/confirmationContext';
 import CustomerManageDrawer from '../../components/admin/CustomerManageDrawer';
 import StatSummaryCard from '../../components/cards/StatSummaryCard';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const INITIAL_SUMMARY: ICustomerAdminSummary = {
     totalCustomers: 0,
@@ -292,9 +292,7 @@ const UsersList: React.FC = () => {
             {/* Paginated Customers Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-14">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 8)} columns={6} />
                 ) : loadError ? (
                     <ApiErrorState message={loadError} onRetry={fetchCustomers} className="p-12" />
                 ) : customers.length === 0 ? (

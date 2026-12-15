@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -24,6 +23,7 @@ import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchStaffModal from '../../components/admin/BranchStaffModal';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const BranchStaffList: React.FC = () => {
     const dispatch = useAppDispatch();
@@ -196,9 +196,7 @@ const BranchStaffList: React.FC = () => {
 
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {effectiveLoading ? (
-                    <div className="flex justify-center py-12">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 6)} columns={4} hasAvatar={false} />
                 ) : effectiveError ? (
                     <ApiErrorState message={effectiveError} onRetry={handleRetry} />
                 ) : staff.length === 0 ? (

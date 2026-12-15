@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircularProgress, Tab, Tabs } from '@mui/material';
+import { Tab, Tabs } from '@mui/material';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
@@ -27,6 +27,7 @@ import UserPermissionsPanel, { OverrideState } from '../../components/admin/User
 import CompanyUsersPanel from '../../components/admin/CompanyUsersPanel';
 import StatSummaryCard from '../../components/cards/StatSummaryCard';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import { RbacPageSkeleton } from '../../components/shimmer';
 
 const RolesPermissions: React.FC = () => {
     const [activeTab, setActiveTab] = useState<number>(0);
@@ -180,11 +181,7 @@ const RolesPermissions: React.FC = () => {
     };
 
     if (isLoading) {
-        return (
-            <div className="flex justify-center items-center min-h-[60vh]">
-                <CircularProgress />
-            </div>
-        );
+        return <RbacPageSkeleton />;
     }
 
     return (

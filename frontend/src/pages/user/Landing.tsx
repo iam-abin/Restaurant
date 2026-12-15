@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CircularProgress, Pagination } from '@mui/material';
+import { Pagination } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import StarIcon from '@mui/icons-material/Star';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
@@ -13,6 +13,7 @@ import { ICategoryTreeItem, IPublicShowcaseBranch, IPublicShowcaseProduct, UserR
 import LandingHero from '../../components/landing/LandingHero';
 import LandingProductCard from '../../components/landing/LandingProductCard';
 import ProductShowcaseModal from '../../components/landing/ProductShowcaseModal';
+import { LandingProductCardSkeleton } from '../../components/shimmer';
 
 const Landing: React.FC = () => {
     const navigate = useNavigate();
@@ -237,8 +238,10 @@ const Landing: React.FC = () => {
 
                 {/* Product Showcase Grid */}
                 {isLoadingCatalog ? (
-                    <div className="flex justify-center py-16">
-                        <CircularProgress />
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {Array.from({ length: 6 }).map((_, idx) => (
+                            <LandingProductCardSkeleton key={idx} />
+                        ))}
                     </div>
                 ) : products.length === 0 ? (
                     <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center">

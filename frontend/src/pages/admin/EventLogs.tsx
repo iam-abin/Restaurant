@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CircularProgress, Pagination } from '@mui/material';
+import { Pagination } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
@@ -7,6 +7,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import { getEventLogsApi } from '../../api/apiMethods';
 import { IEventLogItem, IEventLogsResponse } from '../../types';
 import StatSummaryCard from '../../components/cards/StatSummaryCard';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const ROLE_OPTIONS = [
     { value: '', label: 'All Company Roles' },
@@ -173,9 +174,7 @@ const EventLogs: React.FC = () => {
             {/* Event Log Table */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-16">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={6} columns={5} hasAvatar={false} />
                 ) : logs.length === 0 ? (
                     <div className="py-16 text-center px-4">
                         <HistoryOutlinedIcon className="text-slate-300 mb-2" sx={{ fontSize: 44 }} />
