@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import jwt, { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { ICompanyUserDocument, IUserDocument } from '../database/models';
@@ -20,12 +20,14 @@ import {
     ISigninData,
     ISignupData,
     IOtpTokenData,
+    Tokens,
 } from '../types';
 import { NotAuthorizedError } from '../errors';
 import { appConfig } from '../config/app-config';
 import { HTTP_STATUS_CODE } from '../constants';
 
 const DEVICE_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_COOKIE_PATH = `${appConfig.API_PREFIX}/auth/refresh`;
 
 @autoInjectable()
 export class AuthController {
@@ -109,21 +111,26 @@ export class AuthController {
     };
 
     public refresh = async (req: Request, res: Response): Promise<void> => {
-        const { jwtRefreshToken } = req.cookies;
+        const jwtRefreshToken = req.cookies?.[TokenType.JwtRefreshToken] as string | undefined;
 
         try {
-            const { jwtAccessToken }: { jwtAccessToken: string } =
+            const { jwtAccessToken, jwtRefreshToken: rotatedRefreshToken }: Tokens =
                 await this.userService.jwtRefresh(jwtRefreshToken);
             this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
+            this.setTokenToCookie(res, rotatedRefreshToken, TokenType.JwtRefreshToken);
             res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Token refreshed successfully'));
         } catch (error: unknown) {
-            res.clearCookie(TokenType.JwtAccessToken);
-            res.clearCookie(TokenType.JwtRefreshToken);
+            this.clearAuthCookies(res);
+            if (error instanceof TokenExpiredError || error instanceof JsonWebTokenError) {
+                throw new NotAuthorizedError(
+                    'Refresh token has expired or is invalid. Please sign in again.',
+                );
+            }
             throw error;
         }
     };
 
-    private setTokenToCookie = async (res: Response, token: string, tokenType: TokenType) => {
+    private setTokenToCookie = (res: Response, token: string, tokenType: TokenType): void => {
         const isAccessToken: boolean = tokenType === TokenType.JwtAccessToken;
         res.cookie(
             isAccessToken ? TokenType.JwtAccessToken : TokenType.JwtRefreshToken,
@@ -132,17 +139,33 @@ export class AuthController {
                 isAccessToken
                     ? appConfig.COOKIE_JWT_ACCESS_EXPIRY_TIME
                     : appConfig.COOKIE_JWT_REFRESH_EXPIRY_TIME,
+                isAccessToken ? '/' : REFRESH_TOKEN_COOKIE_PATH,
             ),
         );
     };
 
-    private getCookieOptions = (maxAge: number = 30 * 60 * 1000): CustomCookieOptions => {
-        // Default maxAge 30 min
+    private clearAuthCookies = (res: Response): void => {
+        res.clearCookie(TokenType.JwtAccessToken, this.getClearCookieOptions('/'));
+        res.clearCookie(TokenType.JwtRefreshToken, this.getClearCookieOptions(REFRESH_TOKEN_COOKIE_PATH));
+    };
+
+    private getClearCookieOptions = (path: string = '/'): CustomCookieOptions => ({
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path,
+    });
+
+    private getCookieOptions = (
+        maxAge: number = appConfig.COOKIE_JWT_ACCESS_EXPIRY_TIME,
+        path: string = '/',
+    ): CustomCookieOptions => {
         return {
             httpOnly: true,
             secure: true,
             sameSite: 'none',
             maxAge,
+            path,
         };
     };
 
@@ -200,7 +223,7 @@ export class AuthController {
     };
 
     public logout = async (req: Request, res: Response): Promise<void> => {
-        const token = req.cookies?.jwtAccessToken || req.cookies?.jwtRefreshToken;
+        const token = req.cookies?.[TokenType.JwtAccessToken] as string | undefined;
         if (token) {
             try {
                 const decoded = jwt.decode(token) as Partial<IJwtPayload> | null;
@@ -237,8 +260,7 @@ export class AuthController {
             }
         }
 
-        res.clearCookie(TokenType.JwtAccessToken);
-        res.clearCookie(TokenType.JwtRefreshToken);
+        this.clearAuthCookies(res);
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Successfully logged out'));
     };
 
@@ -267,8 +289,7 @@ export class AuthController {
             req.currentUser.sessionId && req.currentUser.sessionId === sessionId,
         );
         if (revokedCurrentSession) {
-            res.clearCookie(TokenType.JwtAccessToken);
-            res.clearCookie(TokenType.JwtRefreshToken);
+            this.clearAuthCookies(res);
         }
 
         res.status(HTTP_STATUS_CODE.OK).json(
@@ -309,8 +330,7 @@ export class AuthController {
             });
         }
 
-        res.clearCookie(TokenType.JwtAccessToken);
-        res.clearCookie(TokenType.JwtRefreshToken);
+        this.clearAuthCookies(res);
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Logged out from all devices successfully', { revokedCount }),
         );
@@ -330,8 +350,7 @@ export class AuthController {
             req.currentUser?.sessionId && req.currentUser.sessionId === sessionId,
         );
         if (revokedCurrentSession) {
-            res.clearCookie(TokenType.JwtAccessToken);
-            res.clearCookie(TokenType.JwtRefreshToken);
+            this.clearAuthCookies(res);
         }
 
         if (req.currentUser?.userId) {
@@ -369,8 +388,7 @@ export class AuthController {
 
         const revokedCurrentSession = Boolean(req.currentUser?.userId === targetUser._id);
         if (revokedCurrentSession) {
-            res.clearCookie(TokenType.JwtAccessToken);
-            res.clearCookie(TokenType.JwtRefreshToken);
+            this.clearAuthCookies(res);
         }
 
         if (req.currentUser?.userId) {

@@ -11,6 +11,7 @@ export interface CreateSessionInput {
     deviceName: string;
     userAgent?: string;
     ipAddress?: string;
+    refreshTokenHash?: string;
     expiresAt: Date;
 }
 
@@ -65,6 +66,30 @@ export class SessionRepository {
         await SessionModel.updateOne(
             { sessionId, isActive: true },
             { $set: { lastActiveAt: new Date() } },
+        ).exec();
+    };
+
+    public rotateRefreshToken = async (
+        sessionId: string,
+        expectedRefreshTokenHash: string,
+        nextRefreshTokenHash: string,
+        nextExpiresAt: Date,
+    ): Promise<ISessionDocument | null> => {
+        return SessionModel.findOneAndUpdate(
+            {
+                sessionId,
+                isActive: true,
+                refreshTokenHash: expectedRefreshTokenHash,
+                expiresAt: { $gt: new Date() },
+            },
+            {
+                $set: {
+                    refreshTokenHash: nextRefreshTokenHash,
+                    expiresAt: nextExpiresAt,
+                    lastActiveAt: new Date(),
+                },
+            },
+            { new: true },
         ).exec();
     };
 

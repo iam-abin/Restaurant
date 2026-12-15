@@ -16,3 +16,10 @@ export const createToken = (length: number = 40, encoding: BufferEncoding = 'hex
     const token: Buffer = crypto.randomBytes(length);
     return token.toString(encoding);
 };
+
+/**
+ * Hashes a token using SHA-256 hex digest for secure storage in the database.
+ */
+export const hashToken = (token: string): string => {
+    return crypto.createHash('sha256').update(token).digest('hex');
+};

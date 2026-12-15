@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { appConfig } from '../../src/config/app-config';
 import { parseDeviceName, SessionService } from '../../src/services/session.service';
 import {
     ALL_PERMISSIONS,
@@ -6,7 +7,8 @@ import {
     MAX_ACTIVE_SESSIONS_PER_USER,
     PERMISSIONS,
 } from '../../src/constants';
-import { ForbiddenError, NotFoundError } from '../../src/errors';
+import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../../src/errors';
+import { hashToken } from '../../src/utils';
 import { UserRole } from '../../src/types';
 
 describe('SessionService (max 2 devices enforcement & session management)', () => {
@@ -17,6 +19,7 @@ describe('SessionService (max 2 devices enforcement & session management)', () =
             findActiveBySessionId: jest.fn(),
             findActiveByUserAndSessionId: jest.fn(),
             touchSession: jest.fn().mockResolvedValue(undefined),
+            rotateRefreshToken: jest.fn(),
             revokeBySessionId: jest.fn().mockResolvedValue(true),
             revokeAllForUser: jest.fn(),
         };
@@ -184,5 +187,74 @@ describe('SessionService (max 2 devices enforcement & session management)', () =
         companyUserRepository.findById.mockResolvedValueOnce(null);
         userRepository.findUserById.mockResolvedValueOnce(null);
         await expect(service.listTargetUserSessions('missing-id')).rejects.toThrow(NotFoundError);
+    });
+
+    test('configures 15m access token and 7d refresh token expiry', () => {
+        expect(appConfig.JWT_ACCESS_EXPIRY_TIME).toBe('15m');
+        expect(appConfig.COOKIE_JWT_ACCESS_EXPIRY_TIME).toBe(15 * 60 * 1000);
+        expect(appConfig.JWT_REFRESH_EXPIRY_TIME).toBe('7d');
+        expect(appConfig.COOKIE_JWT_REFRESH_EXPIRY_TIME).toBe(7 * 24 * 60 * 60 * 1000);
+    });
+
+    test('stores hashed refresh token on login, rotates hash on refresh, and revokes on reuse', async () => {
+        const { service, sessionRepository } = createMocks();
+        sessionRepository.findActiveByUser.mockResolvedValueOnce([]);
+
+        const loginResult = await service.createSessionForLogin({
+            userId: 'user-1',
+            userType: 'customer',
+            role: UserRole.USER,
+            buildRefreshToken: (sid) => `refresh-token-v1-${sid}`,
+        });
+
+        expect(loginResult.refreshToken).toBe(`refresh-token-v1-${loginResult.sessionId}`);
+        expect(sessionRepository.createSession).toHaveBeenCalledWith(
+            expect.objectContaining({
+                sessionId: loginResult.sessionId,
+                refreshTokenHash: hashToken(`refresh-token-v1-${loginResult.sessionId}`),
+            }),
+        );
+
+        const incomingToken = `refresh-token-v1-${loginResult.sessionId}`;
+        sessionRepository.findActiveBySessionId.mockResolvedValueOnce({
+            sessionId: loginResult.sessionId,
+            refreshTokenHash: hashToken(incomingToken),
+            expiresAt: new Date(Date.now() + 60000),
+        });
+        sessionRepository.rotateRefreshToken.mockResolvedValueOnce({
+            sessionId: loginResult.sessionId,
+            refreshTokenHash: hashToken(`refresh-token-v2-${loginResult.sessionId}`),
+        });
+
+        const rotated = await service.rotateSessionRefreshToken({
+            sessionId: loginResult.sessionId,
+            incomingRefreshToken: incomingToken,
+            buildRefreshToken: (sid) => `refresh-token-v2-${sid}`,
+        });
+
+        expect(rotated.refreshToken).toBe(`refresh-token-v2-${loginResult.sessionId}`);
+        expect(sessionRepository.rotateRefreshToken).toHaveBeenCalledWith(
+            loginResult.sessionId,
+            hashToken(incomingToken),
+            hashToken(`refresh-token-v2-${loginResult.sessionId}`),
+            expect.any(Date),
+        );
+
+        // Presenting old v1 token after rotation -> reuse detected -> revoke session!
+        sessionRepository.findActiveBySessionId.mockResolvedValueOnce({
+            sessionId: loginResult.sessionId,
+            refreshTokenHash: hashToken(`refresh-token-v2-${loginResult.sessionId}`),
+            expiresAt: new Date(Date.now() + 60000),
+        });
+
+        await expect(
+            service.rotateSessionRefreshToken({
+                sessionId: loginResult.sessionId,
+                incomingRefreshToken: incomingToken,
+                buildRefreshToken: (sid) => `refresh-token-v3-${sid}`,
+            }),
+        ).rejects.toThrow(NotAuthorizedError);
+
+        expect(sessionRepository.revokeBySessionId).toHaveBeenCalledWith(loginResult.sessionId);
     });
 });

@@ -11,6 +11,7 @@ export interface ISessionDocument extends Document {
     deviceName: string;
     userAgent?: string;
     ipAddress?: string;
+    refreshTokenHash?: string;
     isActive: boolean;
     revokedAt?: Date | null;
     lastActiveAt: Date;
@@ -56,6 +57,9 @@ const sessionSchema = new Schema<ISessionDocument>(
             type: String,
         },
         ipAddress: {
+            type: String,
+        },
+        refreshTokenHash: {
             type: String,
         },
         isActive: {

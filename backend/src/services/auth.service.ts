@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { autoInjectable } from 'tsyringe';
 import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import {
@@ -276,33 +277,44 @@ export class UserService {
         return { user: account, jwtAccessToken, jwtRefreshToken, deviceId };
     };
 
-    public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<{ jwtAccessToken: string }> => {
+    public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<Tokens> => {
         if (!jwtRefreshToken) throw new BadRequestError('Token refresh failed, signin again!');
         const { userId, role, userType, sessionId }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
-        const isSessionActive = await this.sessionService.validateActiveSession(sessionId);
-        if (!isSessionActive || !sessionId) {
+        if (!sessionId) {
             throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
         }
 
         const isCompanyUser = userType === 'company' || COMPANY_USER_ROLES.includes(role as CompanyRole);
+        const resolvedUserType = isCompanyUser ? 'company' : 'customer';
         const user: IUserDocument | ICompanyUserDocument | null = isCompanyUser
             ? await this.companyUserRepository.findById(userId)
             : await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
         if (user.isBlocked) {
-            await this.sessionService.revokeAllUserSessions(userId, isCompanyUser ? 'company' : 'customer');
+            await this.sessionService.revokeAllUserSessions(userId, resolvedUserType);
             throw new ForbiddenError('You are a blocked user');
         }
 
-        await this.sessionService.touchSession(sessionId);
+        const rotated = await this.sessionService.rotateSessionRefreshToken({
+            sessionId,
+            incomingRefreshToken: jwtRefreshToken,
+            buildRefreshToken: (sid) =>
+                createJwtRefreshToken({
+                    userId: user._id.toString(),
+                    role: user.role,
+                    userType: resolvedUserType,
+                    sessionId: sid,
+                    jti: randomUUID(),
+                }),
+        });
 
         const jwtAccessToken: string = createJwtAccessToken({
             userId: user._id.toString(),
             role: user.role,
-            userType: isCompanyUser ? 'company' : 'customer',
+            userType: resolvedUserType,
             sessionId,
         });
-        return { jwtAccessToken };
+        return { jwtAccessToken, jwtRefreshToken: rotated.refreshToken };
     };
 
     public updateBlockStatus = async (
@@ -349,21 +361,36 @@ export class UserService {
     ): Promise<Tokens & { deviceId: string }> => {
         const isCompanyUser = COMPANY_USER_ROLES.includes(user.role as CompanyRole);
         const userType = isCompanyUser ? 'company' : 'customer';
-        const { sessionId, deviceId } = await this.sessionService.createSessionForLogin({
+        const basePayload: IJwtPayload = {
+            userId: user._id.toString(),
+            role: user.role,
+            userType,
+        };
+
+        const { sessionId, deviceId, refreshToken } = await this.sessionService.createSessionForLogin({
             userId: user._id.toString(),
             userType,
             role: user.role,
             meta: sessionMeta,
+            buildRefreshToken: (sid) =>
+                createJwtRefreshToken({
+                    ...basePayload,
+                    sessionId: sid,
+                    jti: randomUUID(),
+                }),
         });
 
-        const userPayload: IJwtPayload = {
-            userId: user._id.toString(),
-            role: user.role,
-            userType,
+        const jwtAccessToken: string = createJwtAccessToken({
+            ...basePayload,
             sessionId,
-        };
-        const jwtAccessToken: string = createJwtAccessToken(userPayload);
-        const jwtRefreshToken: string = createJwtRefreshToken(userPayload);
+        });
+        const jwtRefreshToken: string =
+            refreshToken ??
+            createJwtRefreshToken({
+                ...basePayload,
+                sessionId,
+                jti: randomUUID(),
+            });
         return { jwtAccessToken, jwtRefreshToken, deviceId };
     };
 

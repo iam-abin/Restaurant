@@ -4,9 +4,9 @@ import { appConfig } from '../config/app-config';
 import { isRedisReady, redisClient } from '../config/redis';
 import { MAX_ACTIVE_SESSIONS_PER_USER, REDIS_SESSION_PREFIX } from '../constants';
 import { CompanyUserRepository, SessionRepository, UserRepository } from '../database/repositories';
-import { ForbiddenError, NotFoundError } from '../errors';
+import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import { AuthSubjectType, ISessionDeviceMeta, ISessionSummary, UserRole } from '../types';
-import { winstonLogError } from '../utils';
+import { hashToken, winstonLogError } from '../utils';
 
 export const parseDeviceName = (userAgent?: string): string => {
     const ua = (userAgent || '').trim();
@@ -102,8 +102,9 @@ export class SessionService {
         userType: AuthSubjectType;
         role: UserRole;
         meta?: ISessionDeviceMeta;
-    }): Promise<{ sessionId: string; deviceId: string; expiresAt: Date }> => {
-        const { userId, userType, role, meta } = params;
+        buildRefreshToken?: (sessionId: string) => string;
+    }): Promise<{ sessionId: string; deviceId: string; expiresAt: Date; refreshToken?: string }> => {
+        const { userId, userType, role, meta, buildRefreshToken } = params;
         const activeSessions = await this.sessionRepository.findActiveByUser(userId, userType);
 
         const incomingDeviceId = meta?.deviceId?.trim() || undefined;
@@ -123,6 +124,8 @@ export class SessionService {
         const sessionId = randomUUID();
         const deviceId = incomingDeviceId || randomUUID();
         const expiresAt = new Date(Date.now() + appConfig.COOKIE_JWT_REFRESH_EXPIRY_TIME);
+        const refreshToken = buildRefreshToken ? buildRefreshToken(sessionId) : undefined;
+        const refreshTokenHash = refreshToken ? hashToken(refreshToken) : undefined;
 
         await this.sessionRepository.createSession({
             userId,
@@ -133,11 +136,63 @@ export class SessionService {
             deviceName: parseDeviceName(meta?.userAgent),
             userAgent: meta?.userAgent,
             ipAddress: meta?.ipAddress,
+            refreshTokenHash,
             expiresAt,
         });
 
         await this.cacheSession(sessionId, expiresAt);
-        return { sessionId, deviceId, expiresAt };
+        return { sessionId, deviceId, expiresAt, refreshToken };
+    };
+
+    /**
+     * Rotates the stored refresh token hash in DB on every `/refresh` request.
+     * Detects and revokes the session if an already-rotated (reused) refresh token is presented.
+     */
+    public rotateSessionRefreshToken = async (params: {
+        sessionId?: string;
+        incomingRefreshToken: string;
+        buildRefreshToken: (sessionId: string) => string;
+    }): Promise<{ refreshToken: string; expiresAt: Date }> => {
+        const { sessionId, incomingRefreshToken, buildRefreshToken } = params;
+        if (!sessionId || !incomingRefreshToken) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
+        const dbSession = await this.sessionRepository.findActiveBySessionId(sessionId);
+        if (!dbSession) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
+        const incomingHash = hashToken(incomingRefreshToken);
+        if (!dbSession.refreshTokenHash || dbSession.refreshTokenHash !== incomingHash) {
+            // Reuse of a previously rotated refresh token or mismatched token: revoke session immediately
+            await this.sessionRepository.revokeBySessionId(sessionId);
+            await this.evictCachedSessions([sessionId]);
+            throw new NotAuthorizedError(
+                'Refresh token reuse detected or session invalid. Please sign in again.',
+            );
+        }
+
+        const nextRefreshToken = buildRefreshToken(sessionId);
+        const nextHash = hashToken(nextRefreshToken);
+        const nextExpiresAt = new Date(Date.now() + appConfig.COOKIE_JWT_REFRESH_EXPIRY_TIME);
+
+        const rotated = await this.sessionRepository.rotateRefreshToken(
+            sessionId,
+            incomingHash,
+            nextHash,
+            nextExpiresAt,
+        );
+        if (!rotated) {
+            await this.sessionRepository.revokeBySessionId(sessionId);
+            await this.evictCachedSessions([sessionId]);
+            throw new NotAuthorizedError(
+                'Refresh token reuse detected or session expired. Please sign in again.',
+            );
+        }
+
+        await this.cacheSession(sessionId, nextExpiresAt);
+        return { refreshToken: nextRefreshToken, expiresAt: nextExpiresAt };
     };
 
     /**

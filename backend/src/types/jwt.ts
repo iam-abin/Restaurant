@@ -4,6 +4,7 @@ export interface IJwtPayload {
     userId: string;
     role: UserRole;
     sessionId?: string;
+    jti?: string;
     userType?: AuthSubjectType;
     userName?: string;
     userEmail?: string;
