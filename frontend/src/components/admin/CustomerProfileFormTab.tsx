@@ -3,6 +3,7 @@ import { Button, FormControlLabel, Switch, TextField } from '@mui/material';
 import { updateCustomerAdminApi } from '../../api/apiMethods';
 import { ICustomerAdminItem } from '../../types';
 import { hotToastMessage, IDetectedLocation } from '../../utils';
+import { CustomerAdminFormSchema, customerAdminSchema, validateWithSchema } from '../../schema';
 import DetectLocationButton from '../common/DetectLocationButton';
 
 interface ICustomerProfileFormTabProps {
@@ -17,27 +18,36 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
     const [address, setAddress] = useState<string>(customer.address?.address || '');
     const [city, setCity] = useState<string>(customer.address?.city || '');
     const [country, setCountry] = useState<string>(customer.address?.country || '');
+    const [errors, setErrors] = useState<Partial<Record<keyof CustomerAdminFormSchema, string>>>({});
     const [isSaving, setIsSaving] = useState<boolean>(false);
 
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
-        if (!name.trim()) {
-            hotToastMessage('Customer name is required', 'error');
+        setErrors({});
+
+        const validation = validateWithSchema(customerAdminSchema, {
+            name,
+            phone,
+            isVerified,
+            address,
+            city,
+            country,
+        });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof CustomerAdminFormSchema, string>>);
             return;
         }
-        if (phone.trim() && !/^\d{10}$/.test(phone.trim())) {
-            hotToastMessage('Phone number must be 10 digits', 'error');
-            return;
-        }
+
+        const data = validation.data;
         setIsSaving(true);
         try {
             const res = await updateCustomerAdminApi(customer._id, {
-                name: name.trim(),
-                isVerified,
-                ...(phone.trim() ? { phone: phone.trim() } : {}),
-                ...(address.trim() ? { address: address.trim() } : {}),
-                ...(city.trim() ? { city: city.trim() } : {}),
-                ...(country.trim() ? { country: country.trim() } : {}),
+                name: data.name,
+                isVerified: data.isVerified,
+                ...(data.phone ? { phone: data.phone } : {}),
+                ...(data.address ? { address: data.address } : {}),
+                ...(data.city ? { city: data.city } : {}),
+                ...(data.country ? { country: data.country } : {}),
             });
             if (res.data) {
                 onUpdated(res.data);
@@ -52,6 +62,7 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
 
     return (
         <form
+            noValidate
             onSubmit={handleSubmit}
             className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4"
         >
@@ -62,14 +73,24 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
                     size="small"
                     label="Customer Name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    error={!!errors.name}
+                    helperText={errors.name}
+                    onChange={(e) => {
+                        setName(e.target.value);
+                        if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                    }}
                 />
                 <TextField
                     fullWidth
                     size="small"
                     label="Phone (10 digits)"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    error={!!errors.phone}
+                    helperText={errors.phone}
+                    onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
                 />
             </div>
 
@@ -90,7 +111,12 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
                 size="small"
                 label="Street Address"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                error={!!errors.address}
+                helperText={errors.address}
+                onChange={(e) => {
+                    setAddress(e.target.value);
+                    if (errors.address) setErrors((prev) => ({ ...prev, address: undefined }));
+                }}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -99,14 +125,24 @@ const CustomerProfileFormTab: React.FC<ICustomerProfileFormTabProps> = ({ custom
                     size="small"
                     label="City"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    error={!!errors.city}
+                    helperText={errors.city}
+                    onChange={(e) => {
+                        setCity(e.target.value);
+                        if (errors.city) setErrors((prev) => ({ ...prev, city: undefined }));
+                    }}
                 />
                 <TextField
                     fullWidth
                     size="small"
                     label="Country"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
+                    error={!!errors.country}
+                    helperText={errors.country}
+                    onChange={(e) => {
+                        setCountry(e.target.value);
+                        if (errors.country) setErrors((prev) => ({ ...prev, country: undefined }));
+                    }}
                 />
             </div>
 

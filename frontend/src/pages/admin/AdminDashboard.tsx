@@ -8,24 +8,15 @@ import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
-import {
-    CountByMonth,
-    DashboardCardData,
-    IAdminDashboardCard,
-    IAdminDashboardGraph,
-    UserRole,
-} from '../../types';
+import { CountByMonth, DashboardCardData, UserRole } from '../../types';
 import LineGraph from '../../components/charts/LineGraph';
 import DashboardCard from '../../components/cards/DashboardCard';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import { LineGraphSkeleton } from '../../components/shimmer';
 import { restaurantIcon, totalTurnoverIcon, userIcon } from '../../components/icons/dashboardCard/SvgIcons';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchAdminDashboardCard, fetchAdminDashboardGraph } from '../../redux/thunk/dashboardThunk';
 import { checkRole } from '../../utils';
-
-type AdminDashboardData = {
-    adminDashboardCardData: IAdminDashboardCard | null;
-    adminDashboardGraphData: IAdminDashboardGraph | null;
-};
 
 const CARD_ACCENTS = [
     'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70',
@@ -36,9 +27,14 @@ const CARD_ACCENTS = [
 const AdminDashboard: React.FC = () => {
     const dispatch = useAppDispatch();
     const { authData } = useAppSelector((store) => store.authReducer);
-    const { adminDashboardCardData, adminDashboardGraphData }: AdminDashboardData = useAppSelector(
-        (store) => store.dashboardReducer,
-    );
+    const {
+        adminDashboardCardData,
+        adminDashboardGraphData,
+        cardStatus,
+        cardError,
+        graphStatus,
+        graphError,
+    } = useAppSelector((store) => store.dashboardReducer);
 
     const currentYear = new Date().getFullYear();
     const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -49,6 +45,9 @@ const AdminDashboard: React.FC = () => {
         dispatch(fetchAdminDashboardGraph({ year: selectedYear }));
     }, [dispatch, selectedYear]);
 
+    const isCardsLoading = cardStatus === 'loading';
+    const cardsErrorMessage = cardStatus === 'failed' ? cardError || 'Something went wrong' : null;
+
     const dashboardCardData: DashboardCardData[] = [
         {
             title: 'Total Turnover',
@@ -56,18 +55,24 @@ const AdminDashboard: React.FC = () => {
             icon: totalTurnoverIcon,
             description: 'Amount earned by all restaurants',
             symbol: <CurrencyRupeeIcon sx={{ fontSize: 20 }} />,
+            isLoading: isCardsLoading,
+            error: cardsErrorMessage,
         },
         {
             title: 'Total Customers',
             number: adminDashboardCardData?.usersCount ?? 0,
             icon: userIcon,
             description: 'Total number of registered customers',
+            isLoading: isCardsLoading,
+            error: cardsErrorMessage,
         },
         {
             title: 'Total Restaurants',
             number: adminDashboardCardData?.restaurantsCount ?? 0,
             icon: restaurantIcon,
             description: 'Total number of onboarded restaurants',
+            isLoading: isCardsLoading,
+            error: cardsErrorMessage,
         },
     ];
 
@@ -157,6 +162,8 @@ const AdminDashboard: React.FC = () => {
                         icon={cardData.icon}
                         description={cardData.description}
                         symbol={cardData.symbol}
+                        isLoading={cardData.isLoading}
+                        error={cardData.error}
                         accentClass={CARD_ACCENTS[index % CARD_ACCENTS.length]}
                     />
                 ))}
@@ -195,7 +202,13 @@ const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div className="pt-4 w-full overflow-x-auto">
-                    {adminDashboardGraphData ? (
+                    {graphStatus === 'failed' ? (
+                        <ApiErrorState
+                            message={graphError || 'Unable to load registration growth analytics.'}
+                            onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
+                            className="h-[360px] px-4"
+                        />
+                    ) : adminDashboardGraphData ? (
                         <LineGraph
                             countRestaurantsByMonthArray={mapCountToMonthIndex(
                                 adminDashboardGraphData.restaurantsCountByMonth,
@@ -205,9 +218,7 @@ const AdminDashboard: React.FC = () => {
                             )}
                         />
                     ) : (
-                        <div className="h-[360px] flex items-center justify-center text-sm text-slate-400">
-                            Loading analytics data...
-                        </div>
+                        <LineGraphSkeleton />
                     )}
                 </div>
             </div>

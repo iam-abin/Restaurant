@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     InputAdornment,
     InputLabel,
@@ -24,6 +23,9 @@ import { IBranchListItem, ICustomerAdminItem, ICustomerAdminSummary, IUser } fro
 import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import CustomerManageDrawer from '../../components/admin/CustomerManageDrawer';
+import StatSummaryCard from '../../components/cards/StatSummaryCard';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const INITIAL_SUMMARY: ICustomerAdminSummary = {
     totalCustomers: 0,
@@ -38,6 +40,7 @@ const UsersList: React.FC = () => {
     const [summary, setSummary] = useState<ICustomerAdminSummary>(INITIAL_SUMMARY);
     const [branches, setBranches] = useState<IBranchListItem[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
@@ -71,6 +74,7 @@ const UsersList: React.FC = () => {
 
     const fetchCustomers = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getCustomersAdminApi({
                 page,
@@ -86,7 +90,11 @@ const UsersList: React.FC = () => {
                 setSummary(res.data.summary ?? INITIAL_SUMMARY);
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load customers', 'error');
+            const message = (error as Error).message || 'Failed to load customers';
+            setLoadError(message);
+            setCustomers([]);
+            setTotalCount(0);
+            setSummary(INITIAL_SUMMARY);
         } finally {
             setIsLoading(false);
         }
@@ -140,39 +148,37 @@ const UsersList: React.FC = () => {
         <div className="space-y-5">
             {/* Executive Summary KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Total Customers
-                    </p>
-                    <p className="text-2xl font-bold text-slate-900 mt-1">
-                        {summary.totalCustomers.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Registered customer accounts</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Active</p>
-                    <p className="text-2xl font-bold text-emerald-600 mt-1">
-                        {summary.activeCustomers.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Eligible to place orders</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Blocked</p>
-                    <p className="text-2xl font-bold text-rose-600 mt-1">
-                        {summary.blockedCustomers.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Restricted accounts</p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Verified</p>
-                    <p className="text-2xl font-bold text-indigo-600 mt-1">
-                        {summary.verifiedCustomers.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Email verified customers</p>
-                </div>
+                <StatSummaryCard
+                    title="Total Customers"
+                    value={summary.totalCustomers}
+                    subtitle="Registered customer accounts"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Active"
+                    value={summary.activeCustomers}
+                    valueClassName="text-emerald-600"
+                    subtitle="Eligible to place orders"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Blocked"
+                    value={summary.blockedCustomers}
+                    valueClassName="text-rose-600"
+                    subtitle="Restricted accounts"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
+                <StatSummaryCard
+                    title="Verified"
+                    value={summary.verifiedCustomers}
+                    valueClassName="text-indigo-600"
+                    subtitle="Email verified customers"
+                    isLoading={isLoading}
+                    error={loadError}
+                />
             </div>
 
             {/* Filter Toolbar */}
@@ -286,9 +292,9 @@ const UsersList: React.FC = () => {
             {/* Paginated Customers Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-14">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 8)} columns={6} />
+                ) : loadError ? (
+                    <ApiErrorState message={loadError} onRetry={fetchCustomers} className="p-12" />
                 ) : customers.length === 0 ? (
                     <div className="p-12 text-center">
                         <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
@@ -430,12 +436,6 @@ const UsersList: React.FC = () => {
                                                         textTransform: 'none',
                                                         borderRadius: '10px',
                                                         fontWeight: 600,
-                                                        borderColor: '#c7d2fe',
-                                                        color: '#4338ca',
-                                                        '&:hover': {
-                                                            borderColor: '#4f46e5',
-                                                            backgroundColor: '#eef2ff',
-                                                        },
                                                     }}
                                                 >
                                                     Manage

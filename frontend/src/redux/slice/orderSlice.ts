@@ -43,10 +43,17 @@ const orderSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        addAsyncThunkCases(builder, fetchRestaurantOrders, (state, action) => {
-            state.status = 'succeeded';
-            state.restaurantOrdersList = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchRestaurantOrders,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.restaurantOrdersList = action.payload;
+            },
+            (state) => {
+                state.restaurantOrdersList = [];
+            },
+        );
     },
 });
 

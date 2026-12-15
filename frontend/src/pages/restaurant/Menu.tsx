@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '@mui/material';
 import { RestaurantMenu } from '@mui/icons-material';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import { BranchMenuCardSkeleton } from '../../components/shimmer';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMenus } from '../../redux/thunk/menusThunk';
-import { IMenu, IRestaurantResponse, UserRole } from '../../types';
+import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
+import { IMenu, UserRole } from '../../types';
 import MenuModal from '../../components/modal/MenuModal';
 import MenuCard from '../../components/cards/MenuCard';
 import usePagination from '../../hooks/usePagination';
@@ -23,19 +26,19 @@ const Menu: React.FC = () => {
     const handleAddMenuClose = (): void => setIsAddMenuOpen(false);
 
     const authData = useAppSelector((state) => state.authReducer.authData);
-    const restaurantData: IRestaurantResponse | null = useAppSelector(
-        (state) => state.restaurantReducer.restaurantData,
-    );
-    const menus = useAppSelector((state) => state.menusReducer.menusData);
+    const {
+        restaurantData,
+        status: restaurantStatus,
+        error: restaurantError,
+    } = useAppSelector((state) => state.restaurantReducer);
+    const {
+        menusData: menus,
+        status: menusStatus,
+        error: menusError,
+    } = useAppSelector((state) => state.menusReducer);
 
     const canManageMenu =
         checkRole(UserRole.BRANCH_ADMIN, authData?.role) || checkRole(UserRole.RESTAURANT, authData?.role);
-
-    useEffect(() => {
-        if (restaurantData?.restaurant._id) {
-            handleMenusDispatch(restaurantData.restaurant._id);
-        }
-    }, [dispatch, restaurantData, currentPage]);
 
     const handleMenusDispatch = (restaurantId: string): void => {
         dispatch(
@@ -46,6 +49,26 @@ const Menu: React.FC = () => {
                 limit: DEFAULT_LIMIT_VALUE,
             }),
         );
+    };
+
+    useEffect(() => {
+        const restId = restaurantData?.restaurant._id;
+        if (restId) {
+            handleMenusDispatch(restId);
+        }
+    }, [dispatch, restaurantData, currentPage]);
+
+    const isLoadingMenu = menusStatus === 'loading' || (!restaurantData && restaurantStatus === 'loading');
+    const isMenuFailed = menusStatus === 'failed' || (!restaurantData && restaurantStatus === 'failed');
+    const errorMessage = menusError || restaurantError || 'Unable to load branch menu.';
+
+    const handleRetry = (): void => {
+        const restId = restaurantData?.restaurant._id;
+        if (restId) {
+            handleMenusDispatch(restId);
+        } else {
+            dispatch(fetchMyRestaurant());
+        }
     };
     return (
         <div className="space-y-4">
@@ -63,7 +86,17 @@ const Menu: React.FC = () => {
                 </Alert>
             )}
             {/* Menu list */}
-            {menus && menus.length > 0 ? (
+            {isLoadingMenu ? (
+                <div className="flex flex-col gap-3 items-center my-4">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                        <BranchMenuCardSkeleton key={idx} />
+                    ))}
+                </div>
+            ) : isMenuFailed ? (
+                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-6">
+                    <ApiErrorState message={errorMessage} onRetry={handleRetry} />
+                </div>
+            ) : menus && menus.length > 0 ? (
                 <div className=" flex flex-col gap-2 items-center my-4">
                     {/* <div className="flex flex-wrap justify-center gap-5 mx-5 bg-green-300"> */}
                     {menus.map((menu: IMenu) => (

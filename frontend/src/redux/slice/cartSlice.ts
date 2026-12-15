@@ -24,10 +24,17 @@ const cartSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        addAsyncThunkCases(builder, fetchCartItems, (state, action) => {
-            state.status = 'succeeded';
-            state.cartData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchCartItems,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.cartData = action.payload;
+            },
+            (state) => {
+                state.cartData = [];
+            },
+        );
 
         addAsyncThunkCases(builder, changeCartItemQuantity, (state, action) => {
             state.status = 'succeeded';

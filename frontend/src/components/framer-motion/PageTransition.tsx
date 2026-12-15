@@ -1,35 +1,22 @@
-import { motion } from 'framer-motion';
 import { ReactNode } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { useLocation } from 'react-router';
 
-const pageVariants = {
-    initial: { opacity: 0, scale: 0.95 },
-    animate: {
-        opacity: 1,
-        scale: 1,
-        transition: {
-            duration: 0.6,
-            ease: [0.25, 0.46, 0.45, 0.94],
-        },
-    },
-    exit: {
-        opacity: 0,
-        scale: 0.95,
-        transition: {
-            duration: 0.4,
-            ease: [0.4, 0.0, 0.2, 1],
-        },
-    },
-};
+const MODERN_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const PageTransition = ({ children }: { children: ReactNode }) => {
+    const { pathname } = useLocation();
+    const prefersReducedMotion = useReducedMotion();
+
     return (
         <motion.div
-            layout
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            variants={pageVariants}
-            style={{ willChange: 'transform, opacity' }}
+            key={pathname}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+                duration: prefersReducedMotion ? 0.12 : 0.22,
+                ease: MODERN_EASE,
+            }}
         >
             {children}
         </motion.div>

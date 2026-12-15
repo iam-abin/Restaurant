@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
     Button,
     Chip,
-    CircularProgress,
     Drawer,
     FormControl,
     IconButton,
@@ -27,6 +26,7 @@ import { BranchStaffRole, IBranchListItem, IBranchStaffItem, UserRole } from '..
 import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchStaffModal from './BranchStaffModal';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface IBranchStaffDrawerProps {
     open: boolean;
@@ -87,8 +87,10 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                 setTotalCount(res.data.totalCount ?? 0);
                 setCounts(res.data.counts ?? { branchAdmins: 0, branchExecutives: 0 });
             }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load branch staff', 'error');
+        } catch {
+            setStaff([]);
+            setTotalCount(0);
+            setCounts({ branchAdmins: 0, branchExecutives: 0 });
         } finally {
             setIsLoading(false);
         }
@@ -294,9 +296,12 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                             {/* Paginated Staff Table */}
                             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                                 {isLoading ? (
-                                    <div className="flex justify-center py-12">
-                                        <CircularProgress />
-                                    </div>
+                                    <TableRowsSkeleton
+                                        compact
+                                        rows={Math.min(limit, 5)}
+                                        columns={4}
+                                        hasAvatar={false}
+                                    />
                                 ) : staff.length === 0 ? (
                                     <div className="p-10 text-center text-sm text-slate-500">
                                         No staff members found under this branch. Click &ldquo;Add Branch

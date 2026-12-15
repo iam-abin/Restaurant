@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -28,11 +27,14 @@ import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchFormModal from '../../components/admin/BranchFormModal';
 import BranchStaffDrawer from '../../components/admin/BranchStaffDrawer';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const RestaurantsList: React.FC = () => {
     const { showConfirmation } = useConfirmationContext();
     const [branches, setBranches] = useState<IBranchListItem[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<string>('');
@@ -55,6 +57,7 @@ const RestaurantsList: React.FC = () => {
 
     const fetchBranches = useCallback(async () => {
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getBranchesApi({
                 page,
@@ -68,7 +71,10 @@ const RestaurantsList: React.FC = () => {
                 setTotalCount(res.data.totalCount ?? 0);
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load branches', 'error');
+            const message = (error as Error).message || 'Failed to load branches';
+            setLoadError(message);
+            setBranches([]);
+            setTotalCount(0);
         } finally {
             setIsLoading(false);
         }
@@ -108,9 +114,15 @@ const RestaurantsList: React.FC = () => {
                 <div>
                     <div className="flex items-center gap-2.5">
                         <h2 className="text-xl font-bold text-slate-900">Branches &amp; Restaurants</h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            {totalCount} total
-                        </span>
+                        {loadError ? (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">
+                                Something went wrong
+                            </span>
+                        ) : (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {totalCount} total
+                            </span>
+                        )}
                     </div>
                     <p className="text-xs text-slate-500 mt-1">
                         Create restaurant branches, manage locations, and oversee branch admins and branch
@@ -199,9 +211,9 @@ const RestaurantsList: React.FC = () => {
             {/* Paginated Branches Table */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                 {isLoading ? (
-                    <div className="flex justify-center py-14">
-                        <CircularProgress />
-                    </div>
+                    <TableRowsSkeleton rows={Math.min(limit, 8)} columns={5} />
+                ) : loadError ? (
+                    <ApiErrorState message={loadError} onRetry={fetchBranches} className="p-12" />
                 ) : branches.length === 0 ? (
                     <div className="p-12 text-center">
                         <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">

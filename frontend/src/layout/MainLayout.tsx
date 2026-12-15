@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import NavBar from '../components/navbar/NavBar';
 import { Outlet, useLocation } from 'react-router';
 import Footer from '../components/footer/Footer';
@@ -6,6 +7,7 @@ import { RootState } from '../redux/store';
 import { IUser, UserRole } from '../types';
 import { checkRole } from '../utils';
 import PageTransition from '../components/framer-motion/PageTransition';
+import { RouteContentSkeleton } from '../components/shimmer';
 
 const MainLayout = () => {
     const currentUser: IUser | null = useAppSelector((store: RootState) => store.authReducer.authData);
@@ -31,10 +33,14 @@ const MainLayout = () => {
             >
                 <PageTransition>
                     {isLandingPage ? (
-                        <Outlet />
+                        <Suspense fallback={<RouteContentSkeleton />}>
+                            <Outlet />
+                        </Suspense>
                     ) : (
                         <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                            <Outlet />
+                            <Suspense fallback={<RouteContentSkeleton />}>
+                                <Outlet />
+                            </Suspense>
                         </div>
                     )}
                 </PageTransition>

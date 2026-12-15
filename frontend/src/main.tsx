@@ -12,18 +12,20 @@ import { PersistGate } from 'redux-persist/integration/react';
 import { Suspense } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { ConfirmationProvider } from './context/confirmationContext.tsx';
+import { ThemeModeProvider } from './context/themeContext.tsx';
+import { AppShellSkeleton } from './components/shimmer';
 // import { BrowserRouter } from 'react-router';
 
 createRoot(document.getElementById('root')!).render(
     <Provider store={store}>
         <PersistGate persistor={persistor}>
-            <Suspense
-                fallback={<div className="w-full h-screen flex items-center justify-center">Loading...</div>}
-            >
+            <Suspense fallback={<AppShellSkeleton />}>
                 <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_AUTH_CLIENT_ID}>
-                    <ConfirmationProvider>
-                        <App />
-                    </ConfirmationProvider>
+                    <ThemeModeProvider>
+                        <ConfirmationProvider>
+                            <App />
+                        </ConfirmationProvider>
+                    </ThemeModeProvider>
                 </GoogleOAuthProvider>
             </Suspense>
         </PersistGate>

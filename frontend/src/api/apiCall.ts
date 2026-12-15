@@ -26,7 +26,7 @@ const makeApiCall = async <T>(
             if (apiError.errors && apiError.errors.length > 0) {
                 throw apiError.errors[0];
             }
-        } else {
+        } else if (method !== 'get') {
             hotToastMessage('Something went wrong', 'error');
         }
         throw error;

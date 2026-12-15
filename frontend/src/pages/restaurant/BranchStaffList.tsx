@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     Button,
     Chip,
-    CircularProgress,
     FormControl,
     IconButton,
     InputAdornment,
@@ -17,20 +16,30 @@ import SearchIcon from '@mui/icons-material/Search';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { getBranchStaffApi, toggleBranchStaffBlockApi } from '../../api/apiMethods/restaurant';
-import { useAppSelector } from '../../redux/hooks';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
 import { IBranchStaffItem, UserRole } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchStaffModal from '../../components/admin/BranchStaffModal';
+import ApiErrorState from '../../components/common/ApiErrorState';
+import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
 const BranchStaffList: React.FC = () => {
+    const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
-    const restaurant = useAppSelector((state) => state.restaurantReducer.restaurantData?.restaurant);
+    const {
+        restaurantData,
+        status: restaurantStatus,
+        error: restaurantError,
+    } = useAppSelector((state) => state.restaurantReducer);
+    const restaurant = restaurantData?.restaurant;
     const branchId = restaurant?._id ?? '';
     const branchName = restaurant?.name || restaurant?.ownerId?.name || 'Your Branch';
 
     const [staff, setStaff] = useState<IBranchStaffItem[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState<string>('');
     const [debouncedSearch, setDebouncedSearch] = useState<string>('');
     const [page, setPage] = useState<number>(1);
@@ -50,8 +59,12 @@ const BranchStaffList: React.FC = () => {
     }, [search]);
 
     const fetchExecutives = useCallback(async () => {
-        if (!branchId) return;
+        if (!branchId) {
+            setIsLoading(restaurantStatus === 'loading');
+            return;
+        }
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await getBranchStaffApi(branchId, {
                 page,
@@ -65,15 +78,32 @@ const BranchStaffList: React.FC = () => {
                 setTotalCount(res.data.totalCount ?? 0);
             }
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load branch staff', 'error');
+            setLoadError((error as Error).message || 'Something went wrong');
+            setStaff([]);
+            setTotalCount(0);
         } finally {
             setIsLoading(false);
         }
-    }, [branchId, page, limit, debouncedSearch]);
+    }, [branchId, restaurantStatus, page, limit, debouncedSearch]);
 
     useEffect(() => {
         fetchExecutives();
     }, [fetchExecutives]);
+
+    const effectiveError =
+        loadError ||
+        (!branchId && restaurantStatus === 'failed'
+            ? restaurantError || 'Unable to load branch details.'
+            : null);
+    const effectiveLoading = isLoading || (!branchId && restaurantStatus === 'loading');
+
+    const handleRetry = (): void => {
+        if (branchId) {
+            fetchExecutives();
+        } else {
+            dispatch(fetchMyRestaurant());
+        }
+    };
 
     const handleToggleBlock = (member: IBranchStaffItem): void => {
         if (!branchId) return;
@@ -165,10 +195,10 @@ const BranchStaffList: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                {isLoading ? (
-                    <div className="flex justify-center py-12">
-                        <CircularProgress />
-                    </div>
+                {effectiveLoading ? (
+                    <TableRowsSkeleton rows={Math.min(limit, 6)} columns={4} hasAvatar={false} />
+                ) : effectiveError ? (
+                    <ApiErrorState message={effectiveError} onRetry={handleRetry} />
                 ) : staff.length === 0 ? (
                     <div className="p-10 text-center text-sm text-slate-500">
                         No branch executives assigned yet.

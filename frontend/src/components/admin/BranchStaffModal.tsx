@@ -14,6 +14,12 @@ import {
 import { createBranchStaffApi, updateBranchStaffApi } from '../../api/apiMethods/restaurant';
 import { BranchStaffRole, IBranchStaffItem, UserRole } from '../../types';
 import { hotToastMessage } from '../../utils';
+import {
+    CreateBranchStaffFormSchema,
+    createBranchStaffSchema,
+    updateBranchStaffSchema,
+    validateWithSchema,
+} from '../../schema';
 
 interface IBranchStaffModalProps {
     open: boolean;
@@ -53,10 +59,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
     onSuccess,
 }) => {
     const [form, setForm] = useState<IStaffFormState>(INITIAL_STAFF_FORM);
+    const [errors, setErrors] = useState<Partial<Record<keyof CreateBranchStaffFormSchema, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
         if (!open) return;
+        setErrors({});
         if (editingStaff) {
             setForm({
                 name: editingStaff.name,
@@ -78,38 +86,59 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
 
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
-        if (!form.name.trim()) {
-            hotToastMessage('Staff name is required', 'error');
+        setErrors({});
+        const effectiveRole = lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role;
+
+        if (editingStaff) {
+            const validation = validateWithSchema(updateBranchStaffSchema, {
+                name: form.name,
+                phone: form.phone,
+                role: effectiveRole,
+            });
+            if (!validation.success) {
+                setErrors(validation.errors as Partial<Record<keyof CreateBranchStaffFormSchema, string>>);
+                return;
+            }
+            setIsSubmitting(true);
+            try {
+                const res = await updateBranchStaffApi(branchId, editingStaff._id, {
+                    name: validation.data.name,
+                    role: validation.data.role,
+                    ...(validation.data.phone ? { phone: validation.data.phone } : {}),
+                });
+                hotToastMessage(res.message || 'Staff updated successfully', 'success');
+                onClose();
+                await onSuccess();
+            } catch (error: unknown) {
+                hotToastMessage((error as Error).message || 'Failed to save staff member', 'error');
+            } finally {
+                setIsSubmitting(false);
+            }
             return;
         }
-        if (!editingStaff && (!form.email.trim() || !form.password.trim())) {
-            hotToastMessage('Email and password are required', 'error');
-            return;
-        }
-        if (form.phone.trim() && !/^\d{10}$/.test(form.phone.trim())) {
-            hotToastMessage('Phone must be 10 digits', 'error');
+
+        const validation = validateWithSchema(createBranchStaffSchema, {
+            name: form.name,
+            email: form.email,
+            password: form.password,
+            phone: form.phone,
+            role: effectiveRole,
+        });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof CreateBranchStaffFormSchema, string>>);
             return;
         }
 
         setIsSubmitting(true);
         try {
-            if (editingStaff) {
-                const res = await updateBranchStaffApi(branchId, editingStaff._id, {
-                    name: form.name.trim(),
-                    role: form.role,
-                    ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
-                });
-                hotToastMessage(res.message || 'Staff updated successfully', 'success');
-            } else {
-                const res = await createBranchStaffApi(branchId, {
-                    name: form.name.trim(),
-                    email: form.email.trim(),
-                    password: form.password,
-                    role: form.role,
-                    ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
-                });
-                hotToastMessage(res.message || 'Staff added successfully', 'success');
-            }
+            const res = await createBranchStaffApi(branchId, {
+                name: validation.data.name,
+                email: validation.data.email,
+                password: validation.data.password,
+                role: validation.data.role,
+                ...(validation.data.phone ? { phone: validation.data.phone } : {}),
+            });
+            hotToastMessage(res.message || 'Staff added successfully', 'success');
             onClose();
             await onSuccess();
         } catch (error: unknown) {
@@ -127,7 +156,7 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
             maxWidth="xs"
             PaperProps={{ sx: { borderRadius: '16px' } }}
         >
-            <form onSubmit={handleSubmit}>
+            <form noValidate onSubmit={handleSubmit}>
                 <DialogTitle sx={{ fontWeight: 700 }}>
                     {editingStaff ? 'Edit Branch Staff' : `Add Staff to ${branchName}`}
                 </DialogTitle>
@@ -139,7 +168,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                         size="small"
                         label="Full Name"
                         value={form.name}
-                        onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                        error={!!errors.name}
+                        helperText={errors.name}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, name: e.target.value }));
+                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                        }}
                     />
                     {!editingStaff && (
                         <>
@@ -151,7 +185,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                                 type="email"
                                 label="Work Email"
                                 value={form.email}
-                                onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                                error={!!errors.email}
+                                helperText={errors.email}
+                                onChange={(e) => {
+                                    setForm((prev) => ({ ...prev, email: e.target.value }));
+                                    if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                                }}
                             />
                             <TextField
                                 fullWidth
@@ -161,7 +200,13 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                                 type="password"
                                 label="Initial Password"
                                 value={form.password}
-                                onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
+                                error={!!errors.password}
+                                helperText={errors.password}
+                                onChange={(e) => {
+                                    setForm((prev) => ({ ...prev, password: e.target.value }));
+                                    if (errors.password)
+                                        setErrors((prev) => ({ ...prev, password: undefined }));
+                                }}
                             />
                         </>
                     )}
@@ -171,7 +216,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                         size="small"
                         label="Phone (10 digits, optional)"
                         value={form.phone}
-                        onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                        error={!!errors.phone}
+                        helperText={errors.phone}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, phone: e.target.value }));
+                            if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                        }}
                     />
                     <FormControl fullWidth size="small" margin="dense">
                         <InputLabel id="branch-staff-role-select-label">Branch Role</InputLabel>

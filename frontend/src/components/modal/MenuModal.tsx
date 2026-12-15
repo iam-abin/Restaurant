@@ -12,7 +12,8 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import LoaderCircle from '../Loader/LoaderCircle';
-import { MenuFormSchema, menuSchema, hotToastMessage, checkFileType } from '../../utils';
+import { hotToastMessage, checkFileType } from '../../utils';
+import { MenuFormSchema, menuSchema, validateWithSchema } from '../../schema';
 import { IResponse } from '../../types/api';
 import { addMenuItemApi } from '../../api/apiMethods/menu';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
@@ -67,7 +68,7 @@ const MenuModal: React.FC<IMenuModalProps> = ({
     });
 
     const [previewImage, setPreviewImage] = useState<string | null>(null);
-    const [errors, setErrors] = useState<Partial<MenuFormSchema>>({});
+    const [errors, setErrors] = useState<Partial<Record<keyof MenuFormSchema, string>>>({});
     const dispatch = useAppDispatch();
     const restaurantData = useAppSelector((state) => state.restaurantReducer.restaurantData);
 
@@ -101,6 +102,9 @@ const MenuModal: React.FC<IMenuModalProps> = ({
     const handleInputChange = (e: ChangeEvent<HTMLInputElement>): void => {
         const { name, value } = e.target;
         setInput((prev) => ({ ...prev, [name]: value }));
+        if (errors[name as keyof MenuFormSchema]) {
+            setErrors((prev) => ({ ...prev, [name]: undefined }));
+        }
     };
 
     const handleImageChange = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -115,6 +119,7 @@ const MenuModal: React.FC<IMenuModalProps> = ({
         }
 
         setInput((prev) => ({ ...prev, image: file }));
+        setErrors((prev) => ({ ...prev, image: undefined }));
         const reader: FileReader = new FileReader();
         reader.onload = () => setPreviewImage(reader.result as string);
         reader.readAsDataURL(file);
@@ -122,30 +127,33 @@ const MenuModal: React.FC<IMenuModalProps> = ({
 
     const submitHandler = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
         e.preventDefault();
-        setIsLoading(true);
         setErrors({});
-        const inputData = {
-            ...input,
-            price: Number(input.price) || undefined,
-            salePrice: input.salePrice ? Number(input.salePrice) : undefined,
-        };
 
-        const result = menuSchema.safeParse(inputData);
-        if (!result.success) {
-            setErrors(result.error.formErrors.fieldErrors as Partial<MenuFormSchema>);
-            setIsLoading(false);
+        const validation = validateWithSchema(menuSchema, {
+            ...input,
+            salePrice:
+                input.salePrice === undefined || String(input.salePrice).trim() === ''
+                    ? undefined
+                    : input.salePrice,
+        });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof MenuFormSchema, string>>);
             return;
         }
 
+        const validated = validation.data;
+        setIsLoading(true);
         try {
             const formData = new FormData();
-            formData.append('name', inputData.name);
-            formData.append('description', inputData.description);
-            formData.append('cuisine', inputData.cuisine);
-            formData.append('price', inputData.price?.toString() ?? '0');
-            formData.append('salePrice', inputData.salePrice ? inputData.salePrice?.toString() : '0');
-            formData.append('featured', inputData.featured.toString());
-            if (inputData.image) formData.append('image', inputData.image);
+            formData.append('name', validated.name);
+            if (validated.description) {
+                formData.append('description', validated.description);
+            }
+            formData.append('cuisine', validated.cuisine);
+            formData.append('price', validated.price.toString());
+            formData.append('salePrice', (validated.salePrice ?? 0).toString());
+            formData.append('featured', validated.featured.toString());
+            if (validated.image) formData.append('image', validated.image);
 
             const restaurantId = restaurantData?.restaurant._id;
 
@@ -205,7 +213,9 @@ const MenuModal: React.FC<IMenuModalProps> = ({
 
     const handleSelectInputChange = (newValue: OptionType | null): void => {
         setInput((prev) => ({ ...prev, cuisine: newValue ? newValue.value : '' }));
-        // Do something with the selected/created value
+        if (errors.cuisine) {
+            setErrors((prev) => ({ ...prev, cuisine: undefined }));
+        }
     };
 
     const promiseOptions = (inputValue: string): Promise<OptionType[]> =>
@@ -226,7 +236,7 @@ const MenuModal: React.FC<IMenuModalProps> = ({
                 <Typography variant="h5" align="center" gutterBottom>
                     {isEditMode ? 'Edit Menu' : 'Add New Menu'}
                 </Typography>
-                <form onSubmit={submitHandler}>
+                <form noValidate onSubmit={submitHandler}>
                     <Grid container spacing={3}>
                         <Grid item xs={12}>
                             <TextField

@@ -1,32 +1,29 @@
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import { Skeleton } from '@mui/material';
 
 const MenuCardSkeleton: React.FC = () => {
     return (
-        <Card className="md:flex w-72 md:w-10/12 relative">
-            <div className="absolute top-0 left-0">
-                <Skeleton variant="rectangular" width={80} height={34} />
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+            <div className="relative h-52 bg-slate-100">
+                <Skeleton variant="rectangular" width="100%" height="100%" />
             </div>
-
-            <div className="relative md:w-4/12">
-                <Skeleton variant="rectangular" width="100%" height={180} />
-            </div>
-            <CardContent className="md:w-6/12">
-                <Skeleton variant="text" width="60%" height={32} />
-                <div className="mt-2 gap-1 flex flex-col items-left text-gray-600 dark:text-gray-400">
-                    <Skeleton variant="text" width="100%" height={20} />
-                    <Skeleton variant="text" width="40%" height={20} />
+            <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div>
+                    <div className="mb-2">
+                        <Skeleton variant="rounded" width={96} height={20} sx={{ borderRadius: '999px' }} />
+                    </div>
+                    <Skeleton variant="text" width="72%" height={28} />
+                    <Skeleton variant="text" width="100%" height={18} sx={{ mt: 0.75 }} />
+                    <Skeleton variant="text" width="60%" height={18} />
                 </div>
-                <div className="flex gap-2 mt-4 flex-wrap">
-                    <Skeleton variant="rounded" width={70} height={25} />
-                    <Skeleton variant="rounded" width={40} height={25} />
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                        <Skeleton variant="text" width={72} height={28} />
+                        <Skeleton variant="text" width={54} height={14} />
+                    </div>
+                    <Skeleton variant="rounded" width={114} height={38} sx={{ borderRadius: '12px' }} />
                 </div>
-            </CardContent>
-            <div className="flex justify-center items-center md:w-3/12">
-                <Skeleton variant="text" width="55%" height={80} />
             </div>
-        </Card>
+        </div>
     );
 };
 

@@ -275,4 +275,40 @@ describe('RbacService (DB-first userId -> role RBAC & Company/Customer separatio
 
         mutableConfig.SUPER_ADMIN_EMAIL = originalEmail;
     });
+
+    test('seedRolesAndPermissions syncs newly added permissions to superAdmin even when already seeded', async () => {
+        const {
+            service,
+            roleRepository,
+            permissionRepository,
+            rolePermissionRepository,
+            userPermissionRepository,
+            userRepository,
+            companyUserRepository,
+        } = createMocks();
+        permissionRepository.findByNames.mockResolvedValue(
+            ALL_PERMISSIONS.map((name, index) => ({ _id: `perm-${index}`, name })),
+        );
+        roleRepository.upsertRole.mockImplementation(async (data) => ({
+            _id: `role-${data.name}`,
+            ...data,
+        }));
+        // Simulate an already-seeded database where every role already has mappings
+        rolePermissionRepository.countByRoleId.mockResolvedValue(5);
+        companyUserRepository.findOneByRole.mockResolvedValue({ _id: 'existing-super' });
+
+        await service.seedRolesAndPermissions();
+
+        const superAdminCalls = rolePermissionRepository.assignPermission.mock.calls.filter(
+            ([roleId]) => roleId === `role-${UserRole.SUPER_ADMIN}`,
+        );
+        const nonSuperAdminCalls = rolePermissionRepository.assignPermission.mock.calls.filter(
+            ([roleId]) => roleId !== `role-${UserRole.SUPER_ADMIN}`,
+        );
+
+        expect(superAdminCalls).toHaveLength(ALL_PERMISSIONS.length);
+        expect(nonSuperAdminCalls).toHaveLength(0);
+        expect(userPermissionRepository.ensureCollection).toHaveBeenCalledTimes(1);
+        expect(userRepository.migrateNonCustomersToCompanyUsers).toHaveBeenCalledTimes(1);
+    });
 });

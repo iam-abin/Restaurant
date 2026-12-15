@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { Link, NavigateFunction, Outlet, useLocation, useNavigate } from 'react-router';
 import Avatar from '@mui/material/Avatar';
 import Drawer from '@mui/material/Drawer';
@@ -26,6 +26,8 @@ import { clearUserProfileList } from '../redux/slice/profileSlice';
 import { clearRestaurantList } from '../redux/slice/restaurantSlice';
 import { clearOtpTokenTimer } from '../redux/slice/otpTokenSlice';
 import PageTransition from '../components/framer-motion/PageTransition';
+import ThemeToggle from '../components/common/ThemeToggle';
+import { RouteContentSkeleton } from '../components/shimmer';
 
 interface IAdminNavItem {
     label: string;
@@ -289,7 +291,7 @@ const AdminLayout: React.FC = () => {
 
             {/* Right Main Content Column */}
             <div className="flex-1 flex flex-col min-w-0">
-                <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+                <header className="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 min-w-0">
                             <div className="lg:hidden">
@@ -316,7 +318,8 @@ const AdminLayout: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                            <ThemeToggle />
                             <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                                     isSuperAdmin
@@ -345,7 +348,9 @@ const AdminLayout: React.FC = () => {
                 <main className="flex-1">
                     <PageTransition>
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                            <Outlet />
+                            <Suspense fallback={<RouteContentSkeleton />}>
+                                <Outlet />
+                            </Suspense>
                         </div>
                     </PageTransition>
                 </main>

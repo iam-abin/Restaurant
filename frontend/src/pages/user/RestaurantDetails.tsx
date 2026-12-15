@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Skeleton } from '@mui/material';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
@@ -8,6 +7,7 @@ import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepart
 import SearchIcon from '@mui/icons-material/Search';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
+import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 
 import { ICuisineResponse1, IMenu, IResponse, IRestaurantResponse2, IRestaurantResult } from '../../types';
 import { addToCartApi, getARestaurantApi } from '../../api/apiMethods';
@@ -17,6 +17,7 @@ import { hotToastMessage } from '../../utils';
 import { fetchMenus } from '../../redux/thunk/menusThunk';
 import usePagination from '../../hooks/usePagination';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
+import { BranchHeaderSkeleton, MenuCardSkeleton } from '../../components/shimmer';
 import { DEFAULT_LIMIT_VALUE } from '../../constants';
 
 type CuisineState = {
@@ -29,7 +30,11 @@ const RestaurantDetails: React.FC = () => {
     const [restaurant, setRestaurant] = useState<IRestaurantResponse2 | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const { currentPage, handlePageChange, totalNumberOfPages, setTotalNumberOfPages } = usePagination({});
-    const menus = useAppSelector((state) => state.menusReducer.menusData);
+    const {
+        menusData: menus,
+        status: menusStatus,
+        error: menusError,
+    } = useAppSelector((state) => state.menusReducer);
 
     const [cartItemsCount, setCartItemsCount] = useState<number>(0);
     const [cuisines, setCuisines] = useState<CuisineState[]>([]);
@@ -60,9 +65,9 @@ const RestaurantDetails: React.FC = () => {
                 setRestaurant(result.restaurant);
                 setCuisines(result.restaurantCuisines ?? []);
                 setCartItemsCount(result.cartItemsCount ?? 0);
-            } catch (error: unknown) {
+            } catch {
                 if (isMounted) {
-                    hotToastMessage((error as Error).message || 'Failed to load branch details', 'error');
+                    setRestaurant(null);
                 }
             } finally {
                 if (isMounted) {
@@ -177,10 +182,7 @@ const RestaurantDetails: React.FC = () => {
         <div className="py-8 pb-24 space-y-8">
             {/* Branch Header: Shows cover photo ONLY when restaurant has an imageUrl */}
             {isLoading && !restaurant ? (
-                <div className="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
-                    <Skeleton variant="text" width="40%" height={40} />
-                    <Skeleton variant="text" width="60%" height={24} />
-                </div>
+                <BranchHeaderSkeleton />
             ) : hasRestaurantImage ? (
                 <section className="relative rounded-3xl overflow-hidden bg-slate-950 text-white shadow-xl border border-slate-800">
                     <img
@@ -269,16 +271,17 @@ const RestaurantDetails: React.FC = () => {
                 {/* Appetizing Food Grid */}
                 {isLoading && validMenus.length === 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {[1, 2, 3].map((n) => (
-                            <div
-                                key={n}
-                                className="bg-white rounded-3xl border border-slate-200 p-4 space-y-3"
-                            >
-                                <Skeleton variant="rounded" height={180} />
-                                <Skeleton variant="text" width="70%" height={28} />
-                                <Skeleton variant="text" width="100%" height={20} />
-                            </div>
+                        {Array.from({ length: 3 }).map((_, idx) => (
+                            <MenuCardSkeleton key={idx} />
                         ))}
+                    </div>
+                ) : menusStatus === 'failed' ? (
+                    <div className="bg-white rounded-3xl border border-rose-200 p-12 text-center space-y-2">
+                        <ErrorOutlineOutlinedIcon className="text-rose-500 mb-1" sx={{ fontSize: 40 }} />
+                        <p className="text-base font-bold text-slate-800">Something went wrong</p>
+                        <p className="text-xs text-slate-500">
+                            {menusError || 'Unable to load menu items right now.'}
+                        </p>
                     </div>
                 ) : filteredMenus.length > 0 ? (
                     <>

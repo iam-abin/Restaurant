@@ -14,6 +14,7 @@ import {
 import { createAdminCategoryApi, updateAdminCategoryApi } from '../../api/apiMethods/menu';
 import { ICategorySummaryItem, ICategoryTreeItem } from '../../types';
 import { hotToastMessage } from '../../utils';
+import { CategoryFormSchema, categoryFormSchema, validateWithSchema } from '../../schema';
 
 interface ICategoryFormModalProps {
     open: boolean;
@@ -35,10 +36,12 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
     const [name, setName] = useState<string>('');
     const [description, setDescription] = useState<string>('');
     const [parentId, setParentId] = useState<string>('');
+    const [errors, setErrors] = useState<Partial<Record<keyof CategoryFormSchema, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
         if (!open) return;
+        setErrors({});
         if (editingCategory) {
             setName(editingCategory.name);
             setDescription(editingCategory.description || '');
@@ -52,24 +55,33 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
 
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
-        if (!name.trim() || name.trim().length < 2) {
-            hotToastMessage('Name must be at least 2 characters', 'error');
+        setErrors({});
+
+        const validation = validateWithSchema(categoryFormSchema, {
+            name,
+            description,
+            parentId,
+        });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof CategoryFormSchema, string>>);
             return;
         }
+
+        const data = validation.data;
         setIsSubmitting(true);
         try {
             if (editingCategory) {
                 const res = await updateAdminCategoryApi(editingCategory._id, {
-                    name: name.trim(),
-                    description: description.trim(),
-                    parentId: parentId || null,
+                    name: data.name,
+                    description: data.description ?? '',
+                    parentId: data.parentId || null,
                 });
                 hotToastMessage(res.message || 'Category updated successfully', 'success');
             } else {
                 const res = await createAdminCategoryApi({
-                    name: name.trim(),
-                    ...(description.trim() ? { description: description.trim() } : {}),
-                    ...(parentId ? { parentId } : {}),
+                    name: data.name,
+                    ...(data.description ? { description: data.description } : {}),
+                    ...(data.parentId ? { parentId: data.parentId } : {}),
                 });
                 hotToastMessage(res.message || 'Category created successfully', 'success');
             }
@@ -90,7 +102,7 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
             maxWidth="xs"
             PaperProps={{ sx: { borderRadius: '16px' } }}
         >
-            <form onSubmit={handleSubmit}>
+            <form noValidate onSubmit={handleSubmit}>
                 <DialogTitle sx={{ fontWeight: 700 }}>
                     {editingCategory ? 'Edit Category' : parentId ? 'Add Subcategory' : 'Add Category'}
                 </DialogTitle>
@@ -122,7 +134,12 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
                         label={parentId ? 'Subcategory Name' : 'Category Name'}
                         placeholder={parentId ? 'e.g. Veg Burgers' : 'e.g. Burgers & Wraps'}
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        error={!!errors.name}
+                        helperText={errors.name}
+                        onChange={(e) => {
+                            setName(e.target.value);
+                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                        }}
                     />
 
                     <TextField
@@ -133,7 +150,13 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
                         size="small"
                         label="Description (optional)"
                         value={description}
-                        onChange={(e) => setDescription(e.target.value)}
+                        error={!!errors.description}
+                        helperText={errors.description}
+                        onChange={(e) => {
+                            setDescription(e.target.value);
+                            if (errors.description)
+                                setErrors((prev) => ({ ...prev, description: undefined }));
+                        }}
                     />
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2.5 }}>

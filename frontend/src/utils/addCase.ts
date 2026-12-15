@@ -30,6 +30,7 @@ export function addAsyncThunkCases<
     builder: ActionReducerMapBuilder<StateType>,
     asyncThunk: AsyncThunk<FulfilledPayload, any, { rejectValue: RejectedPayload }>, // eslint-disable-line @typescript-eslint/no-explicit-any
     onSuccess?: (state: Draft<StateType>, action: PayloadAction<FulfilledPayload>) => void,
+    onFailure?: (state: Draft<StateType>, action: PayloadAction<RejectedPayload | undefined>) => void,
 ) {
     builder
         .addCase(asyncThunk.pending, (state) => {
@@ -45,5 +46,8 @@ export function addAsyncThunkCases<
         .addCase(asyncThunk.rejected, (state, action) => {
             state.status = 'failed';
             state.error = action.payload as RejectedPayload;
+            if (onFailure) {
+                onFailure(state, action);
+            }
         });
 }

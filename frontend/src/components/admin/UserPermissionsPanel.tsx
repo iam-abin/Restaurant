@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
     Alert,
     Chip,
-    CircularProgress,
     FormControl,
     InputAdornment,
     InputLabel,
@@ -20,6 +19,7 @@ import {
     PermissionEffect,
     UserRole,
 } from '../../types';
+import { PermissionMatrixSkeleton } from '../shimmer';
 
 export type OverrideState = 'inherit' | PermissionEffect;
 
@@ -138,9 +138,7 @@ const UserPermissionsPanel: React.FC<IUserPermissionsPanelProps> = ({
             </div>
 
             {isLoadingUserDetail ? (
-                <div className="flex justify-center py-12">
-                    <CircularProgress />
-                </div>
+                <PermissionMatrixSkeleton />
             ) : userDetail ? (
                 <>
                     {/* User Summary Banner */}

@@ -1,13 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Alert, Chip } from '@mui/material';
 
-import {
-    checkFileType,
-    hotToastMessage,
-    IDetectedLocation,
-    RestaurantFormSchema,
-    restaurantFromSchema,
-} from '../../utils';
+import { checkFileType, hotToastMessage, IDetectedLocation } from '../../utils';
+import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
 import { updateRestaurantApi } from '../../api/apiMethods';
 import { IResponse, ICuisineResponse, IRestaurant, IRestaurantResponse, IUser } from '../../types';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
@@ -37,7 +32,7 @@ const RestaurantProfile: React.FC = () => {
         phone: '',
         image: undefined,
     });
-    const [errors, setErrors] = useState<Partial<RestaurantFormSchema>>({});
+    const [errors, setErrors] = useState<Partial<Record<keyof RestaurantFormSchema, string>>>({});
 
     useEffect(() => {
         (async () => {
@@ -75,6 +70,9 @@ const RestaurantProfile: React.FC = () => {
             ...input,
             [name]: type === 'number' ? Number(value) : value,
         });
+        if (errors[name as keyof RestaurantFormSchema]) {
+            setErrors((prev) => ({ ...prev, [name]: undefined }));
+        }
     };
 
     const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -122,8 +120,22 @@ const RestaurantProfile: React.FC = () => {
         };
     }, [selectedImage]);
 
+    const validateRestaurantForm = () => {
+        setErrors({});
+        const validation = validateWithSchema(restaurantFromSchema, {
+            ...input,
+            phone: String(input.phone ?? '').trim(),
+        });
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof RestaurantFormSchema, string>>);
+            return null;
+        }
+        return validation.data;
+    };
+
     const handleUpdateProfileButton = (e: FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
+        if (!validateRestaurantForm()) return;
         showConfirmation({
             title: 'Do you want to update restaurant profile',
             description: 'Are you sure?',
@@ -134,30 +146,20 @@ const RestaurantProfile: React.FC = () => {
     };
 
     const udateProfileSubmitHandler = async (): Promise<void> => {
-        setErrors({});
+        const validated = validateRestaurantForm();
+        if (!validated) return;
+
         setIsLoading(true);
-        const result = restaurantFromSchema.safeParse({
-            ...input,
-            ['phone']: input['phone'].toString(),
-        });
-
-        if (!result.success) {
-            const fieldErrors = result.error.formErrors.fieldErrors;
-            setErrors(fieldErrors as Partial<RestaurantFormSchema>);
-            setIsLoading(false);
-            return;
-        }
-
         try {
             const formData = new FormData();
-            formData.append('name', input.name);
-            formData.append('city', input.city);
-            formData.append('country', input.country);
-            formData.append('deliveryTime', input.deliveryTime.toString());
-            formData.append('phone', input.phone);
+            formData.append('name', validated.name);
+            formData.append('city', validated.city);
+            formData.append('country', validated.country);
+            formData.append('deliveryTime', validated.deliveryTime.toString());
+            formData.append('phone', validated.phone);
 
-            if (input.image) {
-                formData.append('image', input.image);
+            if (validated.image) {
+                formData.append('image', validated.image);
             }
 
             // Make your API call to update the restaurant here
@@ -202,7 +204,11 @@ const RestaurantProfile: React.FC = () => {
                     <h1 className="font-extrabold text-2xl">Update Restaurant</h1>
                     <DetectLocationButton onDetected={handleDetectedLocation} disabled={isLoading} />
                 </div>
-                <form onSubmit={handleUpdateProfileButton} className="md:grid md:grid-cols-3 md:gap-6">
+                <form
+                    noValidate
+                    onSubmit={handleUpdateProfileButton}
+                    className="md:grid md:grid-cols-3 md:gap-6"
+                >
                     {/* Left Side Form Inputs */}
                     <div className="md:col-span-2 space-y-4">
                         <div className="md:grid grid-cols-2 gap-6 space-y-2 md:space-y-0">
@@ -332,11 +338,7 @@ const RestaurantProfile: React.FC = () => {
                                     onChange={handleImageChange}
                                 />
                             </CustomButton>
-                            {errors.image && (
-                                <span className="text-red-500 text-sm">
-                                    {errors.image?.name || 'image file is required'}
-                                </span>
-                            )}
+                            {errors.image && <span className="text-red-500 text-sm">{errors.image}</span>}
                         </div>
                     </div>
 

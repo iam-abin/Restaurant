@@ -7,7 +7,6 @@ import { Toaster } from 'react-hot-toast';
 // import AuthRoutes from './routes2/auth/AuthRoutes';
 // import PasswordRoutes from './routes2/password/PasswordRoutes';
 // import NotFoundRoute from './routes2/404/NotFoundRoute';
-import { AnimatePresence } from 'framer-motion';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import routes from './routes';
 
@@ -24,9 +23,7 @@ export default function App() {
                     duration: 4000,
                 }}
             />
-            <AnimatePresence mode="wait">
-                <RouterProvider router={appRouter} />
-            </AnimatePresence>
+            <RouterProvider router={appRouter} />
         </main>
     );
 }

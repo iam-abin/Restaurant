@@ -12,13 +12,8 @@ import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchUserProfile, updateUserProfile } from '../../redux/thunk/profileThunk';
 import { IProfile, IUser } from '../../types';
 import { useConfirmationContext } from '../../context/confirmationContext';
-import {
-    checkFileType,
-    hotToastMessage,
-    IDetectedLocation,
-    ProfileFormSchema,
-    profileFromSchema,
-} from '../../utils';
+import { checkFileType, hotToastMessage, IDetectedLocation } from '../../utils';
+import { ProfileFormSchema, profileFromSchema, validateWithSchema } from '../../schema';
 import DetectLocationButton from '../../components/common/DetectLocationButton';
 import ProfileIdentityRail from '../../components/user/ProfileIdentityRail';
 
@@ -51,13 +46,7 @@ const Profile: React.FC = () => {
     const isLoading = status === 'loading';
 
     useEffect(() => {
-        const loadProfile = async (): Promise<void> => {
-            const response = await dispatch(fetchUserProfile());
-            if (response.meta.requestStatus === 'rejected') {
-                hotToastMessage(response.payload as string, 'error');
-            }
-        };
-        loadProfile();
+        dispatch(fetchUserProfile());
     }, [dispatch]);
 
     useEffect(() => {
@@ -140,28 +129,14 @@ const Profile: React.FC = () => {
     const validateProfileForm = (): boolean => {
         setErrors({});
 
-        const validationPayload = {
+        const validation = validateWithSchema(profileFromSchema, {
             ...profileData,
             phone: String(profileData.phone).trim(),
             image: profileData.image || undefined,
-        };
-        const result = profileFromSchema.safeParse(validationPayload);
+        });
 
-        if (!result.success) {
-            const fieldErrors = result.error.formErrors.fieldErrors;
-            const nextErrors = {
-                name: fieldErrors.name?.[0],
-                phone: fieldErrors.phone?.[0],
-                address: fieldErrors.address?.[0],
-                city: fieldErrors.city?.[0],
-                country: fieldErrors.country?.[0],
-                image: fieldErrors.image?.[0],
-            };
-            setErrors(nextErrors);
-            const firstError = Object.values(nextErrors).find(Boolean);
-            if (firstError) {
-                hotToastMessage(firstError, 'error');
-            }
+        if (!validation.success) {
+            setErrors(validation.errors as Partial<Record<keyof ProfileFormSchema, string>>);
             return false;
         }
 
@@ -251,6 +226,7 @@ const Profile: React.FC = () => {
             )}
 
             <form
+                noValidate
                 onSubmit={handleUpdateProfileButton}
                 className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
             >

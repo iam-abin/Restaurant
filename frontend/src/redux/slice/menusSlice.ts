@@ -41,14 +41,19 @@ const menusSlice = createSlice({
         },
     },
     extraReducers: (builder) => {
-        addAsyncThunkCases(builder, fetchMenus, (state, action) => {
-            state.status = 'succeeded';
-            state.menusData = action.payload;
-        });
+        addAsyncThunkCases(
+            builder,
+            fetchMenus,
+            (state, action) => {
+                state.status = 'succeeded';
+                state.menusData = action.payload;
+            },
+            (state) => {
+                state.menusData = null;
+            },
+        );
 
-        addAsyncThunkCases(builder, updateMenu, (state, action) => {
-            state.status = 'succeeded';
-            // Safely update the `menusData` only if it's not null
+        builder.addCase(updateMenu.fulfilled, (state, action) => {
             if (state.menusData) {
                 state.menusData = state.menusData.map((menuItem: IMenu) => {
                     if (menuItem._id === action.payload._id) return action.payload;

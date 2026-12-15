@@ -67,4 +67,31 @@ const disconnectRedis = async (): Promise<void> => {
     }
 };
 
-export { redisClient, isRedisReady, connectRedis, disconnectRedis };
+/**
+ * Creates a dedicated ioredis client for BullMQ queues/workers.
+ * BullMQ manages its own key prefixing (`prefix` option) and workers require `maxRetriesPerRequest: null`.
+ */
+const createBullMqConnection = (options: { enableOfflineQueue?: boolean } = {}): Redis => {
+    const client = new Redis(appConfig.REDIS_URL, {
+        lazyConnect: true,
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+        enableOfflineQueue: options.enableOfflineQueue ?? true,
+        retryStrategy: (times: number): number => Math.min(times * 1000, 30000),
+    });
+
+    let loggedError = false;
+    client.on('ready', (): void => {
+        loggedError = false;
+    });
+    client.on('error', (err: Error): void => {
+        if (!loggedError) {
+            loggedError = true;
+            winstonLogError(err, 'BullMQ Redis connection error');
+        }
+    });
+
+    return client;
+};
+
+export { redisClient, isRedisReady, connectRedis, disconnectRedis, createBullMqConnection };

@@ -3,7 +3,6 @@ import {
     Avatar,
     Button,
     Chip,
-    CircularProgress,
     Drawer,
     FormControl,
     IconButton,
@@ -24,6 +23,7 @@ import { IBranchListItem, ICustomerAdminItem, ICustomerAdminOrderItem, IUser } f
 import { hotToastMessage } from '../../utils';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import CustomerProfileFormTab from './CustomerProfileFormTab';
+import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface ICustomerManageDrawerProps {
     open: boolean;
@@ -89,8 +89,9 @@ const CustomerManageDrawer: React.FC<ICustomerManageDrawerProps> = ({
                     setCurrentCustomer(res.data.customer);
                 }
             }
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to load customer orders', 'error');
+        } catch {
+            setOrders([]);
+            setTotalOrdersCount(0);
         } finally {
             setIsLoadingOrders(false);
         }
@@ -309,9 +310,12 @@ const CustomerManageDrawer: React.FC<ICustomerManageDrawerProps> = ({
 
                                 <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
                                     {isLoadingOrders ? (
-                                        <div className="flex justify-center py-12">
-                                            <CircularProgress />
-                                        </div>
+                                        <TableRowsSkeleton
+                                            compact
+                                            rows={Math.min(limit, 5)}
+                                            columns={4}
+                                            hasAvatar={false}
+                                        />
                                     ) : orders.length === 0 ? (
                                         <div className="p-10 text-center text-sm text-slate-500">
                                             No orders found for this customer
