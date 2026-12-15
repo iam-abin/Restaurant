@@ -20,6 +20,7 @@ import {
     ratingRoutes,
     rbacRoutes,
     restaurantRoutes,
+    supportRoutes,
 } from './routes';
 import { appConfig } from './config/app-config';
 import { checkNodeEnvironment, winstonAppLogStream } from './utils';
@@ -73,6 +74,7 @@ app.use(`${appConfig.API_PREFIX}/profile`, profileRoutes);
 app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
 app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
+app.use(`${appConfig.API_PREFIX}/support`, supportRoutes);
 
 app.all('*', (req: Request, res: Response): never => {
     throw new NotFoundError();

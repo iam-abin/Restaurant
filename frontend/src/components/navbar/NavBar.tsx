@@ -9,6 +9,8 @@ import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
+import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
@@ -61,8 +63,21 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
             ? [
                   { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
                   { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
+                  {
+                      name: 'Raise a Ticket',
+                      to: '/raise-ticket',
+                      value: 'Raise a Ticket',
+                      icon: <ConfirmationNumberOutlinedIcon />,
+                  },
               ]
-            : []),
+            : [
+                  {
+                      name: 'Contact Us',
+                      to: '/contact-us',
+                      value: 'Contact Us',
+                      icon: <MailOutlineIcon />,
+                  },
+              ]),
     ];
 
     const handleLogoutButton = (): void => {

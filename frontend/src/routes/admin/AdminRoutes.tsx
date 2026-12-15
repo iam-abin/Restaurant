@@ -9,6 +9,7 @@ const RestaurantsList = lazy(() => import('../../pages/admin/RestaurantsList'));
 const ProductsList = lazy(() => import('../../pages/admin/ProductsList'));
 const RolesPermissions = lazy(() => import('../../pages/admin/RolesPermissions'));
 const EventLogs = lazy(() => import('../../pages/admin/EventLogs'));
+const SupportCenter = lazy(() => import('../../pages/admin/SupportCenter'));
 
 const AdminRoutes = () => ({
     path: '/admin',
@@ -42,6 +43,14 @@ const AdminRoutes = () => ({
             element: (
                 <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
                     <EventLogs />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: 'support',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <SupportCenter />
                 </RoleProtectedRoute>
             ),
         },

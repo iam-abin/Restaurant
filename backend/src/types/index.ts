@@ -16,4 +16,5 @@ export * from './rating';
 export * from './restaurant';
 export * from './roles';
 export * from './search';
+export * from './support';
 export * from './user';

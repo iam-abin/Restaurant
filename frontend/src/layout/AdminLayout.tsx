@@ -10,6 +10,7 @@ import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
@@ -64,6 +65,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
         title: 'Company Event Logs',
         subtitle: 'Audit trail of all company user sign-ins and mutating actions',
     },
+    '/admin/support': {
+        title: 'Contact Us & Support Tickets',
+        subtitle: 'Review public Contact Us messages and resolve logged-in customer tickets',
+    },
 };
 
 const AdminLayout: React.FC = () => {
@@ -101,6 +106,13 @@ const AdminLayout: React.FC = () => {
                 label: 'Products',
                 to: '/admin/products',
                 icon: <FastfoodOutlinedIcon fontSize="small" />,
+                section: 'Management',
+                superAdminOnly: true,
+            },
+            {
+                label: 'Contact & Tickets',
+                to: '/admin/support',
+                icon: <SupportAgentOutlinedIcon fontSize="small" />,
                 section: 'Management',
                 superAdminOnly: true,
             },

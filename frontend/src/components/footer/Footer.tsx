@@ -36,6 +36,15 @@ const Footer: React.FC = () => {
                     <a href="#catalog-showcase" className="hover:text-amber-400 transition-colors">
                         Browse Menu
                     </a>
+                    {isCustomer ? (
+                        <Link to="/raise-ticket" className="hover:text-amber-400 transition-colors">
+                            Raise a Ticket
+                        </Link>
+                    ) : (
+                        <Link to="/contact-us" className="hover:text-amber-400 transition-colors">
+                            Contact Us
+                        </Link>
+                    )}
                     {!authData && (
                         <Link to="/auth" className="hover:text-amber-400 transition-colors">
                             Customer Login

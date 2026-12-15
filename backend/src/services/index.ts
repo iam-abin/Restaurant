@@ -15,3 +15,4 @@ export * from './rating.service';
 export * from './rbac.service';
 export * from './restaurant.service';
 export * from './session.service';
+export * from './support.service';

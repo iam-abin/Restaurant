@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import {
+    SUPPORT_PRIORITIES,
+    SUPPORT_REQUEST_STATUSES,
+    SUPPORT_REQUEST_TYPES,
+    TICKET_CATEGORIES,
+} from '../types';
+import {
+    emailSchema,
+    emptyToUndefined,
+    enumSchema,
+    optionalPhone10DigitSchema,
+    optionalTrimmedString,
+    paginationQuerySchema,
+    trimmedString,
+} from './common.validation';
+
+export const createContactUsSchema = z
+    .object({
+        name: trimmedString('Name', 2, 80),
+        email: emailSchema('Email'),
+        phone: optionalPhone10DigitSchema.transform((val) => (val !== undefined ? String(val) : undefined)),
+        subject: trimmedString('Subject', 3, 120),
+        message: trimmedString('Message', 10, 2000),
+    })
+    .strict();
+
+export const createSupportTicketSchema = z
+    .object({
+        category: enumSchema(
+            TICKET_CATEGORIES as [string, ...string[]],
+            'Category is required',
+            `Category must be one of ${TICKET_CATEGORIES.join(', ')}`,
+        ),
+        priority: emptyToUndefined(
+            z
+                .enum(SUPPORT_PRIORITIES as [string, ...string[]])
+                .optional()
+                .default('medium'),
+        ),
+        orderReference: optionalTrimmedString('Order reference', 60),
+        subject: trimmedString('Subject', 3, 120),
+        message: trimmedString('Message', 10, 2000),
+    })
+    .strict();
+
+export const customerTicketsQuerySchema = paginationQuerySchema
+    .extend({
+        status: emptyToUndefined(z.enum(SUPPORT_REQUEST_STATUSES as [string, ...string[]]).optional()),
+    })
+    .strict();
+
+export const adminListSupportQuerySchema = paginationQuerySchema
+    .extend({
+        type: emptyToUndefined(z.enum(SUPPORT_REQUEST_TYPES as [string, ...string[]]).optional()),
+        status: emptyToUndefined(z.enum(SUPPORT_REQUEST_STATUSES as [string, ...string[]]).optional()),
+        search: optionalTrimmedString('Search', 100),
+    })
+    .strict();
+
+export const updateSupportStatusSchema = z
+    .object({
+        status: enumSchema(
+            SUPPORT_REQUEST_STATUSES as [string, ...string[]],
+            'Status is required',
+            `Status must be one of ${SUPPORT_REQUEST_STATUSES.join(', ')}`,
+        ),
+        adminNote: optionalTrimmedString('Admin note', 1000),
+    })
+    .strict();

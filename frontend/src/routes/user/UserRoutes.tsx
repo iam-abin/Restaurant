@@ -10,12 +10,23 @@ const RestaurantDetails = lazy(() => import('../../pages/user/RestaurantDetails'
 const Cart = lazy(() => import('../../pages/user/Cart'));
 const OrdersUser = lazy(() => import('../../pages/user/OrdersUser'));
 const PaymentSuccess = lazy(() => import('../../pages/user/PaymentSuccess'));
+const ContactUs = lazy(() => import('../../pages/user/ContactUs'));
+const RaiseTicket = lazy(() => import('../../pages/user/RaiseTicket'));
 
 const UserRoutes = () => ({
     path: '/',
     element: <MainLayout />,
     children: [
         { path: '/', element: <Landing /> },
+        { path: '/contact-us', element: <ContactUs /> },
+        {
+            path: '/raise-ticket',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.USER]}>
+                    <RaiseTicket />
+                </RoleProtectedRoute>
+            ),
+        },
         {
             path: '/profile',
             element: (
