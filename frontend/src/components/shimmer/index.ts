@@ -1,6 +1,7 @@
 export { default as AppShellSkeleton } from './AppShellSkeleton';
 export { default as BranchHeaderSkeleton } from './BranchHeaderSkeleton';
 export { default as BranchMenuCardSkeleton } from './BranchMenuCardSkeleton';
+export { default as BranchSettingsSkeleton } from './BranchSettingsSkeleton';
 export { default as CartSkeleton } from './CartSkeleton';
 export { default as LandingProductCardSkeleton } from './LandingProductCardSkeleton';
 export { default as LineGraphSkeleton } from './LineGraphSkeleton';
