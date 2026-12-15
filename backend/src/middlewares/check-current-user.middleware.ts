@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import { verifyJwtAccessToken } from '../utils';
 import { CompanyUserRepository, UserRepository } from '../database/repositories';
+import { SessionService } from '../services';
 import { COMPANY_USER_ROLES, CompanyRole, IJwtPayload } from '../types';
 import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
@@ -18,6 +19,7 @@ declare global {
 
 const userRepository = container.resolve(UserRepository);
 const companyUserRepository = container.resolve(CompanyUserRepository);
+const sessionService = container.resolve(SessionService);
 
 // Middleware to get current user from token and assign it to req.currentUser
 export const checkCurrentUser = async (req: Request, res: Response, next: NextFunction) => {
@@ -26,6 +28,11 @@ export const checkCurrentUser = async (req: Request, res: Response, next: NextFu
         if (!jwtAccessToken) return next();
 
         const payload: IJwtPayload = verifyJwtAccessToken(jwtAccessToken);
+        const isSessionActive = await sessionService.validateActiveSession(payload.sessionId);
+        if (!isSessionActive) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
         const isCompanyUser =
             payload.userType === 'company' || COMPANY_USER_ROLES.includes(payload.role as CompanyRole);
 

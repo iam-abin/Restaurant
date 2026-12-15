@@ -16,5 +16,6 @@ export * from './restaurant-cuisine.repository';
 export * from './restaurant.repository';
 export * from './role-permission.repository';
 export * from './role.repository';
+export * from './session.repository';
 export * from './user-permission.repository';
 export * from './user.repository';

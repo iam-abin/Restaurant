@@ -1,10 +1,12 @@
-import { ChangeEvent, RefObject } from 'react';
+import { ChangeEvent, RefObject, useState } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '@mui/material';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
+import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { ProfileFormSchema } from '../../schema';
+import ActiveSessionsModal from '../modal/ActiveSessionsModal';
 
 export interface ReadinessFieldItem {
     label: string;
@@ -36,6 +38,8 @@ const ProfileIdentityRail: React.FC<ProfileIdentityRailProps> = ({
     displayInitial,
     locationLine,
 }) => {
+    const [sessionsOpen, setSessionsOpen] = useState<boolean>(false);
+
     return (
         <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -160,7 +164,17 @@ const ProfileIdentityRail: React.FC<ProfileIdentityRailProps> = ({
                         Ready to Order — Browse Menu
                     </Link>
                 )}
+
+                <button
+                    type="button"
+                    onClick={() => setSessionsOpen(true)}
+                    className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+                >
+                    <DevicesOutlinedIcon sx={{ fontSize: 16 }} />
+                    Manage Active Devices (Max 2)
+                </button>
             </div>
+            <ActiveSessionsModal isOpen={sessionsOpen} onClose={() => setSessionsOpen(false)} />
         </aside>
     );
 };

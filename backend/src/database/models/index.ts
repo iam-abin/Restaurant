@@ -16,5 +16,6 @@ export * from './restaurant-cuisine.model';
 export * from './restaurant.model';
 export * from './role-permission.model';
 export * from './role.model';
+export * from './session.model';
 export * from './user-permission.model';
 export * from './user.model';

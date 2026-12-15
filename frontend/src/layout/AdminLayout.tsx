@@ -15,6 +15,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { useAppDispatch, useAppSelector } from '../redux/hooks';
 import { RootState } from '../redux/store';
 import { IUser, UserRole } from '../types';
@@ -28,6 +29,7 @@ import { clearOtpTokenTimer } from '../redux/slice/otpTokenSlice';
 import PageTransition from '../components/framer-motion/PageTransition';
 import ThemeToggle from '../components/common/ThemeToggle';
 import { RouteContentSkeleton } from '../components/shimmer';
+import ActiveSessionsModal from '../components/modal/ActiveSessionsModal';
 
 interface IAdminNavItem {
     label: string;
@@ -71,6 +73,7 @@ const AdminLayout: React.FC = () => {
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
     const [mobileOpen, setMobileOpen] = useState<boolean>(false);
+    const [sessionsOpen, setSessionsOpen] = useState<boolean>(false);
 
     const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
 
@@ -320,6 +323,17 @@ const AdminLayout: React.FC = () => {
 
                         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
                             <ThemeToggle />
+                            <Tooltip title="Active device sessions">
+                                <button
+                                    type="button"
+                                    onClick={() => setSessionsOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition-colors"
+                                    aria-label="Manage active sessions"
+                                >
+                                    <DevicesOutlinedIcon sx={{ fontSize: 15 }} />
+                                    <span className="hidden sm:inline">Sessions</span>
+                                </button>
+                            </Tooltip>
                             <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                                     isSuperAdmin
@@ -355,6 +369,7 @@ const AdminLayout: React.FC = () => {
                     </PageTransition>
                 </main>
             </div>
+            <ActiveSessionsModal isOpen={sessionsOpen} onClose={() => setSessionsOpen(false)} />
         </div>
     );
 };

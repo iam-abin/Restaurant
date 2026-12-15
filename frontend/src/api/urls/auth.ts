@@ -11,6 +11,13 @@ const authApiUrls = {
     forgotPasswordEmailUrl: `${AUTH_URL}/password/forgot`,
     blockUnblockUserUrl: (userId: string) => `${AUTH_URL}/block-unblock/${userId}`,
     logoutUrl: `${AUTH_URL}/logout`,
+    sessionsUrl: `${AUTH_URL}/sessions`,
+    revokeSessionUrl: (sessionId: string) => `${AUTH_URL}/sessions/${sessionId}`,
+    logoutAllUrl: `${AUTH_URL}/logout-all`,
+    adminUserSessionsUrl: (userId: string) => `${AUTH_URL}/admin/sessions/${userId}`,
+    adminRevokeUserSessionUrl: (userId: string, sessionId: string) =>
+        `${AUTH_URL}/admin/sessions/${userId}/${sessionId}`,
+    adminLogoutAllUserSessionsUrl: (userId: string) => `${AUTH_URL}/admin/sessions/${userId}/logout-all`,
 };
 
 export default authApiUrls;
