@@ -45,6 +45,7 @@ import {
     IUser,
 } from '../types';
 import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import { enqueueSignupSuccessEmail } from '../queues';
 
 @autoInjectable()
 export class UserService {
@@ -158,7 +159,7 @@ export class UserService {
 
     public googleAuth = async (authCredential: IGoogleAuthCredential): Promise<ISigninData> => {
         const { credential, role } = authCredential;
-        return executeTransaction(async (session) => {
+        const { signInData, newSignupPayload } = await executeTransaction(async (session) => {
             const { name, email, picture, email_verified, sub }: DecodedGoogleToken =
                 await verifyGoogleCredentialToken(credential);
 
@@ -199,7 +200,16 @@ export class UserService {
 
                 const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(user);
 
-                return { user, jwtAccessToken, jwtRefreshToken };
+                return {
+                    signInData: { user, jwtAccessToken, jwtRefreshToken },
+                    newSignupPayload: {
+                        userId,
+                        name,
+                        email,
+                        role: user.role,
+                        authProvider: 'google' as const,
+                    },
+                };
             }
 
             // Check if the user is loggedin using google
@@ -240,8 +250,17 @@ export class UserService {
 
             const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingUser);
 
-            return { user: existingUser, jwtAccessToken, jwtRefreshToken };
+            return {
+                signInData: { user: existingUser, jwtAccessToken, jwtRefreshToken },
+                newSignupPayload: null,
+            };
         });
+
+        if (newSignupPayload) {
+            await enqueueSignupSuccessEmail(newSignupPayload);
+        }
+
+        return signInData;
     };
 
     public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<{ jwtAccessToken: string }> => {

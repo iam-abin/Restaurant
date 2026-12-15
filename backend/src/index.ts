@@ -4,6 +4,8 @@ import { appConfig } from './config/app-config';
 import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
+import { closeSignupEmailQueue } from './queues';
+import { closeSignupEmailWorker, startSignupEmailWorker } from './workers';
 import { EventLogRepository } from './database/repositories';
 import { RbacService } from './services';
 import { winstonLogError, winstonLogInfo } from './utils';
@@ -12,6 +14,7 @@ const PORT: number = appConfig.PORT;
 (async () => {
     await connectDb();
     await connectRedis();
+    startSignupEmailWorker();
     await container.resolve(RbacService).seedRolesAndPermissions();
     await container.resolve(EventLogRepository).ensureCollection();
     app.listen(PORT, (): void => {
@@ -30,6 +33,8 @@ const PORT: number = appConfig.PORT;
 /* eslint-disable no-console */
 const shutdown = async () => {
     console.log('🛑 Shutting down server...');
+    await closeSignupEmailWorker().catch(() => undefined);
+    await closeSignupEmailQueue().catch(() => undefined);
     await disconnectRedis().catch(() => undefined);
     console.log('✅ Shutdown complete');
     process.exit(0);
