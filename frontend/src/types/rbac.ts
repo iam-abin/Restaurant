@@ -22,6 +22,7 @@ export interface IPermissionItem {
 export interface IRoleWithPermissions {
     role: IRoleItem;
     permissions: string[];
+    defaultPermissions?: string[];
 }
 
 export interface IRbacUserSummary {

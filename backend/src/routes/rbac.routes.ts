@@ -9,6 +9,7 @@ import {
     mongoIdParamsSchema,
     rbacUsersQuerySchema,
     removeUserPermissionSchema,
+    resetRolePermissionsSchema,
     rolePermissionSchema,
     setUserPermissionSchema,
 } from '../validations';
@@ -56,6 +57,15 @@ router.delete(
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     validateRequest({ body: rolePermissionSchema }),
     rbacController.removePermission,
+);
+
+router.post(
+    '/role-permissions/reset',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_MANAGE),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({ body: resetRolePermissionsSchema }),
+    rbacController.resetRolePermissions,
 );
 
 router.get(

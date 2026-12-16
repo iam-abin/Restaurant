@@ -25,6 +25,12 @@ export const rolePermissionSchema = z
     })
     .strict();
 
+export const resetRolePermissionsSchema = z
+    .object({
+        roleName: trimmedString('roleName', 1, 60),
+    })
+    .strict();
+
 export const setUserPermissionSchema = z
     .object({
         permissionName: permissionNameSchema,

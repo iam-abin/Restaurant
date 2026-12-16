@@ -41,4 +41,16 @@ export class RolePermissionRepository {
     countByRoleId = async (roleId: string): Promise<number> => {
         return RolePermissionModel.countDocuments({ roleId });
     };
+
+    replaceRolePermissions = async (
+        roleId: string,
+        permissionIds: string[],
+        session?: ClientSession,
+    ): Promise<void> => {
+        await RolePermissionModel.deleteMany({ roleId }, { session });
+        if (permissionIds.length === 0) return;
+
+        const docs = permissionIds.map((permissionId) => ({ roleId, permissionId }));
+        await RolePermissionModel.insertMany(docs, { session });
+    };
 }

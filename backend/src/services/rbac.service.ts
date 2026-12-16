@@ -7,7 +7,8 @@ import {
     DEFAULT_ROLE_PERMISSIONS,
     ROLE_DESCRIPTIONS,
 } from '../constants';
-import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { computeEffectivePermissions, IRbacUserSummary, toRbacUserSummary } from '../utils/rbac';
 import { ICompanyUserDocument, IPermissionDocument, IRoleDocument, IUserDocument } from '../database/models';
 import {
     CompanyUserRepository,
@@ -34,15 +35,7 @@ export interface RbacSubject {
     role: UserRole | string;
 }
 
-export interface RbacUserSummary {
-    _id: string;
-    name: string;
-    email: string;
-    role: UserRole | string;
-    userType: AuthSubjectType;
-    isBlocked: boolean;
-    isVerified: boolean;
-}
+export type RbacUserSummary = IRbacUserSummary;
 
 export interface UserPermissionsDetail {
     user: RbacUserSummary;
@@ -215,27 +208,18 @@ export class RbacService {
             this.getRolePermissionsFromDb(roleName),
             this.userPermissionRepository.findByUserId(userId),
         ]);
-
-        const effectiveSet = new Set<string>(rolePermissions);
-        for (const entry of userEntries) {
-            if (entry.effect === 'allow') {
-                effectiveSet.add(entry.permissionName);
-            } else {
-                effectiveSet.delete(entry.permissionName);
-            }
-        }
-
-        return Array.from(effectiveSet).sort();
+        return computeEffectivePermissions(rolePermissions, userEntries);
     };
 
     public getAllRolesWithPermissions = async (): Promise<
-        Array<{ role: IRoleDocument; permissions: string[] }>
+        Array<{ role: IRoleDocument; permissions: string[]; defaultPermissions: string[] }>
     > => {
         const roles = await this.roleRepository.findAll();
         return Promise.all(
             roles.map(async (role) => ({
                 role,
                 permissions: await this.rolePermissionRepository.findPermissionsByRoleId(role._id.toString()),
+                defaultPermissions: DEFAULT_ROLE_PERMISSIONS[role.name as UserRole] ?? [],
             })),
         );
     };
@@ -267,6 +251,30 @@ export class RbacService {
         if (!permission) throw new NotFoundError(`Permission '${permissionName}' not found`);
 
         await this.rolePermissionRepository.removePermission(role._id.toString(), permission._id.toString());
+        return this.getRolePermissionsFromDb(role.name);
+    };
+
+    public resetRolePermissionsToDefault = async (roleName: string): Promise<string[]> => {
+        const role = await this.roleRepository.findByName(roleName);
+        if (!role) throw new NotFoundError(`Role '${roleName}' not found`);
+
+        const hasDefault = Object.prototype.hasOwnProperty.call(DEFAULT_ROLE_PERMISSIONS, role.name);
+        if (!hasDefault) {
+            throw new BadRequestError(`No default permissions defined for role '${role.name}'`);
+        }
+
+        const defaultPermissionNames = DEFAULT_ROLE_PERMISSIONS[role.name as UserRole];
+        const permissionDocs = await this.permissionRepository.findByNames(defaultPermissionNames);
+        const permissionIds = permissionDocs.map((doc) => doc._id.toString());
+
+        await executeTransaction(async (session) => {
+            await this.rolePermissionRepository.replaceRolePermissions(
+                role._id.toString(),
+                permissionIds,
+                session,
+            );
+        });
+
         return this.getRolePermissionsFromDb(role.name);
     };
 
@@ -302,27 +310,10 @@ export class RbacService {
                 : Promise.resolve([] as IUser[]),
         ]);
 
-        const companySummaries: RbacUserSummary[] = companyUsers.map((u) => ({
-            _id: u._id.toString(),
-            name: u.name,
-            email: u.email,
-            role: u.role,
-            userType: 'company',
-            isBlocked: u.isBlocked,
-            isVerified: u.isVerified,
-        }));
-
-        const customerSummaries: RbacUserSummary[] = customers.map((u) => ({
-            _id: u._id.toString(),
-            name: u.name,
-            email: u.email,
-            role: u.role,
-            userType: 'customer',
-            isBlocked: u.isBlocked,
-            isVerified: u.isVerified,
-        }));
-
-        return [...companySummaries, ...customerSummaries];
+        return [
+            ...companyUsers.map((u) => toRbacUserSummary(u, 'company')),
+            ...customers.map((u) => toRbacUserSummary(u, 'customer')),
+        ];
     };
 
     public getUserPermissionsDetail = async (targetUserId: string): Promise<UserPermissionsDetail> => {
@@ -333,28 +324,11 @@ export class RbacService {
             this.userPermissionRepository.findByUserId(targetUserId),
         ]);
 
-        const effectiveSet = new Set<string>(rolePermissions);
-        for (const entry of userPermissions) {
-            if (entry.effect === 'allow') {
-                effectiveSet.add(entry.permissionName);
-            } else {
-                effectiveSet.delete(entry.permissionName);
-            }
-        }
-
         return {
-            user: {
-                _id: account._id.toString(),
-                name: account.name,
-                email: account.email,
-                role: account.role,
-                userType,
-                isBlocked: account.isBlocked,
-                isVerified: account.isVerified,
-            },
+            user: toRbacUserSummary(account, userType),
             rolePermissions,
             userPermissions,
-            effectivePermissions: Array.from(effectiveSet).sort(),
+            effectivePermissions: computeEffectivePermissions(rolePermissions, userPermissions),
         };
     };
 

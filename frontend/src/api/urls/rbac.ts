@@ -5,6 +5,7 @@ const rbacApiUrls = {
     rolesUrl: `${RBAC_URL}/roles`,
     permissionsUrl: `${RBAC_URL}/permissions`,
     rolePermissionsUrl: `${RBAC_URL}/role-permissions`,
+    resetRolePermissionsUrl: `${RBAC_URL}/role-permissions/reset`,
     usersUrl: (search?: string, role?: string) => {
         const params = new URLSearchParams();
         if (search) params.set('search', search);

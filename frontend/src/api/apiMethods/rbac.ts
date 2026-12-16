@@ -38,6 +38,10 @@ export const removeRolePermissionApi = async (data: {
     return makeApiCall<string[]>('delete', rbacApiUrls.rolePermissionsUrl, data);
 };
 
+export const resetRolePermissionsApi = async (data: { roleName: string }): Promise<IResponse<string[]>> => {
+    return makeApiCall<string[]>('post', rbacApiUrls.resetRolePermissionsUrl, data);
+};
+
 export const getRbacUsersApi = async (
     search?: string,
     role?: string,

@@ -47,6 +47,14 @@ export class RbacController {
         );
     };
 
+    public resetRolePermissions = async (req: Request, res: Response): Promise<void> => {
+        const { roleName } = req.body as { roleName: string };
+        const updatedPermissions = await this.rbacService.resetRolePermissionsToDefault(roleName);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Role permissions reset to default successfully', updatedPermissions),
+        );
+    };
+
     public getUsers = async (req: Request, res: Response): Promise<void> => {
         const search = typeof req.query.search === 'string' ? req.query.search : undefined;
         const role = typeof req.query.role === 'string' ? req.query.role : undefined;
