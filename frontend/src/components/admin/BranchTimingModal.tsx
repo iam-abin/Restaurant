@@ -1,7 +1,9 @@
 import React from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+import { Button } from '@mui/material';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import { IBranchListItem } from '../../types';
 import BranchTimingHolidayPanel from '../common/BranchTimingHolidayPanel';
+import AppDialog from '../common/AppDialog';
 
 interface IBranchTimingModalProps {
     open: boolean;
@@ -12,37 +14,30 @@ interface IBranchTimingModalProps {
 
 const BranchTimingModal: React.FC<IBranchTimingModalProps> = ({ open, branch, onClose, onUpdated }) => {
     return (
-        <Dialog
+        <AppDialog
             open={open}
             onClose={onClose}
-            fullWidth
             maxWidth="md"
-            PaperProps={{ sx: { borderRadius: '18px' } }}
-        >
-            <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
-                {branch ? `${branch.name} — Timings & Holidays` : 'Branch Timings & Holidays'}
-            </DialogTitle>
-            <DialogContent
-                dividers
-                sx={{
-                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
-                }}
-            >
-                {branch && (
-                    <BranchTimingHolidayPanel
-                        restaurantId={branch._id}
-                        branchName={branch.name}
-                        accentColor="indigo"
-                        onUpdated={() => onUpdated?.()}
-                    />
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, py: 1.5 }}>
+            accent="indigo"
+            surfaceContent
+            icon={<ScheduleOutlinedIcon fontSize="small" />}
+            title={branch ? `${branch.name} — Timings & Holidays` : 'Branch Timings & Holidays'}
+            subtitle="Configure weekly open/close hours or schedule branch-specific holidays"
+            actions={
                 <Button onClick={onClose} sx={{ textTransform: 'none', fontWeight: 600 }}>
                     Close
                 </Button>
-            </DialogActions>
-        </Dialog>
+            }
+        >
+            {branch && (
+                <BranchTimingHolidayPanel
+                    restaurantId={branch._id}
+                    branchName={branch.name}
+                    accentColor="indigo"
+                    onUpdated={() => onUpdated?.()}
+                />
+            )}
+        </AppDialog>
     );
 };
 

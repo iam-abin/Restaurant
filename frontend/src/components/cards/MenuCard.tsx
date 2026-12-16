@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { CircularProgress } from '@mui/material';
 import AddShoppingCartOutlinedIcon from '@mui/icons-material/AddShoppingCartOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepartmentOutlined';
 
 import MenuModal from '../modal/MenuModal';
-import CustomButton from '../Button/CustomButton';
 import { IMenu, IResponse, IUser, UserRole } from '../../types';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import ToggleButton from '../Button/ToggleButton';
@@ -191,9 +191,9 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
         );
     }
 
-    // Branch Staff / Admin Management Row View
+    // Branch Staff / Admin Management Card View
     return (
-        <div className="w-full md:w-10/12 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <article className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
             {menu && isBranchManager && !menu.isGlobal && isEditMenuOpen && (
                 <MenuModal
                     initialValues={menu}
@@ -203,23 +203,62 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                 />
             )}
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4">
-                <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
-                    <div className="relative w-full sm:w-44 h-36 rounded-xl overflow-hidden bg-slate-100 shrink-0">
-                        <img src={menu.imageUrl} alt={menu.name} className="w-full h-full object-cover" />
+            <div className="flex flex-col sm:flex-row gap-4 p-4 sm:p-5 flex-1">
+                <div className="relative w-full sm:w-40 h-44 sm:h-36 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                    <img
+                        src={menu.imageUrl}
+                        alt={menu.name}
+                        className={`w-full h-full object-cover ${
+                            menu.isClosed || menu.globalDisabled ? 'grayscale opacity-75' : ''
+                        }`}
+                    />
+                    <div className="absolute top-2 left-2 flex flex-wrap gap-1">
                         {menu.featured && (
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shadow">
                                 Featured
                             </span>
                         )}
+                        {hasDiscount && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shadow">
+                                {discountPercent}% OFF
+                            </span>
+                        )}
                     </div>
+                </div>
 
-                    <div className="flex-1 min-w-0 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-lg font-bold text-slate-900">{menu.name}</h2>
+                <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
+                    <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                                {menu.name}
+                            </h2>
+                            <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    menu.globalDisabled || menu.isClosed
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                }`}
+                            >
+                                <span
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                        menu.globalDisabled || menu.isClosed
+                                            ? 'bg-rose-500'
+                                            : 'bg-emerald-500'
+                                    }`}
+                                />
+                                {menu.globalDisabled ? 'Off Globally' : menu.isClosed ? 'Closed' : 'Open'}
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
                             {menu.isGlobal && (
                                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                     HQ Catalog
+                                </span>
+                            )}
+                            {menu.cuisine && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 capitalize">
+                                    {menu.cuisine}
                                 </span>
                             )}
                             {typeof menu.categoryId === 'object' && menu.categoryId?.name && (
@@ -230,19 +269,16 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                                         : ''}
                                 </span>
                             )}
-                            {menu.globalDisabled && (
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                    Disabled by Super Admin
-                                </span>
-                            )}
                         </div>
 
                         <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                             {menu.description}
                         </p>
+                    </div>
 
-                        <div className="flex items-baseline gap-2 pt-1">
-                            <span className="text-base font-extrabold text-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-lg font-extrabold text-slate-900">
                                 &#8377;{effectivePrice.toLocaleString('en-IN')}
                             </span>
                             {hasDiscount && (
@@ -251,30 +287,37 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                                 </span>
                             )}
                         </div>
+
+                        {isRestaurant && (
+                            <div className="flex items-center gap-2.5">
+                                {menu.globalDisabled ? (
+                                    <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200">
+                                        Disabled by HQ
+                                    </span>
+                                ) : (
+                                    <ToggleButton
+                                        handleCloseOpenButton={() =>
+                                            handleCloseOpenButton(menu._id, menu.isClosed)
+                                        }
+                                        isClosed={menu.isClosed}
+                                    />
+                                )}
+                                {isBranchManager && !menu.isGlobal && (
+                                    <button
+                                        type="button"
+                                        onClick={handleEditMenuOpen}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                    >
+                                        <EditOutlinedIcon sx={{ fontSize: 14 }} />
+                                        Edit
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
-
-                {isRestaurant && (
-                    <div className="flex sm:flex-row md:flex-col items-center gap-2 shrink-0">
-                        {menu.globalDisabled ? (
-                            <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200 text-center">
-                                Off Globally
-                            </span>
-                        ) : (
-                            <ToggleButton
-                                handleCloseOpenButton={() => handleCloseOpenButton(menu._id, menu.isClosed)}
-                                isClosed={menu.isClosed}
-                            />
-                        )}
-                        {isBranchManager && !menu.isGlobal && (
-                            <CustomButton onClick={handleEditMenuOpen} className="sm:w-full">
-                                Edit
-                            </CustomButton>
-                        )}
-                    </div>
-                )}
             </div>
-        </div>
+        </article>
     );
 };
 

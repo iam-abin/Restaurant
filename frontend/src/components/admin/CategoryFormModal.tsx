@@ -1,20 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import {
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    TextField,
-} from '@mui/material';
+import { Button, FormControl, InputLabel, MenuItem, Select, TextField } from '@mui/material';
+import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import { createAdminCategoryApi, updateAdminCategoryApi } from '../../api/apiMethods/menu';
 import { ICategorySummaryItem, ICategoryTreeItem } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { CategoryFormSchema, categoryFormSchema, validateWithSchema } from '../../schema';
+import AppDialog from '../common/AppDialog';
 
 interface ICategoryFormModalProps {
     open: boolean;
@@ -95,72 +86,23 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
     };
 
     return (
-        <Dialog
+        <AppDialog
             open={open}
-            onClose={() => !isSubmitting && onClose()}
-            fullWidth
+            onClose={onClose}
+            disableClose={isSubmitting}
             maxWidth="xs"
-            PaperProps={{ sx: { borderRadius: '16px' } }}
-        >
-            <form noValidate onSubmit={handleSubmit}>
-                <DialogTitle sx={{ fontWeight: 700 }}>
-                    {editingCategory ? 'Edit Category' : parentId ? 'Add Subcategory' : 'Add Category'}
-                </DialogTitle>
-                <DialogContent className="space-y-3 pt-2">
-                    <FormControl fullWidth size="small" margin="dense">
-                        <InputLabel id="cat-parent-select-label">Parent Category</InputLabel>
-                        <Select
-                            labelId="cat-parent-select-label"
-                            value={parentId}
-                            label="Parent Category"
-                            onChange={(e) => setParentId(e.target.value)}
-                        >
-                            <MenuItem value="">None (Top-Level Category)</MenuItem>
-                            {categoryTree
-                                .filter((c) => c._id !== editingCategory?._id)
-                                .map((cat) => (
-                                    <MenuItem key={cat._id} value={cat._id}>
-                                        {cat.name}
-                                    </MenuItem>
-                                ))}
-                        </Select>
-                    </FormControl>
-
-                    <TextField
-                        fullWidth
-                        required
-                        margin="dense"
-                        size="small"
-                        label={parentId ? 'Subcategory Name' : 'Category Name'}
-                        placeholder={parentId ? 'e.g. Veg Burgers' : 'e.g. Burgers & Wraps'}
-                        value={name}
-                        error={!!errors.name}
-                        helperText={errors.name}
-                        onChange={(e) => {
-                            setName(e.target.value);
-                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
-                        }}
-                    />
-
-                    <TextField
-                        fullWidth
-                        multiline
-                        minRows={2}
-                        margin="dense"
-                        size="small"
-                        label="Description (optional)"
-                        value={description}
-                        error={!!errors.description}
-                        helperText={errors.description}
-                        onChange={(e) => {
-                            setDescription(e.target.value);
-                            if (errors.description)
-                                setErrors((prev) => ({ ...prev, description: undefined }));
-                        }}
-                    />
-                </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                    <Button onClick={onClose} disabled={isSubmitting} sx={{ textTransform: 'none' }}>
+            accent="indigo"
+            icon={<CategoryOutlinedIcon fontSize="small" />}
+            title={editingCategory ? 'Edit Category' : parentId ? 'Add Subcategory' : 'Add Category'}
+            subtitle="Organize global catalog items cleanly under menus and sections"
+            onSubmit={handleSubmit}
+            actions={
+                <>
+                    <Button
+                        onClick={onClose}
+                        disabled={isSubmitting}
+                        sx={{ textTransform: 'none', color: 'text.secondary', fontWeight: 600 }}
+                    >
                         Cancel
                     </Button>
                     <Button
@@ -172,14 +114,68 @@ const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
                             '&:hover': { backgroundColor: '#4338ca' },
                             textTransform: 'none',
                             fontWeight: 600,
-                            borderRadius: '8px',
+                            borderRadius: '10px',
+                            px: 2.5,
                         }}
                     >
                         {isSubmitting ? 'Saving...' : editingCategory ? 'Save Changes' : 'Create'}
                     </Button>
-                </DialogActions>
-            </form>
-        </Dialog>
+                </>
+            }
+        >
+            <div className="space-y-3">
+                <FormControl fullWidth size="small" margin="dense">
+                    <InputLabel id="cat-parent-select-label">Parent Category</InputLabel>
+                    <Select
+                        labelId="cat-parent-select-label"
+                        value={parentId}
+                        label="Parent Category"
+                        onChange={(e) => setParentId(e.target.value)}
+                    >
+                        <MenuItem value="">None (Top-Level Category)</MenuItem>
+                        {categoryTree
+                            .filter((c) => c._id !== editingCategory?._id)
+                            .map((cat) => (
+                                <MenuItem key={cat._id} value={cat._id}>
+                                    {cat.name}
+                                </MenuItem>
+                            ))}
+                    </Select>
+                </FormControl>
+
+                <TextField
+                    fullWidth
+                    required
+                    margin="dense"
+                    size="small"
+                    label={parentId ? 'Subcategory Name' : 'Category Name'}
+                    placeholder={parentId ? 'e.g. Veg Burgers' : 'e.g. Burgers & Wraps'}
+                    value={name}
+                    error={!!errors.name}
+                    helperText={errors.name}
+                    onChange={(e) => {
+                        setName(e.target.value);
+                        if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                    }}
+                />
+
+                <TextField
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    margin="dense"
+                    size="small"
+                    label="Description (optional)"
+                    value={description}
+                    error={!!errors.description}
+                    helperText={errors.description}
+                    onChange={(e) => {
+                        setDescription(e.target.value);
+                        if (errors.description) setErrors((prev) => ({ ...prev, description: undefined }));
+                    }}
+                />
+            </div>
+        </AppDialog>
     );
 };
 

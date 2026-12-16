@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
+import { Button, TextField } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { createBranchApi, updateBranchApi } from '../../api/apiMethods/restaurant';
 import { IBranchListItem } from '../../types';
@@ -7,6 +7,7 @@ import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { BranchFormSchema, branchFormSchema, validateWithSchema } from '../../schema';
 import DetectLocationButton from '../common/DetectLocationButton';
 import ImageDropzone from '../common/ImageDropzone';
+import AppDialog from '../common/AppDialog';
 
 interface IBranchFormModalProps {
     open: boolean;
@@ -117,152 +118,26 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
     };
 
     return (
-        <Dialog
+        <AppDialog
             open={open}
-            onClose={() => !isSubmitting && onClose()}
-            fullWidth
+            onClose={onClose}
+            disableClose={isSubmitting}
             maxWidth="sm"
-            PaperProps={{ sx: { borderRadius: '18px' } }}
-        >
-            <form noValidate onSubmit={handleSubmit}>
-                <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
-                    {editingBranch ? 'Edit Branch Details' : 'Create New Branch'}
-                </DialogTitle>
-                <DialogContent dividers className="space-y-4">
-                    <ImageDropzone
-                        label="Branch Cover Image"
-                        helperText="Upload a crisp storefront photo (optional)"
-                        previewUrl={previewUrl || null}
-                        fileName={imageFile?.name || null}
-                        error={errors.image}
-                        placeholderIcon={<StorefrontOutlinedIcon />}
-                        previewAlt={form.name || 'Branch cover preview'}
-                        onFileSelect={handleFileSelect}
-                        onClear={
-                            imageFile
-                                ? () => {
-                                      setImageFile(null);
-                                      setPreviewUrl(editingBranch?.imageUrl || '');
-                                  }
-                                : undefined
-                        }
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <TextField
-                            fullWidth
-                            required
-                            size="small"
-                            label="Branch Name"
-                            placeholder="e.g. Restro Downtown Flagship"
-                            value={form.name}
-                            error={!!errors.name}
-                            helperText={errors.name}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, name: e.target.value }));
-                                if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
-                            }}
-                        />
-                        <TextField
-                            fullWidth
-                            size="small"
-                            label="Contact Phone (10 digits)"
-                            placeholder="e.g. 9876543210"
-                            value={form.phone}
-                            error={!!errors.phone}
-                            helperText={errors.phone}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, phone: e.target.value }));
-                                if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
-                            }}
-                        />
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="text-xs font-semibold text-slate-700">Branch Location</span>
-                        <DetectLocationButton
-                            disabled={isSubmitting}
-                            onDetected={(location: IDetectedLocation) => {
-                                setForm((prev) => ({
-                                    ...prev,
-                                    address: location.address || prev.address,
-                                    city: location.city || prev.city,
-                                    country: location.country || prev.country,
-                                }));
-                                setErrors((prev) => ({
-                                    ...prev,
-                                    address: undefined,
-                                    city: undefined,
-                                    country: undefined,
-                                }));
-                            }}
-                        />
-                    </div>
-
-                    <TextField
-                        fullWidth
-                        required
-                        size="small"
-                        label="Street Address"
-                        placeholder="e.g. 42 MG Road, Sector 14"
-                        value={form.address}
-                        error={!!errors.address}
-                        helperText={errors.address}
-                        onChange={(e) => {
-                            setForm((prev) => ({ ...prev, address: e.target.value }));
-                            if (errors.address) setErrors((prev) => ({ ...prev, address: undefined }));
-                        }}
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                        <TextField
-                            fullWidth
-                            required
-                            size="small"
-                            label="City"
-                            value={form.city}
-                            error={!!errors.city}
-                            helperText={errors.city}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, city: e.target.value }));
-                                if (errors.city) setErrors((prev) => ({ ...prev, city: undefined }));
-                            }}
-                        />
-                        <TextField
-                            fullWidth
-                            required
-                            size="small"
-                            label="Country"
-                            value={form.country}
-                            error={!!errors.country}
-                            helperText={errors.country}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, country: e.target.value }));
-                                if (errors.country) setErrors((prev) => ({ ...prev, country: undefined }));
-                            }}
-                        />
-                        <TextField
-                            fullWidth
-                            size="small"
-                            type="number"
-                            label="Prep / Delivery (mins)"
-                            inputProps={{ min: 1, max: 300 }}
-                            value={form.deliveryTime}
-                            error={!!errors.deliveryTime}
-                            helperText={errors.deliveryTime}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, deliveryTime: e.target.value }));
-                                if (errors.deliveryTime)
-                                    setErrors((prev) => ({ ...prev, deliveryTime: undefined }));
-                            }}
-                        />
-                    </div>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2 }}>
+            accent="indigo"
+            icon={<StorefrontOutlinedIcon fontSize="small" />}
+            title={editingBranch ? 'Edit Branch Details' : 'Create New Branch'}
+            subtitle={
+                editingBranch
+                    ? 'Update storefront cover, location, contact phone, and delivery SLA'
+                    : 'Register a new restaurant branch in the platform network'
+            }
+            onSubmit={handleSubmit}
+            actions={
+                <>
                     <Button
                         onClick={onClose}
                         disabled={isSubmitting}
-                        sx={{ textTransform: 'none', color: '#475569' }}
+                        sx={{ textTransform: 'none', color: 'text.secondary', fontWeight: 600 }}
                     >
                         Cancel
                     </Button>
@@ -281,9 +156,140 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
                     >
                         {isSubmitting ? 'Saving...' : editingBranch ? 'Save Changes' : 'Create Branch'}
                     </Button>
-                </DialogActions>
-            </form>
-        </Dialog>
+                </>
+            }
+        >
+            <div className="space-y-4">
+                <ImageDropzone
+                    label="Branch Cover Image"
+                    helperText="Upload a crisp storefront photo (optional)"
+                    previewUrl={previewUrl || null}
+                    fileName={imageFile?.name || null}
+                    error={errors.image}
+                    placeholderIcon={<StorefrontOutlinedIcon />}
+                    previewAlt={form.name || 'Branch cover preview'}
+                    onFileSelect={handleFileSelect}
+                    onClear={
+                        imageFile
+                            ? () => {
+                                  setImageFile(null);
+                                  setPreviewUrl(editingBranch?.imageUrl || '');
+                              }
+                            : undefined
+                    }
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <TextField
+                        fullWidth
+                        required
+                        size="small"
+                        label="Branch Name"
+                        placeholder="e.g. Restro Downtown Flagship"
+                        value={form.name}
+                        error={!!errors.name}
+                        helperText={errors.name}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, name: e.target.value }));
+                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                        }}
+                    />
+                    <TextField
+                        fullWidth
+                        size="small"
+                        label="Contact Phone (10 digits)"
+                        placeholder="e.g. 9876543210"
+                        value={form.phone}
+                        error={!!errors.phone}
+                        helperText={errors.phone}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, phone: e.target.value }));
+                            if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                        }}
+                    />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-xs font-semibold text-slate-700">Branch Location</span>
+                    <DetectLocationButton
+                        disabled={isSubmitting}
+                        onDetected={(location: IDetectedLocation) => {
+                            setForm((prev) => ({
+                                ...prev,
+                                address: location.address || prev.address,
+                                city: location.city || prev.city,
+                                country: location.country || prev.country,
+                            }));
+                            setErrors((prev) => ({
+                                ...prev,
+                                address: undefined,
+                                city: undefined,
+                                country: undefined,
+                            }));
+                        }}
+                    />
+                </div>
+
+                <TextField
+                    fullWidth
+                    required
+                    size="small"
+                    label="Street Address"
+                    placeholder="e.g. 42 MG Road, Sector 14"
+                    value={form.address}
+                    error={!!errors.address}
+                    helperText={errors.address}
+                    onChange={(e) => {
+                        setForm((prev) => ({ ...prev, address: e.target.value }));
+                        if (errors.address) setErrors((prev) => ({ ...prev, address: undefined }));
+                    }}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <TextField
+                        fullWidth
+                        required
+                        size="small"
+                        label="City"
+                        value={form.city}
+                        error={!!errors.city}
+                        helperText={errors.city}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, city: e.target.value }));
+                            if (errors.city) setErrors((prev) => ({ ...prev, city: undefined }));
+                        }}
+                    />
+                    <TextField
+                        fullWidth
+                        required
+                        size="small"
+                        label="Country"
+                        value={form.country}
+                        error={!!errors.country}
+                        helperText={errors.country}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, country: e.target.value }));
+                            if (errors.country) setErrors((prev) => ({ ...prev, country: undefined }));
+                        }}
+                    />
+                    <TextField
+                        fullWidth
+                        size="small"
+                        type="number"
+                        label="Prep / Delivery (mins)"
+                        inputProps={{ min: 1, max: 300 }}
+                        value={form.deliveryTime}
+                        error={!!errors.deliveryTime}
+                        helperText={errors.deliveryTime}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, deliveryTime: e.target.value }));
+                            if (errors.deliveryTime)
+                                setErrors((prev) => ({ ...prev, deliveryTime: undefined }));
+                        }}
+                    />
+                </div>
+            </div>
+        </AppDialog>
     );
 };
 
