@@ -13,16 +13,16 @@ import {
     Tabs,
     TextField,
 } from '@mui/material';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import { createBlogApi, updateBlogApi } from '../../api/apiMethods/blog';
 import { BlogStatus, BlogTemplate, IBlogPost } from '../../types';
-import { checkFileType, hotToastMessage } from '../../utils';
+import { hotToastMessage } from '../../utils';
 import { BLOG_TEMPLATE_CONFIGS, getBlogTemplateConfig, stripHtmlText } from '../blog/blogTemplates';
 import RichTextEditor from '../blog/RichTextEditor';
 import BlogTemplateRenderer from '../blog/BlogTemplateRenderer';
+import ImageDropzone from '../common/ImageDropzone';
 
 interface IBlogEditorModalProps {
     open: boolean;
@@ -105,13 +105,7 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
         }
     };
 
-    const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (!checkFileType(file, 'image')) {
-            hotToastMessage('Please select a valid image file', 'error');
-            return;
-        }
+    const handleImageFileSelect = (file: File): void => {
         setImageFile(file);
     };
 
@@ -220,7 +214,13 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
                 </Tabs>
             </DialogTitle>
 
-            <DialogContent dividers sx={{ backgroundColor: '#f8fafc', p: 3 }}>
+            <DialogContent
+                dividers
+                sx={{
+                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
+                    p: 3,
+                }}
+            >
                 {activeTab === 'preview' ? (
                     <BlogTemplateRenderer
                         post={{
@@ -373,11 +373,11 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
                                     />
                                 </div>
 
-                                <div className="md:col-span-8">
+                                <div className="md:col-span-12 space-y-3">
                                     <TextField
                                         fullWidth
                                         size="small"
-                                        label="Cover Image URL (or upload a file)"
+                                        label="Cover Image URL (or drag & drop a file below)"
                                         placeholder="https://..."
                                         value={coverImageUrl}
                                         onChange={(e) => {
@@ -385,20 +385,23 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
                                             setCoverImageUrl(e.target.value);
                                         }}
                                     />
-                                </div>
-                                <div className="md:col-span-4 flex items-center gap-2">
-                                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                                        <CloudUploadOutlinedIcon sx={{ fontSize: 16 }} />
-                                        <span className="truncate">
-                                            {imageFile ? imageFile.name : 'Upload Cover Image'}
-                                        </span>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            className="hidden"
-                                            onChange={handleImageFileChange}
-                                        />
-                                    </label>
+                                    <ImageDropzone
+                                        label="Cover Image"
+                                        helperText="Shown at the top of the article and blog cards"
+                                        previewUrl={previewImageUrl || null}
+                                        fileName={imageFile?.name || null}
+                                        previewShape="banner"
+                                        previewAlt={title || 'Blog cover preview'}
+                                        onFileSelect={handleImageFileSelect}
+                                        onClear={
+                                            imageFile || coverImageUrl
+                                                ? () => {
+                                                      setImageFile(null);
+                                                      setCoverImageUrl('');
+                                                  }
+                                                : undefined
+                                        }
+                                    />
                                 </div>
                             </div>
                         </section>

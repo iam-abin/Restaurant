@@ -69,7 +69,7 @@ const SupportDetailDrawer: React.FC<SupportDetailDrawerProps> = ({ open, item, o
             PaperProps={{
                 sx: {
                     width: { xs: '100%', sm: 520 },
-                    backgroundColor: '#f8fafc',
+                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                 },
             }}
         >

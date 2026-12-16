@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Avatar, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { createBranchApi, updateBranchApi } from '../../api/apiMethods/restaurant';
 import { IBranchListItem } from '../../types';
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { BranchFormSchema, branchFormSchema, validateWithSchema } from '../../schema';
 import DetectLocationButton from '../common/DetectLocationButton';
+import ImageDropzone from '../common/ImageDropzone';
 
 interface IBranchFormModalProps {
     open: boolean;
@@ -60,9 +60,7 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
         setImageFile(null);
     }, [open, editingBranch]);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const handleFileSelect = (file: File): void => {
         setImageFile(file);
         setPreviewUrl(URL.createObjectURL(file));
         if (errors.image) setErrors((prev) => ({ ...prev, image: undefined }));
@@ -131,31 +129,24 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
                     {editingBranch ? 'Edit Branch Details' : 'Create New Branch'}
                 </DialogTitle>
                 <DialogContent dividers className="space-y-4">
-                    <div className="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <Avatar
-                            src={previewUrl || undefined}
-                            variant="rounded"
-                            sx={{ width: 64, height: 64, bgcolor: '#e0e7ff', color: '#4338ca' }}
-                        >
-                            <StorefrontOutlinedIcon />
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-slate-800">Branch Cover Image</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                                Upload a crisp storefront photo (optional)
-                            </p>
-                            <label className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors">
-                                <CloudUploadOutlinedIcon sx={{ fontSize: 15 }} />
-                                {imageFile ? 'Change Image' : 'Upload Photo'}
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={handleFileChange}
-                                />
-                            </label>
-                        </div>
-                    </div>
+                    <ImageDropzone
+                        label="Branch Cover Image"
+                        helperText="Upload a crisp storefront photo (optional)"
+                        previewUrl={previewUrl || null}
+                        fileName={imageFile?.name || null}
+                        error={errors.image}
+                        placeholderIcon={<StorefrontOutlinedIcon />}
+                        previewAlt={form.name || 'Branch cover preview'}
+                        onFileSelect={handleFileSelect}
+                        onClear={
+                            imageFile
+                                ? () => {
+                                      setImageFile(null);
+                                      setPreviewUrl(editingBranch?.imageUrl || '');
+                                  }
+                                : undefined
+                        }
+                    />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <TextField

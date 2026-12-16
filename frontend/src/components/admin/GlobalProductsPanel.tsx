@@ -20,6 +20,7 @@ import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import { IAdminProductItem, ICategoryTreeItem } from '../../types';
+import { indigoOutlinedBtnSx } from '../../utils/muiThemeSx';
 import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 
 interface IGlobalProductsPanelProps {
@@ -320,17 +321,7 @@ const GlobalProductsPanel: React.FC<IGlobalProductsPanelProps> = ({
                                                         <StorefrontOutlinedIcon sx={{ fontSize: 16 }} />
                                                     }
                                                     onClick={() => onOpenBranches(product)}
-                                                    sx={{
-                                                        textTransform: 'none',
-                                                        borderRadius: '10px',
-                                                        fontWeight: 600,
-                                                        borderColor: '#c7d2fe',
-                                                        color: '#4338ca',
-                                                        '&:hover': {
-                                                            borderColor: '#4f46e5',
-                                                            backgroundColor: '#eef2ff',
-                                                        },
-                                                    }}
+                                                    sx={indigoOutlinedBtnSx()}
                                                 >
                                                     Branches
                                                 </Button>

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-    Avatar,
     Button,
     Dialog,
     DialogActions,
@@ -15,11 +14,11 @@ import {
     TextField,
 } from '@mui/material';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { createAdminProductApi, updateAdminProductApi } from '../../api/apiMethods/menu';
 import { IAdminProductItem, ICategoryTreeItem } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { getGlobalProductSchema, validateWithSchema } from '../../schema';
+import ImageDropzone from '../common/ImageDropzone';
 
 interface IProductFormModalProps {
     open: boolean;
@@ -91,9 +90,7 @@ const ProductFormModal: React.FC<IProductFormModalProps> = ({
         return categoryTree.find((c) => c._id === form.categoryId)?.subCategories ?? [];
     }, [categoryTree, form.categoryId]);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const handleFileSelect = (file: File): void => {
         setImageFile(file);
         setPreviewUrl(URL.createObjectURL(file));
         if (errors.image) setErrors((prev) => ({ ...prev, image: undefined }));
@@ -163,34 +160,25 @@ const ProductFormModal: React.FC<IProductFormModalProps> = ({
                     {editingProduct ? 'Edit Global Product' : 'Add Global Catalog Product'}
                 </DialogTitle>
                 <DialogContent dividers className="space-y-4">
-                    <div className="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <Avatar
-                            src={previewUrl || undefined}
-                            variant="rounded"
-                            sx={{ width: 68, height: 68, bgcolor: '#eef2ff', color: '#4338ca' }}
-                        >
-                            <FastfoodOutlinedIcon />
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-slate-800">
-                                Product Image {!editingProduct && <span className="text-rose-500">*</span>}
-                            </p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                                Shown across all restaurant branches and customer menus
-                            </p>
-                            <label className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors">
-                                <CloudUploadOutlinedIcon sx={{ fontSize: 15 }} />
-                                {imageFile ? 'Change Image' : 'Upload Photo'}
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={handleFileChange}
-                                />
-                            </label>
-                            {errors.image && <p className="text-xs text-rose-600 mt-1">{errors.image}</p>}
-                        </div>
-                    </div>
+                    <ImageDropzone
+                        label="Product Image"
+                        required={!editingProduct}
+                        helperText="Shown across all restaurant branches and customer menus"
+                        previewUrl={previewUrl || null}
+                        fileName={imageFile?.name || null}
+                        error={errors.image}
+                        placeholderIcon={<FastfoodOutlinedIcon />}
+                        previewAlt={form.name || 'Product image preview'}
+                        onFileSelect={handleFileSelect}
+                        onClear={
+                            imageFile
+                                ? () => {
+                                      setImageFile(null);
+                                      setPreviewUrl(editingProduct?.imageUrl || '');
+                                  }
+                                : undefined
+                        }
+                    />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <TextField

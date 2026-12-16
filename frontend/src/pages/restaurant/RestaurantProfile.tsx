@@ -1,10 +1,10 @@
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { CircularProgress } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 
-import { checkFileType, hotToastMessage, IDetectedLocation } from '../../utils';
+import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
 import { updateRestaurantApi } from '../../api/apiMethods';
 import { IResponse, ICuisineResponse, IRestaurant, IUser } from '../../types';
@@ -36,7 +36,6 @@ const inputFieldClass =
 const RestaurantProfile: React.FC = () => {
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const {
         restaurantData,
@@ -104,17 +103,15 @@ const RestaurantProfile: React.FC = () => {
         }
     };
 
-    const handleImageChange = (event: ChangeEvent<HTMLInputElement>): void => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        if (!checkFileType(file, 'image')) {
-            hotToastMessage('Please select a valid image file.', 'error');
-            return;
-        }
-
+    const handleImageSelect = (file: File): void => {
         setSelectedFile(file);
         setInput((prev) => ({ ...prev, image: file }));
+        setErrors((prev) => ({ ...prev, image: undefined }));
+    };
+
+    const handleClearImage = (): void => {
+        setSelectedFile(null);
+        setInput((prev) => ({ ...prev, image: undefined }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
@@ -230,8 +227,8 @@ const RestaurantProfile: React.FC = () => {
                     previewUrl={previewUrl}
                     selectedFileName={selectedFile?.name}
                     imageError={errors.image}
-                    fileInputRef={fileInputRef}
-                    onImageChange={handleImageChange}
+                    onImageSelect={handleImageSelect}
+                    onImageClear={selectedFile ? handleClearImage : undefined}
                     readinessFields={readinessFields}
                     completedCount={completedCount}
                     isProfileIncomplete={isProfileIncomplete}

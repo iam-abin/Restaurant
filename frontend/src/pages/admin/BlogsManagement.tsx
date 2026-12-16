@@ -413,7 +413,13 @@ const BlogsManagement: React.FC = () => {
                 PaperProps={{ sx: { borderRadius: '20px' } }}
             >
                 <DialogTitle sx={{ fontWeight: 700 }}>Template Preview</DialogTitle>
-                <DialogContent dividers sx={{ backgroundColor: '#f8fafc', p: 3 }}>
+                <DialogContent
+                    dividers
+                    sx={{
+                        backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
+                        p: 3,
+                    }}
+                >
                     {previewBlog && <BlogTemplateRenderer post={previewBlog} />}
                 </DialogContent>
                 <DialogActions sx={{ px: 3, py: 1.5 }}>

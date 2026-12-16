@@ -12,7 +12,8 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import LoaderCircle from '../Loader/LoaderCircle';
-import { hotToastMessage, checkFileType } from '../../utils';
+import { hotToastMessage } from '../../utils';
+import ImageDropzone from '../common/ImageDropzone';
 import { MenuFormSchema, menuSchema, validateWithSchema } from '../../schema';
 import { IResponse } from '../../types/api';
 import { addMenuItemApi } from '../../api/apiMethods/menu';
@@ -107,17 +108,7 @@ const MenuModal: React.FC<IMenuModalProps> = ({
         }
     };
 
-    const handleImageChange = (e: ChangeEvent<HTMLInputElement>): void => {
-        const file: File | undefined = e.target.files?.[0];
-        if (!file) return;
-        // Validate file type
-        const requiredFileType: string = 'image';
-        const isValid: boolean = checkFileType(file, requiredFileType);
-        if (!isValid) {
-            hotToastMessage(`Please select a valid ${requiredFileType} file.`, 'error');
-            return;
-        }
-
+    const handleImageSelect = (file: File): void => {
         setInput((prev) => ({ ...prev, image: file }));
         setErrors((prev) => ({ ...prev, image: undefined }));
         const reader: FileReader = new FileReader();
@@ -322,35 +313,29 @@ const MenuModal: React.FC<IMenuModalProps> = ({
                             {errors.cuisine && <span className="text-red-500 text-sm">{errors.cuisine}</span>}
                         </Grid>
                         <Grid item xs={12}>
-                            <CustomButton
-                                variant="contained"
-                                className="w-full"
-                                sx={{ background: '#059dc0' }}
-                                onClick={() => document.getElementById('fileInput')?.click()}
-                            >
-                                Choose image
-                                <input
-                                    type="file"
-                                    id="fileInput"
-                                    hidden
-                                    accept="image/*"
-                                    onChange={handleImageChange}
-                                />
-                            </CustomButton>
-                            {previewImage && (
-                                <Box mt={2} textAlign="center">
-                                    <img
-                                        src={previewImage ?? ''}
-                                        alt="Preview"
-                                        style={{
-                                            width: '100%',
-                                            maxHeight: 200,
-                                            objectFit: 'cover',
-                                            borderRadius: 8,
-                                        }}
-                                    />
-                                </Box>
-                            )}
+                            <ImageDropzone
+                                label="Dish Image"
+                                required={!isEditMode}
+                                helperText="Appears on the branch menu card for customers"
+                                previewUrl={previewImage}
+                                fileName={input.image instanceof File ? input.image.name : null}
+                                error={errors.image}
+                                previewShape="banner"
+                                previewAlt={input.name || 'Menu dish preview'}
+                                onFileSelect={handleImageSelect}
+                                onClear={
+                                    input.image instanceof File
+                                        ? () => {
+                                              setInput((prev) => ({ ...prev, image: undefined }));
+                                              setPreviewImage(
+                                                  isEditMode && initialValues?.imageUrl
+                                                      ? initialValues.imageUrl
+                                                      : null,
+                                              );
+                                          }
+                                        : undefined
+                                }
+                            />
                         </Grid>
                         <Grid item xs={12}>
                             <CustomButton className="w-full" type="submit" disabled={isLoading}>

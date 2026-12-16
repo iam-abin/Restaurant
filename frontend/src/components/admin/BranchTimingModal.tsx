@@ -22,7 +22,12 @@ const BranchTimingModal: React.FC<IBranchTimingModalProps> = ({ open, branch, on
             <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
                 {branch ? `${branch.name} — Timings & Holidays` : 'Branch Timings & Holidays'}
             </DialogTitle>
-            <DialogContent dividers sx={{ backgroundColor: '#f8fafc' }}>
+            <DialogContent
+                dividers
+                sx={{
+                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
+                }}
+            >
                 {branch && (
                     <BranchTimingHolidayPanel
                         restaurantId={branch._id}

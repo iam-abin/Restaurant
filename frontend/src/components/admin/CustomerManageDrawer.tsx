@@ -144,7 +144,7 @@ const CustomerManageDrawer: React.FC<ICustomerManageDrawerProps> = ({
                 PaperProps={{
                     sx: {
                         width: { xs: '100%', sm: 660, lg: 780 },
-                        backgroundColor: '#f8fafc',
+                        backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                     },
                 }}
             >

@@ -1,10 +1,9 @@
-import { ChangeEvent, RefObject } from 'react';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import { ICuisineResponse } from '../../types';
+import ImageDropzone from '../common/ImageDropzone';
 
 export interface BranchReadinessItem {
     label: string;
@@ -18,8 +17,8 @@ interface BranchIdentityRailProps {
     previewUrl?: string;
     selectedFileName?: string;
     imageError?: string;
-    fileInputRef: RefObject<HTMLInputElement>;
-    onImageChange: (e: ChangeEvent<HTMLInputElement>) => void;
+    onImageSelect: (file: File) => void;
+    onImageClear?: () => void;
     readinessFields: BranchReadinessItem[];
     completedCount: number;
     isProfileIncomplete: boolean;
@@ -33,8 +32,8 @@ const BranchIdentityRail: React.FC<BranchIdentityRailProps> = ({
     previewUrl,
     selectedFileName,
     imageError,
-    fileInputRef,
-    onImageChange,
+    onImageSelect,
+    onImageClear,
     readinessFields,
     completedCount,
     isProfileIncomplete,
@@ -63,24 +62,6 @@ const BranchIdentityRail: React.FC<BranchIdentityRailProps> = ({
                             {locationLine || 'Location not set'}
                         </p>
                     </div>
-
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        name="image"
-                        accept="image/*"
-                        onChange={onImageChange}
-                        className="hidden"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        title="Upload branch banner photo"
-                        aria-label="Upload branch banner photo"
-                        className="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-950/80 hover:bg-emerald-600 text-white border border-white/20 flex items-center justify-center shadow transition-colors"
-                    >
-                        <PhotoCameraOutlinedIcon sx={{ fontSize: 17 }} />
-                    </button>
                 </div>
 
                 <div className="p-5 space-y-3">
@@ -92,14 +73,18 @@ const BranchIdentityRail: React.FC<BranchIdentityRailProps> = ({
                         </span>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 transition-colors"
-                    >
-                        {selectedFileName ? `Selected: ${selectedFileName}` : 'Change Branch Banner'}
-                    </button>
-                    {imageError && <p className="text-xs text-rose-600">{imageError}</p>}
+                    <ImageDropzone
+                        compact
+                        label="Branch Banner"
+                        previewUrl={previewUrl || null}
+                        fileName={selectedFileName || null}
+                        error={imageError}
+                        placeholderIcon={<StorefrontOutlinedIcon />}
+                        previewAlt={name || 'Branch Banner'}
+                        uploadButtonLabel={previewUrl ? 'Change Banner' : 'Upload Banner'}
+                        onFileSelect={onImageSelect}
+                        onClear={onImageClear}
+                    />
                 </div>
             </div>
 

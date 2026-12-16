@@ -23,6 +23,7 @@ import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 
 import { getBranchesApi, toggleBranchBlockApi } from '../../api/apiMethods/restaurant';
+import { indigoAvatarSx, indigoOutlinedBtnSx } from '../../utils/muiThemeSx';
 import { IBranchListItem, UserRole } from '../../types';
 import { checkRole, hotToastMessage } from '../../utils';
 import { useAppSelector } from '../../redux/hooks';
@@ -144,16 +145,7 @@ const RestaurantsList: React.FC = () => {
                             variant="outlined"
                             startIcon={<ScheduleOutlinedIcon />}
                             onClick={() => setDefaultTimingOpen(true)}
-                            sx={{
-                                borderColor: '#c7d2fe',
-                                color: '#4338ca',
-                                '&:hover': { borderColor: '#4f46e5', backgroundColor: '#eef2ff' },
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                borderRadius: '12px',
-                                px: 2,
-                                py: 1,
-                            }}
+                            sx={indigoOutlinedBtnSx({ borderRadius: '12px', px: 2, py: 1 })}
                         >
                             Default Timing
                         </Button>
@@ -274,13 +266,7 @@ const RestaurantsList: React.FC = () => {
                                                 <Avatar
                                                     src={branch.imageUrl || undefined}
                                                     variant="rounded"
-                                                    sx={{
-                                                        width: 44,
-                                                        height: 44,
-                                                        bgcolor: '#eef2ff',
-                                                        color: '#4338ca',
-                                                        borderRadius: '12px',
-                                                    }}
+                                                    sx={indigoAvatarSx(44, '12px')}
                                                 >
                                                     <StorefrontOutlinedIcon fontSize="small" />
                                                 </Avatar>
@@ -386,17 +372,7 @@ const RestaurantsList: React.FC = () => {
                                                     variant="outlined"
                                                     startIcon={<GroupOutlinedIcon sx={{ fontSize: 16 }} />}
                                                     onClick={() => setStaffDrawerBranch(branch)}
-                                                    sx={{
-                                                        textTransform: 'none',
-                                                        borderRadius: '10px',
-                                                        fontWeight: 600,
-                                                        borderColor: '#c7d2fe',
-                                                        color: '#4338ca',
-                                                        '&:hover': {
-                                                            borderColor: '#4f46e5',
-                                                            backgroundColor: '#eef2ff',
-                                                        },
-                                                    }}
+                                                    sx={indigoOutlinedBtnSx()}
                                                 >
                                                     Staff
                                                 </Button>
