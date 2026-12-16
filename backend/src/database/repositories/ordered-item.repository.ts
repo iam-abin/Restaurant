@@ -14,4 +14,12 @@ export class OrderedItemRepository {
         });
         return orderedItems;
     };
+
+    existsByOrderId = async (orderId: string, session?: mongoose.ClientSession): Promise<boolean> => {
+        const query = OrderedItemModel.exists({ orderId });
+        if (session) {
+            query.session(session);
+        }
+        return Boolean(await query);
+    };
 }

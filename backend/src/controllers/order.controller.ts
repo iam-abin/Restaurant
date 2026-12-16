@@ -14,8 +14,19 @@ export class OrderController {
         const { userId } = req.currentUser as IJwtPayload;
 
         const checkoutSessionData = req.body as RestaurantId;
-        const order = await this.orderService.createOrder(userId, checkoutSessionData);
+        const frontendOrigin = req.get('origin');
+        const order = await this.orderService.createOrder(userId, {
+            ...checkoutSessionData,
+            frontendOrigin,
+        });
         res.status(HTTP_STATUS_CODE.CREATED).json(createSuccessResponse('Order created successfully', order));
+    };
+
+    public verifyCheckoutSession = async (req: Request, res: Response): Promise<void> => {
+        const { userId } = req.currentUser as IJwtPayload;
+        const { sessionId } = req.params as { sessionId: string };
+        const result = await this.orderService.verifyCheckoutSession(userId, sessionId);
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Payment session verified', result));
     };
 
     public confirmOrderStripeWebhook = async (req: Request, res: Response): Promise<void> => {

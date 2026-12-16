@@ -7,7 +7,11 @@ export enum OrderStatus {
     PREPARING = 'preparing',
     OUT_FOR_DELIVERY = 'outfordelivery',
     DELIVERED = 'delivered',
+    FAILED = 'failed',
+    CANCELLED = 'cancelled',
 }
+
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'expired';
 
 export type Status = {
     status: OrderStatus;
@@ -17,12 +21,25 @@ export type OrderId = {
     orderId: string;
 };
 
+export interface IOrderSnapshotItem {
+    menuItemId: string;
+    name: string;
+    menuItemPrice: number;
+    quantity: number;
+    imageUrl?: string;
+}
+
 export interface IOrder {
     userId: string;
     restaurantId: string;
     addressId: string;
     totalAmount: number;
     status: OrderStatus;
+    paymentStatus?: PaymentStatus;
+    stripeSessionId?: string;
+    stripePaymentIntentId?: string;
+    paidAt?: Date;
+    items?: IOrderSnapshotItem[];
 }
 
 export type Orders = {
@@ -49,7 +66,7 @@ export interface IStripeLintItems {
         currency: string;
         product_data: {
             name: string;
-            images: string[];
+            images?: string[];
         };
         unit_amount: number;
     };

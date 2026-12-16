@@ -63,6 +63,14 @@ export class CartRepository {
         return await CartModel.deleteMany({ userId }, { session });
     };
 
+    deleteCartItemsByRestaurant = async (
+        userId: string,
+        restaurantId: string,
+        session?: ClientSession,
+    ): Promise<DeleteResult> => {
+        return await CartModel.deleteMany({ userId, restaurantId }, { session });
+    };
+
     countCartItems = async (restaurantId: string, userId: string): Promise<number> => {
         return CartModel.countDocuments({ restaurantId, userId });
     };

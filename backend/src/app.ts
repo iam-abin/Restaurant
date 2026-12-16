@@ -20,6 +20,7 @@ import {
     ratingRoutes,
     rbacRoutes,
     restaurantRoutes,
+    stripeWebhookRoutes,
     supportRoutes,
 } from './routes';
 import { appConfig } from './config/app-config';
@@ -56,7 +57,7 @@ app.use(rateLimiter({ limit: 10000, perRoute: false }));
 // Webhook route: Use express.raw() to preserve the raw payload as a Buffer.
 // This is necessary for signature verification of Stripe webhooks.
 // It must be defined before express.json(), as express.json() modifies the request body.
-app.use(`${appConfig.API_PREFIX}/webhook`, express.raw({ type: 'application/json' }), orderRoutes);
+app.use(`${appConfig.API_PREFIX}/webhook`, express.raw({ type: 'application/json' }), stripeWebhookRoutes);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

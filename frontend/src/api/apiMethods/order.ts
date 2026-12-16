@@ -6,6 +6,10 @@ export const checkoutOrderApi = async (orderData: { restaurantId: string }): Pro
     return await makeApiCall('post', orderApiUrls.checkoutOrderUrl, orderData);
 };
 
+export const verifyPaymentSessionApi = async (sessionId: string): Promise<IResponse> => {
+    return await makeApiCall('get', orderApiUrls.verifyPaymentSessionUrl(sessionId));
+};
+
 export const getMyOrdersApi = async (currentPage: number, limit?: number): Promise<IResponse> => {
     return await makeApiCall('get', orderApiUrls.getMyOrdersUrl(currentPage, limit));
 };

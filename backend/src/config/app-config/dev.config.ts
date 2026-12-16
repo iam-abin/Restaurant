@@ -9,7 +9,7 @@ const FRONTEND_URLS: string[] =
                 url && url !== 'null' && url !== 'undefined' && url !== '' && url !== '[]' && url !== '{}',
         ) || [];
 
-const DEFAULT_FRONTEND_URL: string = FRONTEND_URLS[0] || 'http://localhost:3000';
+const DEFAULT_FRONTEND_URL: string = FRONTEND_URLS[0] || 'http://localhost:5000';
 
 const appConfig: Readonly<IAppConfig> = Object.freeze({
     PORT,
@@ -41,7 +41,7 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY!,
     STRIPE_WEBHOOK_ENDPOINT_SECRET: process.env.STRIPE_WEBHOOK_ENDPOINT_SECRET!,
 
-    PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success`,
+    PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success?session_id={CHECKOUT_SESSION_ID}`,
     PAYMENT_CANCEL_URL: `${DEFAULT_FRONTEND_URL}/cart`,
 
     SUPER_ADMIN_NAME: process.env.SUPER_ADMIN_NAME || 'Super Admin',

@@ -258,13 +258,6 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
                                             {selectedOrder?.restaurantDetails?.phone}
                                         </Typography>
                                     </Box>
-                                    <Box className="flex gap-2">
-                                        <Typography variant="subtitle2">Address:</Typography>
-                                        <Typography variant="body2">
-                                            {selectedOrder?.address?.address}, {selectedOrder?.address?.city},{' '}
-                                            {selectedOrder?.address?.country}
-                                        </Typography>
-                                    </Box>
                                 </Grid>
                             )}
 

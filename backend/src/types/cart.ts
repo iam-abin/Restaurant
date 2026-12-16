@@ -29,7 +29,14 @@ export type Quantity = {
     quantity: number;
 };
 
+export interface ICartSummary {
+    mrpTotal: number;
+    payableTotal: number;
+    totalQuantity: number;
+}
+
 export interface ICartItemsData {
     cartItems: ICartDocument[];
     numberOfPages: number;
+    summary: ICartSummary;
 }

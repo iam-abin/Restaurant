@@ -1,30 +1,31 @@
 import React from 'react';
 import { Chip, ChipProps } from '@mui/material';
-
-type OrderStatus = 'confirmed' | 'delivered' | 'outfordelivery' | 'pending' | 'preparing';
+import { OrderStatus } from '../../types';
 
 const ChipCustom: React.FC<{ status: OrderStatus }> = ({ status }) => {
-    // Explicitly define chip properties for each status
-    const getChipProps = (status: OrderStatus): Pick<ChipProps, 'color' | 'label' | 'style'> => {
-        switch (status) {
+    const getChipProps = (value: OrderStatus): Pick<ChipProps, 'color' | 'label' | 'style'> => {
+        switch (value) {
             case 'confirmed':
-                return { color: 'success', label: 'Confirmed' }; // Green for success
+                return { color: 'success', label: 'Confirmed' };
             case 'delivered':
-                return { color: 'info', label: 'Delivered' }; // Blue for info
+                return { color: 'info', label: 'Delivered' };
             case 'outfordelivery':
-                return { color: 'warning', label: 'Out for Delivery' }; // Yellow for in-progress
+                return { color: 'warning', label: 'Out for Delivery' };
             case 'pending':
-                return { color: 'default', label: 'Pending' }; // Gray for pending
+                return { color: 'default', label: 'Pending' };
             case 'preparing':
-                return { color: 'primary', label: 'Preparing' }; // Blue for preparing
+                return { color: 'primary', label: 'Preparing' };
+            case 'failed':
+                return { color: 'error', label: 'Payment Failed' };
+            case 'cancelled':
+                return { color: 'default', label: 'Cancelled' };
             default:
-                return { color: 'default', label: 'Unknown Status' }; // Fallback
+                return { color: 'default', label: 'Unknown Status' };
         }
     };
 
     const chipProps = getChipProps(status);
 
-    // Spread props into the Chip component
     return <Chip {...chipProps} size="small" />;
 };
 

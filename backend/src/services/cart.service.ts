@@ -1,9 +1,35 @@
 import { autoInjectable } from 'tsyringe';
-import { GetCartItemsByRestaurantIdParams, ICart, ICartItemsData } from '../types';
+import { GetCartItemsByRestaurantIdParams, ICart, ICartItemsData, ICartSummary } from '../types';
 import { BranchMenuOverrideRepository, CartRepository, MenuRepository } from '../database/repositories';
 import { ICartDocument, IMenuDocument, IUserDocument } from '../database/models';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+
+const calculateCartSummary = (cartItems: ICartDocument[]): ICartSummary => {
+    const totalsInPaise = cartItems.reduce(
+        (acc, cartItem) => {
+            const menuItem = cartItem.itemId as IMenuDocument | null;
+            if (!menuItem) return acc;
+
+            const mrp = Number.isFinite(menuItem.price) && menuItem.price > 0 ? menuItem.price : 0;
+            const rawEffective =
+                menuItem.salePrice !== undefined && menuItem.salePrice !== null ? menuItem.salePrice : mrp;
+            const effective = Number.isFinite(rawEffective) && rawEffective > 0 ? rawEffective : 0;
+
+            acc.mrpPaise += Math.round(mrp * 100) * cartItem.quantity;
+            acc.payablePaise += Math.round(effective * 100) * cartItem.quantity;
+            acc.totalQuantity += cartItem.quantity;
+            return acc;
+        },
+        { mrpPaise: 0, payablePaise: 0, totalQuantity: 0 },
+    );
+
+    return {
+        mrpTotal: Number((totalsInPaise.mrpPaise / 100).toFixed(2)),
+        payableTotal: Number((totalsInPaise.payablePaise / 100).toFixed(2)),
+        totalQuantity: totalsInPaise.totalQuantity,
+    };
+};
 
 @autoInjectable()
 export class CartService {
@@ -54,14 +80,16 @@ export class CartService {
     }: GetCartItemsByRestaurantIdParams): Promise<ICartItemsData> => {
         const skip: number = getPaginationSkipValue(page, limit);
 
-        const [cartItems, cartItemsCount]: [ICartDocument[], number] = await Promise.all([
+        const [cartItems, allCartItems]: [ICartDocument[], ICartDocument[]] = await Promise.all([
             this.cartRepository.findCartItemsByRestaurant({ userId, restaurantId, skip, limit }),
-            this.cartRepository.countCartItems(restaurantId, userId),
+            this.cartRepository.findCartItemsByRestaurant({ userId, restaurantId }),
         ]);
 
+        const cartItemsCount = allCartItems.length;
         const numberOfPages: number = getPaginationTotalNumberOfPages(cartItemsCount, limit);
+        const summary = calculateCartSummary(allCartItems);
 
-        return { cartItems, numberOfPages };
+        return { cartItems, numberOfPages, summary };
     };
 
     public updateItemQuantity = async (
