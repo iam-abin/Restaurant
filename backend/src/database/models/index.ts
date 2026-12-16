@@ -10,6 +10,7 @@ export * from './order.model';
 export * from './ordered-item.model';
 export * from './otp.model';
 export * from './permission.model';
+export * from './platform-timing.model';
 export * from './profile.model';
 export * from './rating.model';
 export * from './restaurant-cuisine.model';

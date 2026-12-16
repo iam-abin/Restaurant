@@ -1,8 +1,9 @@
 import mongoose, { Schema, Types } from 'mongoose';
-import { IRestaurant } from '../../types';
+import { IBranchHoliday, IDayTiming, IRestaurant } from '../../types';
 import { omitDocFields } from '../../utils';
 import { ICompanyUserDocument } from './company-user.model';
 import { IAddressDocument } from './address.model';
+import { dayTimingSubSchema } from './platform-timing.model';
 
 export interface IRestaurantDocument
     extends Document,
@@ -15,7 +16,35 @@ export interface IRestaurantDocument
     createdBy?: Types.ObjectId;
     addressId?: Types.ObjectId | IAddressDocument | null;
     isBlocked: boolean;
+    usesDefaultTiming: boolean;
+    weeklyTiming: IDayTiming[];
+    holidays: IBranchHoliday[];
 }
+
+const branchHolidaySubSchema = new Schema<IBranchHoliday>(
+    {
+        date: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        reason: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        createdBy: {
+            type: Schema.Types.ObjectId,
+            ref: 'CompanyUser',
+            required: false,
+        },
+        createdAt: {
+            type: Date,
+            default: Date.now,
+        },
+    },
+    { _id: false },
+);
 
 const restaurantSchema = new Schema<IRestaurantDocument>(
     {
@@ -55,6 +84,19 @@ const restaurantSchema = new Schema<IRestaurantDocument>(
             required: true,
             default: false,
             index: true,
+        },
+        usesDefaultTiming: {
+            type: Boolean,
+            required: true,
+            default: true,
+        },
+        weeklyTiming: {
+            type: [dayTimingSubSchema],
+            default: [],
+        },
+        holidays: {
+            type: [branchHolidaySubSchema],
+            default: [],
         },
     },
     {

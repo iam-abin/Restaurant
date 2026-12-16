@@ -15,6 +15,7 @@ import DetectLocationButton from '../../components/common/DetectLocationButton';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import { BranchSettingsSkeleton } from '../../components/shimmer';
 import BranchIdentityRail from '../../components/restaurant/BranchIdentityRail';
+import BranchTimingHolidayPanel from '../../components/common/BranchTimingHolidayPanel';
 
 const getInitialBranchForm = (restaurant: IRestaurant | null): RestaurantFormSchema => ({
     name: restaurant?.name || restaurant?.ownerId?.name || '',
@@ -410,6 +411,19 @@ const RestaurantProfile: React.FC = () => {
                     </div>
                 </div>
             </form>
+
+            {restaurant?._id && (
+                <div className="pt-2">
+                    <BranchTimingHolidayPanel
+                        restaurantId={restaurant._id}
+                        branchName={restaurant.name}
+                        accentColor="emerald"
+                        onUpdated={() => {
+                            void dispatch(fetchMyRestaurant());
+                        }}
+                    />
+                </div>
+            )}
         </div>
     );
 };

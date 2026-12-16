@@ -26,12 +26,16 @@ describe('BranchService (Branches & Branch Staff Management)', () => {
         const roleRepository = {
             findByName: jest.fn(),
         };
+        const platformTimingRepository = {
+            getDefaultTiming: jest.fn().mockResolvedValue(null),
+        };
 
         const service = new BranchService(
             companyUserRepository as never,
             addressRepository as never,
             restaurantRepository as never,
             roleRepository as never,
+            platformTimingRepository as never,
         );
 
         return {
@@ -40,6 +44,7 @@ describe('BranchService (Branches & Branch Staff Management)', () => {
             addressRepository,
             restaurantRepository,
             roleRepository,
+            platformTimingRepository,
         };
     };
 

@@ -7,12 +7,13 @@ import {
     CartRepository,
     OrderRepository,
     OrderedItemRepository,
+    PlatformTimingRepository,
     RestaurantRepository,
 } from '../database/repositories';
+import { assertBranchOpenForOrdering, DEFAULT_WEEKLY_TIMING } from './branch-timing.helper';
 import {
     IAddressDocument,
     ICartDocument,
-    IMenuDocument,
     IOrderDocument,
     IRestaurantDocument,
     IUserDocument,
@@ -23,12 +24,17 @@ import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import {
     areOrderSnapshotsEqual,
+    assertPaidSessionAmountMatches,
     buildOrderSnapshotItems,
+    buildPaidOrderUpdatePayload,
     buildStripeLineItems,
     calculateOrderTotalAmount,
     createStripeCheckoutSession,
     extractDocId,
+    extractGlobalMenuIdsFromCart,
+    findClosedMenuItems,
     mapCartItemsToOrderedItems,
+    mapSnapshotItemsToOrderedItems,
     MINIMUM_STRIPE_INR_PAISE,
     resolveFrontendBaseUrl,
 } from './order-payment.helper';
@@ -50,6 +56,7 @@ export class OrderService {
         private readonly cartRepository: CartRepository,
         private readonly addressRepository: AddressRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
+        private readonly platformTimingRepository?: PlatformTimingRepository,
     ) {}
 
     public createOrder = async (
@@ -61,9 +68,10 @@ export class OrderService {
         const restaurant: IRestaurantDocument | null =
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new BadRequestError('Restaurant does not exist');
-        if (restaurant.isBlocked) {
-            throw new BadRequestError('This restaurant branch is currently unavailable');
-        }
+
+        const defaultTimingDoc = await (this.platformTimingRepository?.getDefaultTiming() ??
+            Promise.resolve(null));
+        assertBranchOpenForOrdering(restaurant, defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING);
 
         const [cartItems, address]: [ICartDocument[], IAddressDocument | null] = await Promise.all([
             this.cartRepository.findCartItemsByRestaurant({ userId, restaurantId }),
@@ -73,7 +81,7 @@ export class OrderService {
         if (cartItems.length === 0) throw new BadRequestError('Must contain cart items to place order');
 
         const branchClosedMenuIds = await this.findBranchClosedMenuIds(restaurantId, cartItems);
-        const closedMenuItems: string[] = this.findClosedMenuItems(cartItems, branchClosedMenuIds);
+        const closedMenuItems: string[] = findClosedMenuItems(cartItems, branchClosedMenuIds);
         if (closedMenuItems.length) {
             const isLengthOne: boolean = closedMenuItems.length === 1;
             throw new BadRequestError(
@@ -378,29 +386,12 @@ export class OrderService {
                 return order;
             }
 
-            if (typeof checkoutSession.amount_total === 'number') {
-                const expectedPaise = Math.round(order.totalAmount * 100);
-                if (Math.abs(checkoutSession.amount_total - expectedPaise) > 1) {
-                    throw new BadRequestError('Paid amount mismatch detected for order');
-                }
-            }
+            assertPaidSessionAmountMatches(checkoutSession, order.totalAmount);
 
             const resolvedOrderId = order._id.toString();
             const userId = extractDocId(order.userId as IUserDocument);
             const restaurantId = extractDocId(order.restaurantId as IRestaurantDocument);
-
-            const stripePaymentIntentId =
-                typeof checkoutSession.payment_intent === 'string'
-                    ? checkoutSession.payment_intent
-                    : checkoutSession.payment_intent?.id;
-
-            const paymentUpdateData = {
-                status: targetStatus,
-                paymentStatus: 'paid' as const,
-                stripeSessionId: checkoutSession.id,
-                ...(stripePaymentIntentId ? { stripePaymentIntentId } : {}),
-                paidAt: new Date(),
-            };
+            const paymentUpdateData = buildPaidOrderUpdatePayload(checkoutSession, targetStatus);
 
             const claimedOrder = this.orderRepository.claimOrderForFulfillment
                 ? await this.orderRepository.claimOrderForFulfillment(
@@ -425,14 +416,12 @@ export class OrderService {
             if (!itemsAlreadyPersisted) {
                 let orderedItems: IOrderedItem[] = [];
                 if (Array.isArray(order.items) && order.items.length > 0) {
-                    orderedItems = order.items.map((item) => ({
-                        userId,
-                        orderId: resolvedOrderId,
+                    orderedItems = mapSnapshotItemsToOrderedItems(
+                        order.items,
+                        resolvedOrderId,
                         restaurantId,
-                        menuItemId: item.menuItemId,
-                        menuItemPrice: item.menuItemPrice,
-                        quantity: item.quantity,
-                    }));
+                        userId,
+                    );
                 } else {
                     const cartItems = await this.cartRepository.findCartItemsByRestaurant({
                         userId,
@@ -484,11 +473,7 @@ export class OrderService {
         restaurantId: string,
         cartItems: ICartDocument[],
     ): Promise<Set<string>> => {
-        const globalMenuIds = cartItems
-            .map((cartItem) => cartItem.itemId as IMenuDocument)
-            .filter((menuItem) => menuItem?.isGlobal)
-            .map((menuItem) => menuItem._id.toString());
-
+        const globalMenuIds = extractGlobalMenuIdsFromCart(cartItems);
         if (globalMenuIds.length === 0) {
             return new Set<string>();
         }
@@ -502,21 +487,5 @@ export class OrderService {
                 .filter((override) => override.isClosed)
                 .map((override) => override.menuItemId.toString()),
         );
-    };
-
-    private findClosedMenuItems = (
-        cartItems: ICartDocument[],
-        branchClosedMenuIds: Set<string>,
-    ): string[] => {
-        return cartItems
-            .filter((cartItem: ICartDocument) => {
-                const menuItem = cartItem.itemId as IMenuDocument;
-                if (!menuItem) return true;
-                return (
-                    menuItem.isClosed ||
-                    (menuItem.isGlobal && branchClosedMenuIds.has(menuItem._id.toString()))
-                );
-            })
-            .map((cartItem: ICartDocument) => (cartItem.itemId as IMenuDocument)?.name || 'Unknown Item');
     };
 }

@@ -45,6 +45,12 @@ const restaurantApiUrls = {
         `${RESTAURANT_URL}/branches/${restaurantId}/staff/${userId}`,
     branchStaffBlockUrl: (restaurantId: string, userId: string) =>
         `${RESTAURANT_URL}/branches/${restaurantId}/staff/${userId}/block`,
+    defaultTimingUrl: `${RESTAURANT_URL}/timings/default`,
+    branchTimingUrl: (restaurantId: string) => `${RESTAURANT_URL}/branches/${restaurantId}/timing`,
+    branchTimingResetUrl: (restaurantId: string) => `${RESTAURANT_URL}/branches/${restaurantId}/timing/reset`,
+    branchHolidaysUrl: (restaurantId: string) => `${RESTAURANT_URL}/branches/${restaurantId}/holidays`,
+    branchHolidayDateUrl: (restaurantId: string, date: string) =>
+        `${RESTAURANT_URL}/branches/${restaurantId}/holidays/${encodeURIComponent(date)}`,
 };
 
 export default restaurantApiUrls;

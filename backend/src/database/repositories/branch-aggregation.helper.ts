@@ -95,6 +95,9 @@ export const buildBranchesPaginatedPipeline = (options: {
                 deliveryTime: { $ifNull: ['$deliveryTime', 30] },
                 imageUrl: 1,
                 isBlocked: { $ifNull: ['$isBlocked', false] },
+                usesDefaultTiming: { $ifNull: ['$usesDefaultTiming', true] },
+                weeklyTiming: { $ifNull: ['$weeklyTiming', []] },
+                holidays: { $ifNull: ['$holidays', []] },
                 createdAt: 1,
                 ownerId: {
                     $cond: {

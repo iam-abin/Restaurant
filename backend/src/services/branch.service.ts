@@ -11,10 +11,12 @@ import {
 import {
     AddressRepository,
     CompanyUserRepository,
+    PlatformTimingRepository,
     RestaurantRepository,
     RoleRepository,
 } from '../database/repositories';
 import { ICompanyUserDocument } from '../database/models';
+import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from './branch-timing.helper';
 import {
     executeTransaction,
     getPaginationSkipValue,
@@ -30,6 +32,7 @@ export class BranchService {
         private readonly addressRepository: AddressRepository,
         private readonly restaurantRepository: RestaurantRepository,
         private readonly roleRepository: RoleRepository,
+        private readonly platformTimingRepository?: PlatformTimingRepository,
     ) {}
 
     private isPlatformAdmin = (role: UserRole): boolean =>
@@ -58,15 +61,24 @@ export class BranchService {
         status?: 'active' | 'blocked';
     }): Promise<IBranchesPaginatedData> => {
         const skip = getPaginationSkipValue(options.page, options.limit);
-        const { branches, totalCount } = await this.restaurantRepository.findBranchesPaginated({
-            search: options.search,
-            status: options.status,
-            skip,
-            limit: options.limit,
-        });
+        const [{ branches, totalCount }, defaultTimingDoc] = await Promise.all([
+            this.restaurantRepository.findBranchesPaginated({
+                search: options.search,
+                status: options.status,
+                skip,
+                limit: options.limit,
+            }),
+            this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
+        ]);
+
+        const defaultWeekly = defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING;
+        const enrichedBranches = branches.map((branch) => ({
+            ...branch,
+            timing: resolveBranchTimingInfo(branch, defaultWeekly),
+        }));
 
         return {
-            restaurants: branches,
+            restaurants: enrichedBranches,
             numberOfPages: getPaginationTotalNumberOfPages(totalCount, options.limit),
             totalCount,
             page: options.page,

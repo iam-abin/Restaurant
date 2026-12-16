@@ -2,7 +2,9 @@ import { ClientSession, PipelineStage, Types } from 'mongoose';
 import { singleton } from 'tsyringe';
 import {
     CountByMonth,
+    IBranchHoliday,
     IBranchListItem,
+    IDayTiming,
     IRestaurant,
     ISearchFilterRestaurantResult,
     ISearchRestaurantResult,
@@ -74,6 +76,55 @@ export class RestaurantRepository {
             new: true,
             session,
         });
+    };
+
+    updateBranchTiming = async (
+        restaurantId: string,
+        weeklyTiming: IDayTiming[],
+        usesDefaultTiming: boolean,
+    ): Promise<IRestaurantDocument | null> => {
+        return RestaurantModel.findByIdAndUpdate(
+            restaurantId,
+            {
+                $set: {
+                    weeklyTiming,
+                    usesDefaultTiming,
+                },
+            },
+            { new: true },
+        ).lean<IRestaurantDocument | null>();
+    };
+
+    upsertBranchHoliday = async (
+        restaurantId: string,
+        holiday: IBranchHoliday,
+    ): Promise<IRestaurantDocument | null> => {
+        await RestaurantModel.updateOne(
+            { _id: restaurantId },
+            { $pull: { holidays: { date: holiday.date } } },
+        );
+        return RestaurantModel.findByIdAndUpdate(
+            restaurantId,
+            {
+                $push: {
+                    holidays: {
+                        $each: [holiday],
+                        $sort: { date: 1 },
+                    },
+                },
+            },
+            { new: true },
+        ).lean<IRestaurantDocument | null>();
+    };
+
+    removeBranchHoliday = async (restaurantId: string, date: string): Promise<IRestaurantDocument | null> => {
+        return RestaurantModel.findByIdAndUpdate(
+            restaurantId,
+            {
+                $pull: { holidays: { date } },
+            },
+            { new: true },
+        ).lean<IRestaurantDocument | null>();
     };
 
     findBranchWithDetailsById = async (restaurantId: string): Promise<IBranchListItem | null> => {

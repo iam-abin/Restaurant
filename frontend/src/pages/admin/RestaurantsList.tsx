@@ -19,14 +19,18 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 
 import { getBranchesApi, toggleBranchBlockApi } from '../../api/apiMethods/restaurant';
-import { IBranchListItem } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { IBranchListItem, UserRole } from '../../types';
+import { checkRole, hotToastMessage } from '../../utils';
+import { useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchFormModal from '../../components/admin/BranchFormModal';
 import BranchStaffDrawer from '../../components/admin/BranchStaffDrawer';
+import DefaultTimingModal from '../../components/admin/DefaultTimingModal';
+import BranchTimingModal from '../../components/admin/BranchTimingModal';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
@@ -43,9 +47,13 @@ const RestaurantsList: React.FC = () => {
     const [totalPages, setTotalPages] = useState<number>(1);
     const [totalCount, setTotalCount] = useState<number>(0);
 
+    const authData = useAppSelector((store) => store.authReducer.authData);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, authData?.role);
     const [branchModalOpen, setBranchModalOpen] = useState<boolean>(false);
     const [editingBranch, setEditingBranch] = useState<IBranchListItem | null>(null);
     const [staffDrawerBranch, setStaffDrawerBranch] = useState<IBranchListItem | null>(null);
+    const [defaultTimingOpen, setDefaultTimingOpen] = useState<boolean>(false);
+    const [timingModalBranch, setTimingModalBranch] = useState<IBranchListItem | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -130,26 +138,47 @@ const RestaurantsList: React.FC = () => {
                     </p>
                 </div>
 
-                <Button
-                    variant="contained"
-                    startIcon={<AddBusinessOutlinedIcon />}
-                    onClick={() => {
-                        setEditingBranch(null);
-                        setBranchModalOpen(true);
-                    }}
-                    sx={{
-                        backgroundColor: '#4f46e5',
-                        '&:hover': { backgroundColor: '#4338ca' },
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        borderRadius: '12px',
-                        px: 2.5,
-                        py: 1,
-                        boxShadow: '0 6px 18px rgba(79, 70, 229, 0.25)',
-                    }}
-                >
-                    Add Branch
-                </Button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {isSuperAdmin && (
+                        <Button
+                            variant="outlined"
+                            startIcon={<ScheduleOutlinedIcon />}
+                            onClick={() => setDefaultTimingOpen(true)}
+                            sx={{
+                                borderColor: '#c7d2fe',
+                                color: '#4338ca',
+                                '&:hover': { borderColor: '#4f46e5', backgroundColor: '#eef2ff' },
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                borderRadius: '12px',
+                                px: 2,
+                                py: 1,
+                            }}
+                        >
+                            Default Timing
+                        </Button>
+                    )}
+                    <Button
+                        variant="contained"
+                        startIcon={<AddBusinessOutlinedIcon />}
+                        onClick={() => {
+                            setEditingBranch(null);
+                            setBranchModalOpen(true);
+                        }}
+                        sx={{
+                            backgroundColor: '#4f46e5',
+                            '&:hover': { backgroundColor: '#4338ca' },
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: '12px',
+                            px: 2.5,
+                            py: 1,
+                            boxShadow: '0 6px 18px rgba(79, 70, 229, 0.25)',
+                        }}
+                    >
+                        Add Branch
+                    </Button>
+                </div>
             </div>
 
             {/* Filter Toolbar */}
@@ -299,16 +328,59 @@ const RestaurantsList: React.FC = () => {
                                         </td>
 
                                         <td className="py-4 px-4">
-                                            <Chip
-                                                size="small"
-                                                label={branch.isBlocked ? 'Blocked' : 'Active'}
-                                                color={branch.isBlocked ? 'error' : 'success'}
-                                                variant="outlined"
-                                            />
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <Chip
+                                                    size="small"
+                                                    label={branch.isBlocked ? 'Blocked' : 'Active'}
+                                                    color={branch.isBlocked ? 'error' : 'success'}
+                                                    variant="outlined"
+                                                />
+                                                {branch.timing && (
+                                                    <Chip
+                                                        size="small"
+                                                        label={
+                                                            branch.timing.todayHoliday
+                                                                ? 'Holiday Today'
+                                                                : branch.timing.usesDefaultTiming
+                                                                  ? 'Default Timing'
+                                                                  : 'Custom Timing'
+                                                        }
+                                                        color={
+                                                            branch.timing.todayHoliday
+                                                                ? 'warning'
+                                                                : branch.timing.usesDefaultTiming
+                                                                  ? 'default'
+                                                                  : 'primary'
+                                                        }
+                                                        variant="outlined"
+                                                    />
+                                                )}
+                                            </div>
+                                            {branch.timing?.todayHoliday && (
+                                                <p className="text-[11px] text-rose-600 mt-1 truncate max-w-[190px]">
+                                                    {branch.timing.todayHoliday.reason}
+                                                </p>
+                                            )}
                                         </td>
 
                                         <td className="py-4 px-5 text-right">
                                             <div className="inline-flex items-center gap-2">
+                                                {isSuperAdmin && (
+                                                    <Tooltip title="Manage branch timings & holidays">
+                                                        <IconButton
+                                                            size="small"
+                                                            onClick={() => setTimingModalBranch(branch)}
+                                                            sx={{
+                                                                color: '#4338ca',
+                                                                border: '1px solid #c7d2fe',
+                                                                borderRadius: '10px',
+                                                            }}
+                                                        >
+                                                            <ScheduleOutlinedIcon sx={{ fontSize: 17 }} />
+                                                        </IconButton>
+                                                    </Tooltip>
+                                                )}
+
                                                 <Button
                                                     size="small"
                                                     variant="outlined"
@@ -398,6 +470,23 @@ const RestaurantsList: React.FC = () => {
                 onClose={() => setStaffDrawerBranch(null)}
                 onStaffChanged={fetchBranches}
             />
+
+            {isSuperAdmin && (
+                <>
+                    <DefaultTimingModal
+                        open={defaultTimingOpen}
+                        onClose={() => setDefaultTimingOpen(false)}
+                        onSuccess={fetchBranches}
+                    />
+
+                    <BranchTimingModal
+                        open={Boolean(timingModalBranch)}
+                        branch={timingModalBranch}
+                        onClose={() => setTimingModalBranch(null)}
+                        onUpdated={fetchBranches}
+                    />
+                </>
+            )}
         </div>
     );
 };

@@ -10,6 +10,7 @@ export * from './order.repository';
 export * from './ordered-item.repository';
 export * from './otp.repository';
 export * from './permission.repository';
+export * from './platform-timing.repository';
 export * from './profile.repository';
 export * from './rating.repository';
 export * from './restaurant-cuisine.repository';

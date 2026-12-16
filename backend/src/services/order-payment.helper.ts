@@ -3,7 +3,7 @@ import { ICartDocument, IMenuDocument } from '../database/models';
 import { BadRequestError } from '../errors';
 import { stripeInstance } from '../config/stripe';
 import { appConfig } from '../config/app-config';
-import { IOrderedItem, IOrderSnapshotItem, IStripeLintItems } from '../types';
+import { IOrderedItem, IOrderSnapshotItem, IStripeLintItems, OrderStatus } from '../types';
 
 export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
 export const MINIMUM_STRIPE_INR_PAISE = 50;
@@ -54,6 +54,21 @@ export const areOrderSnapshotsEqual = (
     return existingKeys.every((key, index) => key === nextKeys[index]);
 };
 
+export const findClosedMenuItems = (
+    cartItems: ICartDocument[],
+    branchClosedMenuIds: Set<string>,
+): string[] => {
+    return cartItems
+        .filter((cartItem: ICartDocument) => {
+            const menuItem = cartItem.itemId as IMenuDocument;
+            if (!menuItem) return true;
+            return (
+                menuItem.isClosed || (menuItem.isGlobal && branchClosedMenuIds.has(menuItem._id.toString()))
+            );
+        })
+        .map((cartItem: ICartDocument) => (cartItem.itemId as IMenuDocument)?.name || 'Unknown Item');
+};
+
 export const resolveEffectiveUnitPrice = (menuItem: IMenuDocument): number => {
     const rawPrice =
         menuItem.salePrice !== undefined && menuItem.salePrice !== null ? menuItem.salePrice : menuItem.price;
@@ -86,6 +101,57 @@ export const buildOrderSnapshotItems = (cartItems: ICartDocument[]): IOrderSnaps
         };
     });
 };
+
+export const assertPaidSessionAmountMatches = (
+    checkoutSession: Stripe.Checkout.Session,
+    orderTotalAmount: number,
+): void => {
+    if (typeof checkoutSession.amount_total !== 'number') return;
+    const expectedPaise = Math.round(orderTotalAmount * 100);
+    if (Math.abs(checkoutSession.amount_total - expectedPaise) > 1) {
+        throw new BadRequestError('Paid amount mismatch detected for order');
+    }
+};
+
+export const buildPaidOrderUpdatePayload = (
+    checkoutSession: Stripe.Checkout.Session,
+    targetStatus: OrderStatus,
+) => {
+    const stripePaymentIntentId =
+        typeof checkoutSession.payment_intent === 'string'
+            ? checkoutSession.payment_intent
+            : checkoutSession.payment_intent?.id;
+
+    return {
+        status: targetStatus,
+        paymentStatus: 'paid' as const,
+        stripeSessionId: checkoutSession.id,
+        ...(stripePaymentIntentId ? { stripePaymentIntentId } : {}),
+        paidAt: new Date(),
+    };
+};
+
+export const mapSnapshotItemsToOrderedItems = (
+    items: IOrderSnapshotItem[],
+    orderId: string,
+    restaurantId: string,
+    userId: string,
+): IOrderedItem[] => {
+    return items.map((item) => ({
+        userId,
+        orderId,
+        restaurantId,
+        menuItemId: item.menuItemId,
+        menuItemPrice: item.menuItemPrice,
+        quantity: item.quantity,
+    }));
+};
+
+export const extractGlobalMenuIdsFromCart = (cartItems: ICartDocument[]): string[] =>
+    cartItems
+        .map((cartItem) => cartItem.itemId as IMenuDocument)
+        .filter((menuItem) => menuItem?.isGlobal)
+        .map((menuItem) => menuItem._id.toString());
 
 export const mapCartItemsToOrderedItems = (
     cartItems: ICartDocument[],

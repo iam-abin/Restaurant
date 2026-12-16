@@ -13,16 +13,13 @@ import {
     AddressRepository,
     CartRepository,
     CompanyUserRepository,
+    PlatformTimingRepository,
     RatingRepository,
     RestaurantCuisineRepository,
     RestaurantRepository,
 } from '../database/repositories';
-import {
-    IAddressDocument,
-    IRatingDocument,
-    IRestaurantCuisineDocument,
-    IRestaurantDocument,
-} from '../database/models';
+import { IAddressDocument, IRestaurantDocument } from '../database/models';
+import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from './branch-timing.helper';
 import {
     executeTransaction,
     getPaginationSkipValue,
@@ -40,6 +37,7 @@ export class RestaurantService {
         private readonly restaurantCuisineRepository: RestaurantCuisineRepository,
         private readonly ratingRepository: RatingRepository,
         private readonly cartRepository: CartRepository,
+        private readonly platformTimingRepository?: PlatformTimingRepository,
     ) {}
 
     public getARestaurant = async (
@@ -50,19 +48,26 @@ export class RestaurantService {
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
-        const [restaurantCuisines, restaurantRating, restaurantRatingsCount, myRating, cartItemsCount]: [
-            IRestaurantCuisineDocument[],
-            number,
-            number,
-            IRatingDocument | null,
-            number,
+        const [
+            restaurantCuisines,
+            restaurantRating,
+            restaurantRatingsCount,
+            myRating,
+            cartItemsCount,
+            defaultTimingDoc,
         ] = await Promise.all([
             this.restaurantCuisineRepository.findRestaurantCuisines(restaurantId),
             this.ratingRepository.findRestaurantRating(restaurantId),
             this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
             this.ratingRepository.findUserRating(restaurant._id.toString(), userId),
             this.cartRepository.countCartItems(restaurantId, userId),
+            this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
         ]);
+
+        const timing = resolveBranchTimingInfo(
+            restaurant,
+            defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
+        );
 
         return {
             restaurant,
@@ -71,6 +76,7 @@ export class RestaurantService {
             restaurantRatingsCount,
             myRating: myRating ? myRating.rating : 0,
             cartItemsCount,
+            timing,
         };
     };
 
@@ -79,16 +85,17 @@ export class RestaurantService {
             await this.restaurantRepository.findRestaurantForCompanyUser(userId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
-        const [cuisines, restaurantRating, restaurantRatingsCount]: [
-            IRestaurantCuisineDocument[],
-            number,
-            number,
-        ] = await Promise.all([
+        const [cuisines, restaurantRating, restaurantRatingsCount, defaultTimingDoc] = await Promise.all([
             this.restaurantCuisineRepository.findRestaurantCuisines(restaurant._id.toString()),
             this.ratingRepository.findRestaurantRating(restaurant._id.toString()),
             this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
+            this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
         ]);
-        return { restaurant, cuisines, restaurantRating, restaurantRatingsCount };
+        const timing = resolveBranchTimingInfo(
+            restaurant,
+            defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
+        );
+        return { restaurant, cuisines, restaurantRating, restaurantRatingsCount, timing };
     };
 
     public getRestaurants = async (page: number, limit: number): Promise<IRestaurantsData> => {

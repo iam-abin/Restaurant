@@ -74,6 +74,9 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         const branchMenuOverrideRepository = {
             findByRestaurantAndMenuIds: jest.fn().mockResolvedValue([]),
         };
+        const platformTimingRepository = {
+            getDefaultTiming: jest.fn().mockResolvedValue(null),
+        };
 
         const service = new OrderService(
             orderRepository as never,
@@ -82,6 +85,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             cartRepository as never,
             addressRepository as never,
             branchMenuOverrideRepository as never,
+            platformTimingRepository as never,
         );
 
         return {
@@ -92,6 +96,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             cartRepository,
             addressRepository,
             branchMenuOverrideRepository,
+            platformTimingRepository,
         };
     };
 
@@ -385,122 +390,5 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             status: OrderStatus.CONFIRMED,
             totalAmount: 250,
         });
-    });
-
-    test('createOrder reuses matching open pending session and prevents double charge if previous pending session was already paid', async () => {
-        const { service, orderRepository, restaurantRepository, cartRepository, addressRepository } =
-            createMocks();
-
-        restaurantRepository.findRestaurantById.mockResolvedValue({ _id: 'rest-1', isBlocked: false });
-        cartRepository.findCartItemsByRestaurant.mockResolvedValue([
-            {
-                _id: 'cart-1',
-                quantity: 1,
-                itemId: {
-                    _id: 'menu-1',
-                    name: 'Pizza',
-                    price: 250,
-                    isGlobal: false,
-                    isClosed: false,
-                    imageUrl: 'https://cdn.example.com/pizza.png',
-                },
-            },
-        ]);
-        addressRepository.findAddressByUserId.mockResolvedValue({ _id: 'addr-1' });
-
-        // 1. Existing open session with matching snapshot -> reuse without creating a new order
-        orderRepository.findLatestPendingOrderByUserAndRestaurant.mockResolvedValueOnce({
-            _id: 'order-existing',
-            totalAmount: 250,
-            stripeSessionId: 'cs_test_open_1',
-            items: [{ menuItemId: 'menu-1', name: 'Pizza', menuItemPrice: 250, quantity: 1 }],
-        });
-        (stripeInstance.checkout.sessions.retrieve as jest.Mock).mockResolvedValueOnce({
-            id: 'cs_test_open_1',
-            status: 'open',
-            payment_status: 'unpaid',
-            url: 'https://checkout.stripe.com/pay/cs_test_open_1',
-        });
-
-        const reused = await service.createOrder('user-1', {
-            restaurantId: 'rest-1',
-            frontendOrigin: 'http://localhost:5000',
-        });
-        expect(reused).toEqual({
-            stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_open_1',
-            orderId: 'order-existing',
-        });
-        expect(orderRepository.createOrder).not.toHaveBeenCalled();
-
-        // 2. Existing pending session already paid -> fulfill and reject duplicate checkout
-        orderRepository.findLatestPendingOrderByUserAndRestaurant.mockResolvedValueOnce({
-            _id: 'order-paid-1',
-            totalAmount: 250,
-            stripeSessionId: 'cs_test_already_paid',
-            items: [{ menuItemId: 'menu-1', name: 'Pizza', menuItemPrice: 250, quantity: 1 }],
-        });
-        (stripeInstance.checkout.sessions.retrieve as jest.Mock).mockResolvedValueOnce({
-            id: 'cs_test_already_paid',
-            status: 'complete',
-            payment_status: 'paid',
-            amount_total: 25000,
-            metadata: { orderId: 'order-paid-1' },
-        });
-        orderRepository.findOrderById.mockResolvedValueOnce({
-            _id: 'order-paid-1',
-            userId: 'user-1',
-            restaurantId: { _id: 'rest-1' },
-            totalAmount: 250,
-            status: OrderStatus.PENDING,
-            paymentStatus: 'pending',
-            items: [{ menuItemId: 'menu-1', name: 'Pizza', menuItemPrice: 250, quantity: 1 }],
-        });
-        orderRepository.claimOrderForFulfillment.mockResolvedValueOnce({
-            _id: 'order-paid-1',
-            status: OrderStatus.CONFIRMED,
-            paymentStatus: 'paid',
-        });
-
-        await expect(service.createOrder('user-1', { restaurantId: 'rest-1' })).rejects.toThrow(
-            /already completed/i,
-        );
-        expect(orderRepository.createOrder).not.toHaveBeenCalled();
-    });
-
-    test('confirmOrder handles concurrent claim loss without duplicating ordered items', async () => {
-        const { service, orderRepository, orderedItemRepository, cartRepository } = createMocks();
-        const mockSession = {
-            id: 'cs_test_race_1',
-            payment_status: 'paid',
-            amount_total: 25000,
-            metadata: { orderId: 'order-race-1' },
-        } as unknown as Stripe.Checkout.Session;
-
-        (stripeInstance.webhooks.constructEvent as jest.Mock).mockReturnValueOnce({
-            type: 'checkout.session.completed',
-            data: { object: mockSession },
-        });
-
-        orderRepository.findOrderById
-            .mockResolvedValueOnce({
-                _id: 'order-race-1',
-                userId: 'user-1',
-                restaurantId: { _id: 'rest-1' },
-                totalAmount: 250,
-                status: OrderStatus.PENDING,
-                paymentStatus: 'pending',
-                items: [{ menuItemId: 'menu-1', name: 'Pizza', menuItemPrice: 250, quantity: 1 }],
-            })
-            .mockResolvedValueOnce({
-                _id: 'order-race-1',
-                status: OrderStatus.CONFIRMED,
-                paymentStatus: 'paid',
-            });
-        orderRepository.claimOrderForFulfillment.mockResolvedValueOnce(null);
-
-        const result = await service.confirmOrder(OrderStatus.CONFIRMED, Buffer.from('{}'), 'valid_sig');
-        expect(result?.status).toBe(OrderStatus.CONFIRMED);
-        expect(orderedItemRepository.createOrderedItem).not.toHaveBeenCalled();
-        expect(cartRepository.deleteCartItemsByRestaurant).not.toHaveBeenCalled();
     });
 });

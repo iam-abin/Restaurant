@@ -2,10 +2,12 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
 import {
+    branchHolidayParamsSchema,
     createBranchSchema,
     createBranchStaffSchema,
     getBranchesQuerySchema,
     getBranchStaffQuerySchema,
+    markBranchHolidaySchema,
     mongoIdParamsSchema,
     restaurantUpdateSchema,
     searchFilterRestaurantSchema,
@@ -13,9 +15,11 @@ import {
     strictPaginationQuerySchema,
     updateBranchSchema,
     updateBranchStaffSchema,
+    weeklyTimingBodySchema,
 } from '../validations';
 import { RestaurantController } from '../controllers';
 import { PERMISSIONS } from '../constants';
+import { COMPANY_USER_ROLES, UserRole } from '../types';
 
 const restaurantController = container.resolve(RestaurantController);
 const router: Router = express.Router();
@@ -121,6 +125,80 @@ router.patch(
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
     validateRequest({ params: mongoIdParamsSchema(['restaurantId', 'userId']) }),
     restaurantController.toggleBranchStaffBlock,
+);
+
+router.get(
+    '/timings/default',
+    checkCurrentUser,
+    auth([PERMISSIONS.BRANCH_READ, PERMISSIONS.BRANCH_READ_OWN], {
+        mode: 'any',
+        allowedRoles: [...COMPANY_USER_ROLES],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    restaurantController.getDefaultBranchTiming,
+);
+
+router.put(
+    '/timings/default',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({ body: weeklyTimingBodySchema }),
+    restaurantController.updateDefaultBranchTiming,
+);
+
+router.get(
+    '/branches/:restaurantId/timing',
+    checkCurrentUser,
+    auth([PERMISSIONS.BRANCH_READ, PERMISSIONS.BRANCH_READ_OWN], {
+        mode: 'any',
+        allowedRoles: [...COMPANY_USER_ROLES],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
+    restaurantController.getBranchTiming,
+);
+
+router.put(
+    '/branches/:restaurantId/timing',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: weeklyTimingBodySchema,
+    }),
+    restaurantController.updateBranchTiming,
+);
+
+router.post(
+    '/branches/:restaurantId/timing/reset',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
+    restaurantController.resetBranchTimingToDefault,
+);
+
+router.post(
+    '/branches/:restaurantId/holidays',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: markBranchHolidaySchema,
+    }),
+    restaurantController.markBranchHoliday,
+);
+
+router.delete(
+    '/branches/:restaurantId/holidays/:date',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({ params: branchHolidayParamsSchema }),
+    restaurantController.removeBranchHoliday,
 );
 
 router.get(

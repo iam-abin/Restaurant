@@ -2,10 +2,11 @@ import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { createSuccessResponse } from '../utils';
 import { IRestaurantDocument } from '../database/models';
-import { BranchService, RestaurantService } from '../services';
+import { BranchService, BranchTimingService, RestaurantService } from '../services';
 import {
     IBranchCreateInput,
     IBranchUpdateInput,
+    IDayTiming,
     IJwtPayload,
     IRestaurantResult,
     IRestaurantsData,
@@ -25,6 +26,7 @@ export class RestaurantController {
     constructor(
         private readonly restaurantService: RestaurantService,
         private readonly branchService: BranchService,
+        private readonly branchTimingService: BranchTimingService,
     ) {}
 
     public editRestaurant = async (req: Request, res: Response): Promise<void> => {
@@ -228,6 +230,87 @@ export class RestaurantController {
                 `Branch staff ${updated.isBlocked ? 'blocked' : 'unblocked'} successfully`,
                 updated,
             ),
+        );
+    };
+
+    public getDefaultBranchTiming = async (req: Request, res: Response): Promise<void> => {
+        const data = await this.branchTimingService.getDefaultTiming();
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Default branch timing fetched successfully', data),
+        );
+    };
+
+    public updateDefaultBranchTiming = async (req: Request, res: Response): Promise<void> => {
+        const actor = req.currentUser as IJwtPayload;
+        const { weeklyTiming } = req.body as { weeklyTiming: IDayTiming[] };
+        const data = await this.branchTimingService.updateDefaultTiming(weeklyTiming, {
+            userId: actor.userId,
+            role: actor.role,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Default branch timing updated successfully', data),
+        );
+    };
+
+    public getBranchTiming = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const data = await this.branchTimingService.getBranchTiming(restaurantId);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch timing fetched successfully', data),
+        );
+    };
+
+    public updateBranchTiming = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
+        const { weeklyTiming } = req.body as { weeklyTiming: IDayTiming[] };
+        const data = await this.branchTimingService.updateBranchTiming({
+            restaurantId,
+            weeklyTiming,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch timing updated successfully', data),
+        );
+    };
+
+    public resetBranchTimingToDefault = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
+        const data = await this.branchTimingService.resetBranchTimingToDefault({
+            restaurantId,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch timing reset to default successfully', data),
+        );
+    };
+
+    public markBranchHoliday = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
+        const { date, reason } = req.body as { date: string; reason: string };
+        const data = await this.branchTimingService.markBranchHoliday({
+            restaurantId,
+            date,
+            reason,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch holiday saved successfully', data),
+        );
+    };
+
+    public removeBranchHoliday = async (req: Request, res: Response): Promise<void> => {
+        const { restaurantId, date } = req.params as { restaurantId: string; date: string };
+        const actor = req.currentUser as IJwtPayload;
+        const data = await this.branchTimingService.removeBranchHoliday({
+            restaurantId,
+            date,
+            actor: { userId: actor.userId, role: actor.role },
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Branch holiday removed successfully', data),
         );
     };
 }

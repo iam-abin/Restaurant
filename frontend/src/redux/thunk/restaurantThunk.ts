@@ -13,8 +13,8 @@ export const fetchMyRestaurant = createAsyncThunk<IRestaurantResponse, void, { r
     async (_, { rejectWithValue }) => {
         try {
             const response = await getMyRestaurantApi();
-            const { restaurant, cuisines } = response.data as IRestaurantResponse;
-            return { restaurant, cuisines } as IRestaurantResponse;
+            const { restaurant, cuisines, timing } = response.data as IRestaurantResponse;
+            return { restaurant, cuisines, timing } as IRestaurantResponse;
         } catch (error: unknown) {
             return rejectWithValue((error as Error).message);
         }

@@ -3,6 +3,41 @@ import { ICuisine, ICuisineResponse, ICuisineResponse1 } from './cuisine';
 import { UserRole } from './roles';
 import { IUser } from './user';
 
+export const DAYS_OF_WEEK = [
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+] as const;
+
+export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
+
+export interface IDayTiming {
+    day: DayOfWeek;
+    isOpen: boolean;
+    openTime: string;
+    closeTime: string;
+}
+
+export interface IBranchHoliday {
+    date: string;
+    reason: string;
+    createdBy?: string;
+    createdAt?: string;
+}
+
+export interface IBranchTimingInfo {
+    usesDefaultTiming: boolean;
+    weeklyTiming: IDayTiming[];
+    holidays: IBranchHoliday[];
+    todayHoliday: IBranchHoliday | null;
+    todayTiming: IDayTiming | null;
+    isOpenToday: boolean;
+}
+
 export interface IRestaurant {
     _id?: string;
     name?: string;
@@ -37,6 +72,7 @@ export interface IRestaurantResponse {
     _id: string;
     restaurant: IRestaurant;
     cuisines: ICuisineResponse[];
+    timing?: IBranchTimingInfo;
 }
 
 export interface ISearchResult {
@@ -56,6 +92,7 @@ export interface IRestaurantResult {
     restaurantRatingsCount: number;
     myRating: number;
     cartItemsCount: number;
+    timing?: IBranchTimingInfo;
 }
 
 export interface IRestaurantResponse2 {
@@ -101,6 +138,7 @@ export interface IBranchListItem {
         country: string;
     } | null;
     staffCounts: IBranchStaffCounts;
+    timing?: IBranchTimingInfo;
 }
 
 export interface IBranchesPaginatedResponse {

@@ -9,7 +9,14 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 
-import { ICuisineResponse1, IMenu, IResponse, IRestaurantResponse2, IRestaurantResult } from '../../types';
+import {
+    IBranchTimingInfo,
+    ICuisineResponse1,
+    IMenu,
+    IResponse,
+    IRestaurantResponse2,
+    IRestaurantResult,
+} from '../../types';
 import { addToCartApi, getARestaurantApi } from '../../api/apiMethods';
 import MenuCard from '../../components/cards/MenuCard';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
@@ -38,6 +45,7 @@ const RestaurantDetails: React.FC = () => {
 
     const [cartItemsCount, setCartItemsCount] = useState<number>(0);
     const [cuisines, setCuisines] = useState<CuisineState[]>([]);
+    const [branchTiming, setBranchTiming] = useState<IBranchTimingInfo | null>(null);
     const [dishQuery, setDishQuery] = useState<string>('');
     const [selectedCategory, setSelectedCategory] = useState<string>('');
     const [featuredOnly, setFeaturedOnly] = useState<boolean>(false);
@@ -65,6 +73,7 @@ const RestaurantDetails: React.FC = () => {
                 setRestaurant(result.restaurant);
                 setCuisines(result.restaurantCuisines ?? []);
                 setCartItemsCount(result.cartItemsCount ?? 0);
+                setBranchTiming(result.timing ?? null);
             } catch {
                 if (isMounted) {
                     setRestaurant(null);
@@ -146,6 +155,21 @@ const RestaurantDetails: React.FC = () => {
                         <AccessTimeOutlinedIcon sx={{ fontSize: 14 }} />
                         Ready in ~{restaurant?.deliveryTime || 25} mins
                     </span>
+                    {branchTiming && (
+                        <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${
+                                branchTiming.isOpenToday && branchTiming.todayTiming
+                                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                                    : 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+                            }`}
+                        >
+                            {branchTiming.todayHoliday
+                                ? `Holiday Today: ${branchTiming.todayHoliday.reason}`
+                                : branchTiming.todayTiming?.isOpen
+                                  ? `Today: ${branchTiming.todayTiming.openTime} – ${branchTiming.todayTiming.closeTime}`
+                                  : 'Closed Today'}
+                        </span>
+                    )}
                     {branchLocation && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-slate-200">
                             <LocationOnOutlinedIcon sx={{ fontSize: 14 }} />
@@ -196,6 +220,42 @@ const RestaurantDetails: React.FC = () => {
             ) : (
                 <section className="rounded-3xl bg-slate-950 text-white p-6 sm:p-8 shadow-xl border border-slate-800">
                     {branchHeaderContent}
+                </section>
+            )}
+
+            {branchTiming?.todayHoliday && (
+                <div className="rounded-2xl bg-rose-50 border border-rose-200 px-5 py-3.5 text-sm text-rose-900 flex items-center gap-3">
+                    <ErrorOutlineOutlinedIcon className="text-rose-600 shrink-0" fontSize="small" />
+                    <div>
+                        <span className="font-bold">Branch Closed for Holiday:</span>{' '}
+                        <span>{branchTiming.todayHoliday.reason}</span>
+                    </div>
+                </div>
+            )}
+
+            {branchTiming?.weeklyTiming && branchTiming.weeklyTiming.length > 0 && (
+                <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+                    <h2 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+                        <AccessTimeOutlinedIcon fontSize="small" className="text-orange-600" />
+                        Weekly Opening Hours
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                        {branchTiming.weeklyTiming.map((slot) => (
+                            <div
+                                key={slot.day}
+                                className={`rounded-xl border px-3 py-2 text-xs ${
+                                    slot.isOpen
+                                        ? 'bg-slate-50 border-slate-200 text-slate-800'
+                                        : 'bg-rose-50/50 border-rose-200 text-rose-700'
+                                }`}
+                            >
+                                <p className="font-bold capitalize">{slot.day.slice(0, 3)}</p>
+                                <p className="mt-0.5 text-[11px]">
+                                    {slot.isOpen ? `${slot.openTime} – ${slot.closeTime}` : 'Closed'}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
                 </section>
             )}
 

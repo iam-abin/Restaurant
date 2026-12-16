@@ -1,5 +1,6 @@
 export * from './auth.service';
 export * from './branch.service';
+export * from './branch-timing.service';
 export * from './cart.service';
 export * from './catalog-showcase.service';
 export * from './category.service';
