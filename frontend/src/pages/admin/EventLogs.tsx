@@ -98,6 +98,7 @@ const EventLogs: React.FC = () => {
                 <StatSummaryCard
                     title="Logged Company Events"
                     value={summary.totalEvents}
+                    subtitle="Last 7 days retention (auto-purged after 7d)"
                     isLoading={isLoading}
                     error={loadError}
                 />

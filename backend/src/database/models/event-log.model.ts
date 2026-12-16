@@ -2,6 +2,9 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import { COMPANY_USER_ROLES, ICompanyEventLog } from '../../types';
 import { omitDocFields } from '../../utils';
 
+export const EVENT_LOG_RETENTION_DAYS = 7;
+export const EVENT_LOG_RETENTION_SECONDS = EVENT_LOG_RETENTION_DAYS * 24 * 60 * 60;
+
 export interface IEventLogDocument extends Document, Omit<ICompanyEventLog, '_id' | 'userId' | 'branchId'> {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
@@ -101,6 +104,7 @@ const eventLogSchema = new Schema<IEventLogDocument>(
     },
 );
 
+eventLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: EVENT_LOG_RETENTION_SECONDS });
 eventLogSchema.index({ createdAt: -1 });
 eventLogSchema.index({ userId: 1, createdAt: -1 });
 eventLogSchema.index({ actionType: 1, createdAt: -1 });

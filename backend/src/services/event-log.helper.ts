@@ -1,4 +1,7 @@
 import { appConfig } from '../config/app-config';
+import { ActionResolution, BLOCK_TOGGLE_RULES, STATIC_ACTION_RULES } from './event-log.rules';
+
+export type { ActionResolution };
 
 const SENSITIVE_KEYS = new Set([
     'password',
@@ -17,22 +20,6 @@ const SENSITIVE_KEYS = new Set([
 
 type Dict = Record<string, unknown>;
 
-export interface ActionResolution {
-    actionType: string;
-    resource: string;
-    targetId?: string;
-    label: string;
-}
-
-interface StaticRule {
-    method: string;
-    pattern: RegExp;
-    actionType: string;
-    resource: string;
-    verb: string;
-    noun: string;
-}
-
 const asDict = (val: unknown): Dict => {
     return val && typeof val === 'object' && !Array.isArray(val) ? (val as Dict) : {};
 };
@@ -42,6 +29,14 @@ const pickString = (obj: Dict, key: string): string | undefined => {
     return typeof val === 'string' && val.trim() ? val.trim() : undefined;
 };
 
+const pickEntityLabel = (resData: Dict, reqData: Dict): string | undefined =>
+    pickString(resData, 'name') ||
+    pickString(reqData, 'name') ||
+    pickString(resData, 'title') ||
+    pickString(reqData, 'title') ||
+    pickString(resData, 'email') ||
+    pickString(reqData, 'email');
+
 const quoted = (name?: string): string => (name ? ` "${name}"` : '');
 
 const resolveBlockToggle = (
@@ -49,28 +44,7 @@ const resolveBlockToggle = (
     resData: Dict,
     entityName?: string,
 ): ActionResolution | null => {
-    const blockRules = [
-        {
-            pattern: /^\/restaurant\/branches\/([^/]+)\/block$/,
-            prefix: 'BRANCH',
-            resource: 'branch',
-            noun: 'branch',
-        },
-        {
-            pattern: /^\/restaurant\/branch-staff\/([^/]+)\/block$/,
-            prefix: 'BRANCH_STAFF',
-            resource: 'branch_staff',
-            noun: 'branch staff',
-        },
-        {
-            pattern: /^\/auth\/block-unblock\/([^/]+)$/,
-            prefix: 'CUSTOMER',
-            resource: 'customer',
-            noun: 'customer',
-        },
-    ];
-
-    for (const rule of blockRules) {
+    for (const rule of BLOCK_TOGGLE_RULES) {
         const match = cleanPath.match(rule.pattern);
         if (!match) continue;
         const blocked = typeof resData.isBlocked === 'boolean' ? resData.isBlocked : undefined;
@@ -101,7 +75,7 @@ const resolveDynamicDetails = (
     reqData: Dict,
     resData: Dict,
 ): ActionResolution | null => {
-    const entityName = pickString(resData, 'name') || pickString(reqData, 'name');
+    const entityName = pickEntityLabel(resData, reqData);
 
     const closeOpenMatch = cleanPath.match(/^\/menu\/close-open\/([^/]+)$/);
     if (method === 'PATCH' && closeOpenMatch) {
@@ -129,7 +103,7 @@ const resolveDynamicDetails = (
         };
     }
 
-    const globalToggleMatch = cleanPath.match(/^\/menu\/admin\/products\/([^/]+)\/toggle-status$/);
+    const globalToggleMatch = cleanPath.match(/^\/menu\/admin\/products\/([^/]+)\/(?:toggle|toggle-status)$/);
     if (method === 'PATCH' && globalToggleMatch) {
         const disabled =
             typeof resData.globalDisabled === 'boolean'
@@ -157,6 +131,55 @@ const resolveDynamicDetails = (
         };
     }
 
+    const globalBranchToggleMatch = cleanPath.match(
+        /^\/menu\/admin\/products\/([^/]+)\/branches\/([^/]+)\/toggle$/,
+    );
+    if (method === 'PATCH' && globalBranchToggleMatch) {
+        const isClosed =
+            typeof resData.isClosed === 'boolean'
+                ? resData.isClosed
+                : typeof resData.branchDisabled === 'boolean'
+                  ? resData.branchDisabled
+                  : undefined;
+        return {
+            actionType:
+                isClosed === true
+                    ? 'GLOBAL_PRODUCT_BRANCH_DISABLED'
+                    : isClosed === false
+                      ? 'GLOBAL_PRODUCT_BRANCH_ENABLED'
+                      : 'GLOBAL_PRODUCT_BRANCH_TOGGLED',
+            resource: 'global_product',
+            targetId: globalBranchToggleMatch[1],
+            label:
+                isClosed === true
+                    ? `Disabled global product for branch ${globalBranchToggleMatch[2]}`
+                    : isClosed === false
+                      ? `Enabled global product for branch ${globalBranchToggleMatch[2]}`
+                      : `Toggled global product for branch ${globalBranchToggleMatch[2]}`,
+        };
+    }
+
+    const categoryToggleMatch = cleanPath.match(/^\/menu\/admin\/categories\/([^/]+)\/toggle$/);
+    if (method === 'PATCH' && categoryToggleMatch) {
+        const isActive = typeof resData.isActive === 'boolean' ? resData.isActive : undefined;
+        return {
+            actionType:
+                isActive === true
+                    ? 'CATEGORY_ACTIVATED'
+                    : isActive === false
+                      ? 'CATEGORY_DEACTIVATED'
+                      : 'CATEGORY_STATUS_TOGGLED',
+            resource: 'category',
+            targetId: categoryToggleMatch[1],
+            label:
+                isActive === true
+                    ? `Activated category${quoted(entityName)}`
+                    : isActive === false
+                      ? `Deactivated category${quoted(entityName)}`
+                      : `Toggled category${quoted(entityName)} status`,
+        };
+    }
+
     if (method === 'PATCH') {
         const blockResult = resolveBlockToggle(cleanPath, resData, entityName);
         if (blockResult) return blockResult;
@@ -169,6 +192,15 @@ const resolveDynamicDetails = (
             resource: 'order',
             targetId: pickString(reqData, 'orderId'),
             label: nextStatus ? `Updated order status to "${nextStatus}"` : 'Updated order status',
+        };
+    }
+
+    if (method === 'POST' && cleanPath === '/rbac/role-permissions/reset') {
+        const roleName = pickString(reqData, 'roleName');
+        return {
+            actionType: 'ROLE_PERMISSIONS_RESET',
+            resource: 'rbac',
+            label: `Reset permissions to default for role${quoted(roleName)}`,
         };
     }
 
@@ -213,123 +245,42 @@ const resolveDynamicDetails = (
         }
     }
 
+    const holidayMatch = cleanPath.match(/^\/restaurant\/branches\/([^/]+)\/holidays(?:\/([^/]+))?$/);
+    if (holidayMatch) {
+        const holidayDate = holidayMatch[2] || pickString(reqData, 'date');
+        if (method === 'POST') {
+            return {
+                actionType: 'BRANCH_HOLIDAY_MARKED',
+                resource: 'branch_holiday',
+                targetId: holidayMatch[1],
+                label: `Marked branch holiday${holidayDate ? ` (${holidayDate})` : ''}`,
+            };
+        }
+        if (method === 'DELETE') {
+            return {
+                actionType: 'BRANCH_HOLIDAY_REMOVED',
+                resource: 'branch_holiday',
+                targetId: holidayMatch[1],
+                label: `Removed branch holiday${holidayDate ? ` (${holidayDate})` : ''}`,
+            };
+        }
+    }
+
+    if (method === 'PATCH' && cleanPath.startsWith('/support/admin/')) {
+        const supportId = cleanPath.split('/')[3];
+        const nextStatus = pickString(reqData, 'status') || pickString(resData, 'status');
+        return {
+            actionType: 'ADMIN_UPDATE_SUPPORT_REQUEST',
+            resource: 'support',
+            targetId: supportId,
+            label: nextStatus
+                ? `Updated support request status to "${nextStatus}"`
+                : 'Updated support request status',
+        };
+    }
+
     return null;
 };
-
-const STATIC_RULES: StaticRule[] = [
-    {
-        method: 'POST',
-        pattern: /^\/rbac\/company-users$/,
-        actionType: 'COMPANY_USER_CREATED',
-        resource: 'rbac',
-        verb: 'Created',
-        noun: 'company user',
-    },
-    {
-        method: 'POST',
-        pattern: /^\/restaurant\/branches$/,
-        actionType: 'BRANCH_CREATED',
-        resource: 'branch',
-        verb: 'Created',
-        noun: 'branch',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/restaurant\/branches\/([^/]+)$/,
-        actionType: 'BRANCH_UPDATED',
-        resource: 'branch',
-        verb: 'Updated',
-        noun: 'branch',
-    },
-    {
-        method: 'POST',
-        pattern: /^\/restaurant\/branch-staff$/,
-        actionType: 'BRANCH_STAFF_CREATED',
-        resource: 'branch_staff',
-        verb: 'Added',
-        noun: 'branch staff member',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/restaurant\/branch-staff\/([^/]+)$/,
-        actionType: 'BRANCH_STAFF_UPDATED',
-        resource: 'branch_staff',
-        verb: 'Updated',
-        noun: 'branch staff member',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/restaurant(?:\/[^/]+)?$/,
-        actionType: 'BRANCH_PROFILE_UPDATED',
-        resource: 'branch',
-        verb: 'Updated',
-        noun: 'branch profile',
-    },
-    {
-        method: 'POST',
-        pattern: /^\/menu\/admin\/products$/,
-        actionType: 'GLOBAL_PRODUCT_CREATED',
-        resource: 'global_product',
-        verb: 'Created',
-        noun: 'global product',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/menu\/admin\/products\/([^/]+)$/,
-        actionType: 'GLOBAL_PRODUCT_UPDATED',
-        resource: 'global_product',
-        verb: 'Updated',
-        noun: 'global product',
-    },
-    {
-        method: 'POST',
-        pattern: /^\/menu\/admin\/categories$/,
-        actionType: 'CATEGORY_CREATED',
-        resource: 'category',
-        verb: 'Created',
-        noun: 'category',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/menu\/admin\/categories\/([^/]+)$/,
-        actionType: 'CATEGORY_UPDATED',
-        resource: 'category',
-        verb: 'Updated',
-        noun: 'category',
-    },
-    {
-        method: 'DELETE',
-        pattern: /^\/menu\/admin\/categories\/([^/]+)$/,
-        actionType: 'CATEGORY_DELETED',
-        resource: 'category',
-        verb: 'Deleted',
-        noun: 'category',
-    },
-    {
-        method: 'POST',
-        pattern: /^\/menu$/,
-        actionType: 'MENU_ITEM_CREATED',
-        resource: 'menu',
-        verb: 'Added',
-        noun: 'menu item',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/menu\/([^/]+)$/,
-        actionType: 'MENU_ITEM_UPDATED',
-        resource: 'menu',
-        verb: 'Updated',
-        noun: 'menu item',
-    },
-    {
-        method: 'PATCH',
-        pattern: /^\/profile\/customers\/([^/]+)$/,
-        actionType: 'CUSTOMER_UPDATED',
-        resource: 'customer',
-        verb: 'Updated',
-        noun: 'customer profile',
-    },
-];
 
 export const resolveCompanyActionDetails = (
     method: string,
@@ -347,8 +298,8 @@ export const resolveCompanyActionDetails = (
     const dynamicResult = resolveDynamicDetails(normalizedMethod, cleanPath, reqData, resData);
     if (dynamicResult) return dynamicResult;
 
-    const entityName = pickString(resData, 'name') || pickString(reqData, 'name');
-    for (const rule of STATIC_RULES) {
+    const entityName = pickEntityLabel(resData, reqData);
+    for (const rule of STATIC_ACTION_RULES) {
         if (rule.method !== normalizedMethod) continue;
         const match = cleanPath.match(rule.pattern);
         if (match) {

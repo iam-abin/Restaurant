@@ -1,7 +1,24 @@
 import { NextFunction, Request, Response } from 'express';
 import { container } from 'tsyringe';
+import { appConfig } from '../config/app-config';
 import { EventLogService } from '../services';
 import { COMPANY_USER_ROLES, CompanyRole } from '../types';
+
+const CONTROLLER_LOGGED_ON_SUCCESS_PATTERNS: Array<{ method: string; pattern: RegExp }> = [
+    { method: 'POST', pattern: /^\/auth\/logout-all$/ },
+    { method: 'POST', pattern: /^\/auth\/admin\/sessions\/[^/]+\/logout-all$/ },
+    { method: 'DELETE', pattern: /^\/auth\/admin\/sessions\/[^/]+\/[^/]+$/ },
+    { method: 'PATCH', pattern: /^\/support\/admin\/[^/]+$/ },
+];
+
+const isControllerHandledSuccess = (method: string, routePath: string, statusCode: number): boolean => {
+    if (statusCode >= 400) return false;
+    const cleanPath =
+        (routePath.split('?')[0] || '').replace(new RegExp(`^${appConfig.API_PREFIX}`), '') || '/';
+    return CONTROLLER_LOGGED_ON_SUCCESS_PATTERNS.some(
+        (rule) => rule.method === method && rule.pattern.test(cleanPath),
+    );
+};
 
 export const createEventLoggerMiddleware = (eventLogService: EventLogService) => {
     return (req: Request, res: Response, next: NextFunction): void => {
@@ -29,6 +46,10 @@ export const createEventLoggerMiddleware = (eventLogService: EventLogService) =>
                 currentUser.userType === 'company' ||
                 COMPANY_USER_ROLES.includes(currentUser.role as CompanyRole);
             if (!isCompanyUser) return;
+
+            if (isControllerHandledSuccess(method, routePath, res.statusCode)) {
+                return;
+            }
 
             void eventLogService.recordHttpAction({
                 userId: currentUser.userId,
