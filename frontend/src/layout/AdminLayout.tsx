@@ -10,6 +10,7 @@ import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
@@ -69,6 +70,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
         title: 'Contact Us & Support Tickets',
         subtitle: 'Review public Contact Us messages and resolve logged-in customer tickets',
     },
+    '/admin/blogs': {
+        title: 'Blog Studio',
+        subtitle: 'Select templates and publish rich editorial, recipe, and announcement posts',
+    },
 };
 
 const AdminLayout: React.FC = () => {
@@ -113,6 +118,13 @@ const AdminLayout: React.FC = () => {
                 label: 'Contact & Tickets',
                 to: '/admin/support',
                 icon: <SupportAgentOutlinedIcon fontSize="small" />,
+                section: 'Management',
+                superAdminOnly: true,
+            },
+            {
+                label: 'Blog Studio',
+                to: '/admin/blogs',
+                icon: <ArticleOutlinedIcon fontSize="small" />,
                 section: 'Management',
                 superAdminOnly: true,
             },

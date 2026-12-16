@@ -1,4 +1,5 @@
 export * from './address.model';
+export * from './blog.model';
 export * from './branch-menu-override.model';
 export * from './cart.model';
 export * from './category.model';

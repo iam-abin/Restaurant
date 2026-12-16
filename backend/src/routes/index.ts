@@ -1,4 +1,5 @@
 export * from './auth.routes';
+export * from './blog.routes';
 export * from './cart.routes';
 export * from './cuisine.routes';
 export * from './dashboard.routes';

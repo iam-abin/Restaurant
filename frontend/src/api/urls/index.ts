@@ -1,4 +1,5 @@
 export * from './auth';
+export { default as blogApiUrls } from './blog';
 export * from './cart';
 export * from './cuisine';
 export * from './dashboard';

@@ -1,4 +1,5 @@
 export * from './address.repository';
+export * from './blog.repository';
 export * from './branch-menu-override.repository';
 export * from './cart.repository';
 export * from './category.repository';

@@ -12,12 +12,16 @@ const OrdersUser = lazy(() => import('../../pages/user/OrdersUser'));
 const PaymentSuccess = lazy(() => import('../../pages/user/PaymentSuccess'));
 const ContactUs = lazy(() => import('../../pages/user/ContactUs'));
 const RaiseTicket = lazy(() => import('../../pages/user/RaiseTicket'));
+const BlogsList = lazy(() => import('../../pages/user/BlogsList'));
+const BlogDetail = lazy(() => import('../../pages/user/BlogDetail'));
 
 const UserRoutes = () => ({
     path: '/',
     element: <MainLayout />,
     children: [
         { path: '/', element: <Landing /> },
+        { path: '/blogs', element: <BlogsList /> },
+        { path: '/blogs/:slug', element: <BlogDetail /> },
         { path: '/contact-us', element: <ContactUs /> },
         {
             path: '/raise-ticket',

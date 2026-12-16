@@ -11,6 +11,7 @@ import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
@@ -59,6 +60,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
 
     const navItems: INavItems[] = [
         { name: 'Home', to: '/', value: 'Home', icon: <HomeOutlinedIcon /> },
+        { name: 'Blog', to: '/blogs', value: 'Blog', icon: <ArticleOutlinedIcon /> },
         ...(isUser
             ? [
                   { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },

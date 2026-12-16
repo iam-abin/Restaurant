@@ -1,4 +1,5 @@
 export * from './auth.controller';
+export * from './blog.controller';
 export * from './cart.controller';
 export * from './cuisine.controller';
 export * from './dashboard.controller';

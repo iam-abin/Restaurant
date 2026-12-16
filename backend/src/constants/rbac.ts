@@ -24,6 +24,12 @@ export const PERMISSIONS = Object.freeze({
     SUPPORT_TICKET_CREATE: 'support_ticket:create',
     SUPPORT_TICKET_READ_OWN: 'support_ticket:read_own',
 
+    // Blog CMS (superAdmin only)
+    BLOG_CREATE: 'blog:create',
+    BLOG_READ: 'blog:read',
+    BLOG_UPDATE: 'blog:update',
+    BLOG_DELETE: 'blog:delete',
+
     // Branch / restaurant management
     BRANCH_CREATE: 'branch:create',
     BRANCH_READ: 'branch:read',
@@ -98,6 +104,10 @@ const ADMIN_EXCLUDED_PERMISSIONS: ReadonlySet<PermissionName> = new Set([
     PERMISSIONS.SESSION_REVOKE,
     PERMISSIONS.SUPPORT_READ,
     PERMISSIONS.SUPPORT_UPDATE,
+    PERMISSIONS.BLOG_CREATE,
+    PERMISSIONS.BLOG_READ,
+    PERMISSIONS.BLOG_UPDATE,
+    PERMISSIONS.BLOG_DELETE,
 ]);
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
