@@ -1,41 +1,41 @@
-import { Typography, Box, Modal, IconButton, Divider, Grid, Backdrop, Fade } from '@mui/material';
+import { useState } from 'react';
+import {
+    Avatar,
+    Button,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    IconButton,
+    Tooltip,
+} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { checkRole, formatDateWithTime, generatePdf } from '../../utils';
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
+import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { checkRole, formatDateWithTime, hotToastMessage } from '../../utils';
+import { downloadOrderInvoicePdf } from '../../utils/orderInvoicePdf';
 import { IRestaurantOrder, UserRole } from '../../types';
-import ChipCustom from '../chip/OrderChip';
+import ChipCustom, { formatInrCurrency, getOrderStatusMeta, getShortOrderId } from '../chip/OrderChip';
 import { useAppSelector } from '../../redux/hooks';
-import CustomButton from '../Button/CustomButton';
-import autoTable from 'jspdf-autotable';
-import 'jspdf';
 import { useConfirmationContext } from '../../context/confirmationContext';
-
-declare module 'jspdf' {
-    interface jsPDF {
-        previousAutoTable?: {
-            finalY: number;
-        };
-    }
-}
 
 interface IOrderDetailsModalProps {
     modalOpen: boolean;
     handleCloseModal: () => void;
     selectedOrder: IRestaurantOrder;
 }
-const style = {
-    position: 'absolute' as const,
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    width: '90%',
-    maxWidth: 600,
-    maxHeight: '95vh',
-    bgcolor: 'background.paper',
-    borderRadius: 4,
-    boxShadow: 24,
-    p: 4,
-    overflowY: 'auto',
-};
+
+const FULFILLMENT_STEPS = ['Confirmed', 'Preparing', 'Out for Delivery', 'Delivered'] as const;
 
 const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
     modalOpen,
@@ -45,256 +45,383 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
     const { authData } = useAppSelector((store) => store.authReducer);
     const isUser = checkRole(UserRole.USER, authData?.role);
     const { showConfirmation } = useConfirmationContext();
+    const [copied, setCopied] = useState(false);
+
+    const statusMeta = getOrderStatusMeta(selectedOrder?.status);
+    const totalUnits =
+        selectedOrder?.orderedItems?.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) ?? 0;
+
+    const fullAddress = [
+        selectedOrder?.address?.address,
+        selectedOrder?.address?.city,
+        selectedOrder?.address?.country,
+    ]
+        .filter(Boolean)
+        .join(', ');
+
+    const handleCopyOrderId = async (): Promise<void> => {
+        if (!selectedOrder?._id) return;
+        try {
+            await navigator.clipboard.writeText(selectedOrder._id);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+        } catch {
+            hotToastMessage('Could not copy order ID', 'error');
+        }
+    };
 
     const handleDownloadInvoiceButton = () => {
         showConfirmation({
-            title: 'Do you want to download the invoice',
-            description: 'Are you sure?',
-            onAgree: () => handleInvoiceGeneration(),
-            closeText: 'No',
-            okayText: 'Yes',
-        });
-    };
-
-    const handleInvoiceGeneration = (): void => {
-        if (!selectedOrder) return;
-
-        const headers = ['Item', 'Quantity', 'Price', 'Total'];
-        const rows = selectedOrder?.orderedItems?.map((item) => [
-            item.name,
-            item.quantity.toString(),
-            item.price,
-            item.price * item.quantity,
-        ]);
-
-        const customerInfo = {
-            Name: selectedOrder.userDetails?.name,
-            Email: selectedOrder.userDetails?.email,
-            Phone: selectedOrder.userDetails?.phone,
-            Address: `${selectedOrder.address?.address}, ${selectedOrder.address?.city}, ${selectedOrder.address?.country}`,
-        };
-
-        const restaurantInfo = {
-            Name: selectedOrder.restaurantDetails?.name,
-            Email: selectedOrder.restaurantDetails?.email,
-            Phone: selectedOrder.restaurantDetails?.phone,
-        };
-
-        generatePdf({
-            title: 'Order Invoice',
-            generatePdfCallback: (doc) => {
-                // Add Customer Info
-                doc.setFontSize(12);
-                doc.text('Customer Information', 10, 30);
-                doc.setFontSize(10);
-                let startY = 35;
-                Object.entries(customerInfo).forEach(([key, value]) => {
-                    doc.text(`${key}: ${value || 'N/A'}`, 10, startY);
-                    startY += 5;
-                });
-
-                // Add Restaurant Info
-                startY += 5;
-                doc.setFontSize(12);
-                doc.text('Restaurant Information', 10, startY);
-                doc.setFontSize(10);
-                startY += 5;
-                Object.entries(restaurantInfo).forEach(([key, value]) => {
-                    doc.text(`${key}: ${value || 'N/A'}`, 10, startY);
-                    startY += 5;
-                });
-
-                // Add Ordered Items Table
-                startY += 10;
-                autoTable(doc, {
-                    theme: 'plain',
-                    startY,
-                    head: [headers],
-                    body: rows || [],
-                });
-
-                // Add Total Amount
-                const finalY = doc.previousAutoTable?.finalY || startY + 10;
-                doc.setFontSize(12);
-                doc.text(
-                    `Total Amount paid: ₹${parseFloat(selectedOrder.totalAmount.toFixed(2)).toLocaleString('en-IN')}`,
-                    10,
-                    finalY + 10,
-                );
-
-                // Save PDF
-                doc.save('order_invoice.pdf');
+            title: 'Download Order Invoice',
+            description: `Generate a PDF invoice for order ${getShortOrderId(selectedOrder?._id)}?`,
+            onAgree: () => {
+                if (selectedOrder) downloadOrderInvoicePdf(selectedOrder);
             },
+            closeText: 'Cancel',
+            okayText: 'Download PDF',
         });
     };
 
     return (
-        <Modal
+        <Dialog
             open={modalOpen}
             onClose={handleCloseModal}
-            closeAfterTransition
-            BackdropComponent={Backdrop}
-            BackdropProps={{
-                timeout: 500,
-            }}
+            fullWidth
+            maxWidth="md"
+            PaperProps={{ sx: { borderRadius: '20px' } }}
         >
-            <Fade in={modalOpen}>
-                <Box sx={style}>
-                    {/* Header */}
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            mb: 2,
-                        }}
-                    >
-                        <Typography id="order-details-title" variant="h5">
-                            Order Details
-                        </Typography>
-                        <IconButton edge="end" color="inherit" onClick={handleCloseModal}>
-                            <CloseIcon />
-                        </IconButton>
-                    </Box>
+            <DialogTitle
+                sx={{
+                    px: 3,
+                    py: 2,
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 2,
+                }}
+            >
+                <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-lg font-extrabold text-slate-900 tracking-tight">
+                            Order {getShortOrderId(selectedOrder?._id)}
+                        </span>
+                        <ChipCustom status={selectedOrder?.status} />
+                        <Tooltip title={copied ? 'Copied!' : 'Copy full Order ID'}>
+                            <IconButton
+                                size="small"
+                                onClick={handleCopyOrderId}
+                                aria-label="Copy full order ID"
+                            >
+                                {copied ? (
+                                    <CheckOutlinedIcon fontSize="small" color="success" />
+                                ) : (
+                                    <ContentCopyOutlinedIcon sx={{ fontSize: 15 }} />
+                                )}
+                            </IconButton>
+                        </Tooltip>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                        Placed on {formatDateWithTime(selectedOrder?.createdAt)} · {totalUnits}{' '}
+                        {totalUnits === 1 ? 'item' : 'items'}
+                    </p>
+                </div>
 
-                    {/* Content */}
-                    <Box sx={{ padding: 1 }}>
-                        <Grid container spacing={3}>
-                            {/* Customer Information */}
-                            <Grid item xs={12} sm={6}>
-                                <Typography variant="h6" gutterBottom>
-                                    Customer Information
-                                </Typography>
-                                <Box className="flex gap-2">
-                                    <Typography variant="subtitle2">Name:</Typography>
-                                    <Typography variant="body2">
-                                        {selectedOrder?.userDetails?.name}
-                                    </Typography>
-                                </Box>
+                <IconButton onClick={handleCloseModal} size="small" aria-label="Close order details">
+                    <CloseIcon fontSize="small" />
+                </IconButton>
+            </DialogTitle>
 
-                                <Box className="flex gap-2">
-                                    <Typography variant="subtitle2">Email:</Typography>
-                                    <Typography variant="body2">
-                                        {selectedOrder?.userDetails?.email}
-                                    </Typography>
-                                </Box>
-
-                                <Box className="flex gap-2">
-                                    <Typography variant="subtitle2">Phone:</Typography>
-                                    <Typography variant="body2">
-                                        {selectedOrder?.userDetails?.phone}
-                                    </Typography>
-                                </Box>
-
-                                <Box className="flex gap-2">
-                                    <Typography variant="subtitle2">Address:</Typography>
-                                    <Typography variant="body2">
-                                        {selectedOrder?.address?.address}, {selectedOrder?.address?.city},{' '}
-                                        {selectedOrder?.address?.country}
-                                    </Typography>
-                                </Box>
-                            </Grid>
-
-                            {/* Ordered Items */}
-                            <Grid item xs={12} sm={6}>
-                                <Typography variant="h6" gutterBottom>
-                                    Ordered Items
-                                </Typography>
-                                <Box sx={{ maxHeight: 300, overflowY: 'auto' }}>
-                                    {selectedOrder?.orderedItems?.map((item, index) => (
-                                        <Box
-                                            key={index}
-                                            sx={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                mb: 2,
-                                                flexWrap: { xs: 'wrap', sm: 'nowrap' },
-                                            }}
-                                        >
-                                            <img
-                                                src={item.imageUrl}
-                                                alt={item.name}
-                                                style={{
-                                                    width: '60px',
-                                                    height: '60px',
-                                                    borderRadius: '5px',
-                                                    marginRight: '10px',
-                                                }}
-                                            />
-                                            <Box>
-                                                <Typography variant="subtitle2">{item.name}</Typography>
-                                                <Typography variant="subtitle2" color="textSecondary">
-                                                    <span className="flex items-center justify-center">
-                                                        ₹ {item.price} x {item.quantity}
-                                                    </span>
-                                                </Typography>
-                                            </Box>
-                                        </Box>
-                                    ))}
-                                </Box>
-                            </Grid>
-
-                            {/* Restaurant Information */}
-                            {isUser && (
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="h6" gutterBottom>
-                                        Restaurant Information
-                                    </Typography>
-                                    <Box className="flex gap-2">
-                                        <Typography variant="subtitle2">Name:</Typography>
-                                        <Typography variant="body2">
-                                            {selectedOrder?.restaurantDetails?.name}
-                                        </Typography>
-                                    </Box>
-                                    <Box className="flex gap-2">
-                                        <Typography variant="subtitle2">Email:</Typography>
-                                        <Typography variant="body2">
-                                            {selectedOrder?.restaurantDetails?.email}
-                                        </Typography>
-                                    </Box>
-                                    <Box className="flex gap-2">
-                                        <Typography variant="subtitle2">Phone:</Typography>
-                                        <Typography variant="body2">
-                                            {selectedOrder?.restaurantDetails?.phone}
-                                        </Typography>
-                                    </Box>
-                                </Grid>
-                            )}
-
-                            {/* Order Details */}
-                            <Grid item xs={12}>
-                                <Divider sx={{ margin: '16px 0' }} />
-                                <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center' }}>
-                                    Total Amount: ₹ {selectedOrder?.totalAmount}
-                                </Typography>
-                                <Box className="flex gap-2 justify-between">
-                                    <Box className="flex">
-                                        <Typography variant="subtitle2">Order Status:</Typography>
-                                        <ChipCustom status={selectedOrder?.status} />
-                                    </Box>
-                                    {isUser && (
-                                        <Box>
-                                            <CustomButton
-                                                onClick={handleDownloadInvoiceButton}
-                                                variant="text"
+            <DialogContent
+                dividers
+                sx={{
+                    p: { xs: 2, sm: 3 },
+                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
+                }}
+            >
+                <div className="space-y-4">
+                    {/* Fulfillment Progress Timeline */}
+                    <section className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">
+                        {statusMeta.stepIndex >= 0 ? (
+                            <div className="space-y-3">
+                                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                    Fulfillment Progress
+                                </p>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    {FULFILLMENT_STEPS.map((stepLabel, idx) => {
+                                        const isDone = idx <= statusMeta.stepIndex;
+                                        const isCurrent = idx === statusMeta.stepIndex;
+                                        return (
+                                            <div
+                                                key={stepLabel}
+                                                className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition-colors ${
+                                                    isDone
+                                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                                        : 'bg-slate-50 border-slate-200 text-slate-500'
+                                                }`}
                                             >
-                                                download invoice
-                                            </CustomButton>
-                                        </Box>
+                                                <div
+                                                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                                        isDone
+                                                            ? 'bg-emerald-600 text-white'
+                                                            : 'bg-slate-200 text-slate-600'
+                                                    }`}
+                                                >
+                                                    {isDone ? (
+                                                        <CheckCircleOutlinedIcon sx={{ fontSize: 15 }} />
+                                                    ) : (
+                                                        idx + 1
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold truncate">{stepLabel}</p>
+                                                    <p className="text-[10px] opacity-80">
+                                                        {isCurrent
+                                                            ? 'Current step'
+                                                            : isDone
+                                                              ? 'Completed'
+                                                              : 'Upcoming'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-start gap-2.5 text-xs text-slate-600">
+                                <InfoOutlinedIcon
+                                    fontSize="small"
+                                    className="text-amber-600 shrink-0 mt-0.5"
+                                />
+                                <div>
+                                    <p className="font-bold text-slate-800">{statusMeta.label}</p>
+                                    <p className="mt-0.5">
+                                        {selectedOrder?.status === 'pending'
+                                            ? 'Awaiting payment confirmation before kitchen preparation begins.'
+                                            : 'This order is no longer active in fulfillment.'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Customer & Branch Info */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <section className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-3">
+                            <div className="flex items-center gap-2.5">
+                                <Avatar
+                                    sx={{
+                                        width: 34,
+                                        height: 34,
+                                        bgcolor: 'rgba(99, 102, 241, 0.16)',
+                                        color: '#6366f1',
+                                        fontSize: 14,
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {selectedOrder?.userDetails?.name?.[0]?.toUpperCase() || (
+                                        <PersonOutlineOutlinedIcon fontSize="small" />
                                     )}
-                                </Box>
-                                <Box className="flex gap-2">
-                                    <Typography variant="subtitle2">Order Date:</Typography>
-                                    <Typography variant="body2">
-                                        {formatDateWithTime(selectedOrder?.createdAt)}
-                                    </Typography>
-                                </Box>
-                            </Grid>
-                        </Grid>
-                    </Box>
-                </Box>
-            </Fade>
-        </Modal>
+                                </Avatar>
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">Customer & Delivery</h3>
+                                    <p className="text-[11px] text-slate-500">Recipient and drop location</p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 text-xs text-slate-700 pt-1">
+                                <div className="flex items-center gap-2">
+                                    <PersonOutlineOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span className="font-semibold text-slate-900">
+                                        {selectedOrder?.userDetails?.name || 'Customer'}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <EmailOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span className="truncate">
+                                        {selectedOrder?.userDetails?.email || 'Not provided'}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <PhoneOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span>{selectedOrder?.userDetails?.phone || 'Not provided'}</span>
+                                </div>
+                                <div className="flex items-start gap-2">
+                                    <LocationOnOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0 mt-0.5"
+                                    />
+                                    <span className="leading-relaxed">
+                                        {fullAddress || 'Address not provided'}
+                                    </span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                                    <StorefrontOutlinedIcon fontSize="small" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">
+                                        {isUser ? 'Restaurant Branch' : 'Order Reference'}
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        {isUser
+                                            ? 'Preparing and fulfilling your order'
+                                            : 'Full order metadata & branch contact'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 text-xs text-slate-700 pt-1">
+                                <div className="flex items-center gap-2">
+                                    <StorefrontOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span className="font-semibold text-slate-900">
+                                        {selectedOrder?.restaurantDetails?.name || 'Restro Branch'}
+                                    </span>
+                                </div>
+                                {selectedOrder?.restaurantDetails?.email && (
+                                    <div className="flex items-center gap-2">
+                                        <EmailOutlinedIcon
+                                            sx={{ fontSize: 15 }}
+                                            className="text-slate-400 shrink-0"
+                                        />
+                                        <span className="truncate">
+                                            {selectedOrder.restaurantDetails.email}
+                                        </span>
+                                    </div>
+                                )}
+                                {selectedOrder?.restaurantDetails?.phone && (
+                                    <div className="flex items-center gap-2">
+                                        <PhoneOutlinedIcon
+                                            sx={{ fontSize: 15 }}
+                                            className="text-slate-400 shrink-0"
+                                        />
+                                        <span>{selectedOrder.restaurantDetails.phone}</span>
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
+                                    <ReceiptLongOutlinedIcon
+                                        sx={{ fontSize: 14 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span className="font-mono truncate">{selectedOrder?._id}</span>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    {/* Itemized Receipt List */}
+                    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <FastfoodOutlinedIcon sx={{ fontSize: 17 }} className="text-indigo-600" />
+                                <h3 className="text-sm font-bold text-slate-900">
+                                    Ordered Items ({totalUnits})
+                                </h3>
+                            </div>
+                            <span className="text-xs font-semibold text-slate-500">
+                                {selectedOrder?.orderedItems?.length ?? 0} line{' '}
+                                {(selectedOrder?.orderedItems?.length ?? 0) === 1 ? 'item' : 'items'}
+                            </span>
+                        </div>
+
+                        <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                            {selectedOrder?.orderedItems?.map((item, index) => {
+                                const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
+                                return (
+                                    <div
+                                        key={`${item.name}-${index}`}
+                                        className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            {item.imageUrl ? (
+                                                <img
+                                                    src={item.imageUrl}
+                                                    alt={item.name}
+                                                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                                                />
+                                            ) : (
+                                                <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                                                    <FastfoodOutlinedIcon fontSize="small" />
+                                                </div>
+                                            )}
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-slate-900 truncate">
+                                                    {item.name}
+                                                </p>
+                                                <p className="text-xs text-slate-500 mt-0.5">
+                                                    {formatInrCurrency(item.price)} × {item.quantity}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <span className="text-sm font-bold text-slate-900 shrink-0">
+                                            {formatInrCurrency(lineTotal)}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="px-4 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-semibold text-slate-500">Total Amount</p>
+                                <p className="text-[11px] text-slate-400">Inclusive of ordered quantities</p>
+                            </div>
+                            <span className="text-xl font-extrabold text-slate-900">
+                                {formatInrCurrency(selectedOrder?.totalAmount)}
+                            </span>
+                        </div>
+                    </section>
+                </div>
+            </DialogContent>
+
+            <DialogActions sx={{ px: 3, py: 2, justifyContent: isUser ? 'space-between' : 'flex-end' }}>
+                {isUser && (
+                    <Button
+                        variant="outlined"
+                        startIcon={<DownloadOutlinedIcon fontSize="small" />}
+                        onClick={handleDownloadInvoiceButton}
+                        sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '10px' }}
+                    >
+                        Download Invoice PDF
+                    </Button>
+                )}
+                <Button
+                    variant="contained"
+                    onClick={handleCloseModal}
+                    sx={{
+                        textTransform: 'none',
+                        fontWeight: 600,
+                        borderRadius: '10px',
+                        backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#334155' : '#0f172a'),
+                        '&:hover': {
+                            backgroundColor: (theme) =>
+                                theme.palette.mode === 'dark' ? '#475569' : '#1e293b',
+                        },
+                    }}
+                >
+                    Close
+                </Button>
+            </DialogActions>
+        </Dialog>
     );
 };
 
