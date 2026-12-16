@@ -8,9 +8,8 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import PageTransition from '../framer-motion/PageTransition';
-import ThemeToggle from '../common/ThemeToggle';
+import ProfileMenuDropdown from '../common/ProfileMenuDropdown';
 import { RouteContentSkeleton } from '../shimmer';
 
 export interface IPortalNavItem {
@@ -112,9 +111,6 @@ const CollapsiblePortalLayout: React.FC<CollapsiblePortalLayoutProps> = ({
     const activeItemClass = isIndigo
         ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/25'
         : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/25';
-    const sessionsHoverClass = isIndigo
-        ? 'hover:text-indigo-600 hover:bg-indigo-50'
-        : 'hover:text-emerald-700 hover:bg-emerald-50';
     const topGlowGradient = isIndigo
         ? 'radial-gradient(circle at 20% 0%, rgba(99, 102, 241, 0.16), transparent 45%)'
         : 'radial-gradient(circle at 20% 0%, rgba(16, 185, 129, 0.16), transparent 45%)';
@@ -426,34 +422,26 @@ const CollapsiblePortalLayout: React.FC<CollapsiblePortalLayoutProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                            <ThemeToggle />
-                            <Tooltip title="Active device sessions">
-                                <button
-                                    type="button"
-                                    onClick={onOpenSessions}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 border border-slate-200 transition-colors cursor-pointer ${sessionsHoverClass}`}
-                                    aria-label="Manage active sessions"
-                                >
-                                    <DevicesOutlinedIcon sx={{ fontSize: 15 }} />
-                                    <span className="hidden sm:inline">Sessions</span>
-                                </button>
-                            </Tooltip>
+                            <div className="hidden sm:flex items-center">
+                                <span className={roleChipClassName}>
+                                    {roleChipIcon}
+                                    {roleChipLabel}
+                                </span>
+                            </div>
 
-                            <span className={roleChipClassName}>
-                                {roleChipIcon}
-                                {roleChipLabel}
-                            </span>
-
-                            <Tooltip title="Sign out">
-                                <button
-                                    type="button"
-                                    onClick={onConfirmLogout}
-                                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors cursor-pointer"
-                                >
-                                    <LogoutOutlinedIcon sx={{ fontSize: 15 }} />
-                                    Sign out
-                                </button>
-                            </Tooltip>
+                            <ProfileMenuDropdown
+                                variant="header"
+                                userName={userName}
+                                userEmail={userEmail}
+                                avatarUrl={userAvatarUrl}
+                                avatarBgColor={avatarBgColor}
+                                avatarTextColor="#ffffff"
+                                avatarFallback={avatarFallback}
+                                roleLabel={roleChipLabel}
+                                onOpenSessions={onOpenSessions}
+                                onLogout={onConfirmLogout}
+                                logoutLabel="Sign out"
+                            />
                         </div>
                     </div>
                 </header>
