@@ -55,6 +55,12 @@ export const createCompanyUserSchema = z
     })
     .strict();
 
+export const updateCompanyUserPasswordSchema = z
+    .object({
+        password: passwordSchema(4, 50, 'New password'),
+    })
+    .strict();
+
 export const rbacUsersQuerySchema = z
     .object({
         search: optionalTrimmedString('Search', 100),

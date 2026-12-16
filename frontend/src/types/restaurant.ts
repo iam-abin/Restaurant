@@ -188,4 +188,5 @@ export interface IUpdateBranchStaffPayload {
     name?: string;
     phone?: string;
     role?: BranchStaffRole;
+    password?: string;
 }

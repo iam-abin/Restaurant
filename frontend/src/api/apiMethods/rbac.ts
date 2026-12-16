@@ -84,3 +84,10 @@ export const createCompanyUserApi = async (
 ): Promise<IResponse<ICompanyUserSummary>> => {
     return makeApiCall<ICompanyUserSummary>('post', rbacApiUrls.companyUsersUrl(), data);
 };
+
+export const updateCompanyUserPasswordApi = async (
+    userId: string,
+    data: { password: string },
+): Promise<IResponse<ICompanyUserSummary>> => {
+    return makeApiCall<ICompanyUserSummary>('patch', rbacApiUrls.companyUserPasswordUrl(userId), data);
+};

@@ -9,7 +9,7 @@ import {
     sanitizeBlogHtml,
     slugifyTitle,
     stripHtmlToPlainText,
-} from './blog.helper';
+} from '../helpers/blog.helper';
 import { FeatureSettingsService } from './feature-settings.service';
 
 @autoInjectable()

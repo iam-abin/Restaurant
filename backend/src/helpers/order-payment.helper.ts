@@ -1,9 +1,14 @@
 import Stripe from 'stripe';
-import { ICartDocument, IMenuDocument } from '../database/models';
-import { BadRequestError } from '../errors';
+import { ICartDocument, IMenuDocument, IOrderDocument, IRestaurantDocument } from '../database/models';
+import {
+    BranchMenuOverrideRepository,
+    OrderRepository,
+    RestaurantRepository,
+} from '../database/repositories';
+import { BadRequestError, ForbiddenError } from '../errors';
 import { stripeInstance } from '../config/stripe';
 import { appConfig } from '../config/app-config';
-import { IOrderedItem, IOrderSnapshotItem, IStripeLintItems, OrderStatus } from '../types';
+import { IOrderedItem, IOrderSnapshotItem, IStripeLintItems, OrderStatus, PaymentStatus } from '../types';
 
 export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
 export const MINIMUM_STRIPE_INR_PAISE = 50;
@@ -272,4 +277,55 @@ export const assertNoClosedMenuItems = (
         `${closedMenuItems.join(', ')} ${isSingle ? 'is a' : 'are'} closed item${isSingle ? '.' : 's.'} ` +
             `Remove ${isSingle ? 'it' : 'them'} from cart to proceed`,
     );
+};
+
+export const assertBranchOrderAccess = async (
+    restaurantRepository: RestaurantRepository,
+    restaurant: Pick<IRestaurantDocument, '_id' | 'ownerId'>,
+    actorId: string,
+    forbiddenMessage: string,
+): Promise<void> => {
+    const userBranch = await restaurantRepository.findRestaurantForCompanyUser(actorId);
+    const ownerMatch = extractDocId(restaurant.ownerId) === actorId;
+    const staffBranchMatch = userBranch?._id.toString() === restaurant._id.toString();
+    if (!ownerMatch && !staffBranchMatch) {
+        throw new ForbiddenError(forbiddenMessage);
+    }
+};
+
+export const findBranchClosedMenuIds = async (
+    branchMenuOverrideRepository: BranchMenuOverrideRepository,
+    restaurantId: string,
+    cartItems: ICartDocument[],
+): Promise<Set<string>> => {
+    const globalMenuIds = extractGlobalMenuIdsFromCart(cartItems);
+    if (globalMenuIds.length === 0) return new Set<string>();
+    const overrides = await branchMenuOverrideRepository.findByRestaurantAndMenuIds(
+        restaurantId,
+        globalMenuIds,
+    );
+    return new Set(
+        overrides.filter((override) => override.isClosed).map((override) => override.menuItemId.toString()),
+    );
+};
+
+export const markPendingOrderTerminalInDb = async (
+    orderRepository: OrderRepository,
+    checkoutSession: Stripe.Checkout.Session,
+    terminalStatus: OrderStatus.CANCELLED | OrderStatus.FAILED,
+    paymentStatus: Extract<PaymentStatus, 'expired' | 'failed'>,
+): Promise<IOrderDocument | null> => {
+    const orderId = checkoutSession.metadata?.orderId || checkoutSession.client_reference_id;
+    if (!orderId) return null;
+
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order || order.paymentStatus === 'paid' || order.status !== OrderStatus.PENDING) {
+        return order;
+    }
+
+    return await orderRepository.updateOrderPaymentDetails(orderId, {
+        status: terminalStatus,
+        paymentStatus,
+        stripeSessionId: checkoutSession.id,
+    });
 };

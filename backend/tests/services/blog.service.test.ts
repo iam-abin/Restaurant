@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { BadRequestError, NotFoundError } from '../../src/errors';
 import { BlogService } from '../../src/services/blog.service';
-import { sanitizeBlogHtml } from '../../src/services/blog.helper';
+import { sanitizeBlogHtml } from '../../src/helpers/blog.helper';
 import { createBlogSchema, updateBlogSchema } from '../../src/validations';
 
 describe('BlogService & Blog Validations', () => {

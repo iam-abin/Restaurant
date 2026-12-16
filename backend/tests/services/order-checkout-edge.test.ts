@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import Stripe from 'stripe';
 import { stripeInstance } from '../../src/config/stripe';
-import { getLocalDateString } from '../../src/services/branch-timing.helper';
+import { getLocalDateString } from '../../src/helpers/branch-timing.helper';
 import { OrderService } from '../../src/services/order.service';
 import { OrderStatus } from '../../src/types';
 
@@ -71,6 +71,16 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
         const platformTimingRepository = {
             getDefaultTiming: jest.fn().mockResolvedValue(null),
         };
+        const featureSettingsService = {
+            getEffectiveBranchFeaturesForCustomer: jest.fn().mockResolvedValue({
+                effectiveFeatures: {
+                    checkoutEnabled: true,
+                    cartEnabled: true,
+                    paymentMethods: { stripe: true, cod: true },
+                    ratingsEnabled: true,
+                },
+            }),
+        };
 
         const service = new OrderService(
             orderRepository as never,
@@ -80,6 +90,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
             addressRepository as never,
             branchMenuOverrideRepository as never,
             platformTimingRepository as never,
+            featureSettingsService as never,
         );
 
         return {
@@ -150,6 +161,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
         expect(reused).toEqual({
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_open_1',
             orderId: 'order-existing',
+            paymentMethod: 'stripe',
         });
         expect(orderRepository.createOrder).not.toHaveBeenCalled();
 

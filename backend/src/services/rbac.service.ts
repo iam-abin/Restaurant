@@ -9,6 +9,7 @@ import {
 } from '../constants';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { computeEffectivePermissions, IRbacUserSummary, toRbacUserSummary } from '../utils/rbac';
+import { SessionService } from './session.service';
 import { ICompanyUserDocument, IPermissionDocument, IRoleDocument, IUserDocument } from '../database/models';
 import {
     CompanyUserRepository,
@@ -62,6 +63,7 @@ export class RbacService {
         private readonly userPermissionRepository: UserPermissionRepository,
         private readonly userRepository: UserRepository,
         private readonly companyUserRepository: CompanyUserRepository,
+        private readonly sessionService?: SessionService,
     ) {}
 
     /**
@@ -462,5 +464,24 @@ export class RbacService {
             page,
             limit,
         };
+    };
+
+    public updateCompanyUserPassword = async (
+        targetUserId: string,
+        password: string,
+        actor: { userId: string; role: UserRole },
+    ): Promise<ICompanyUserDocument> => {
+        if (actor.role !== UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Only superAdmin can update company staff passwords');
+        }
+        const targetUser = await this.companyUserRepository.findById(targetUserId);
+        if (!targetUser) throw new NotFoundError('Company staff member not found');
+        if (targetUser.role === UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Cannot update password for superAdmin accounts via staff console');
+        }
+        const updated = await this.companyUserRepository.updateCompanyUser(targetUserId, { password });
+        if (!updated) throw new NotFoundError('Company staff member not found');
+        await this.sessionService?.revokeAllUserSessions(targetUserId, 'company');
+        return updated;
     };
 }

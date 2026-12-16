@@ -12,6 +12,7 @@ import {
     resetRolePermissionsSchema,
     rolePermissionSchema,
     setUserPermissionSchema,
+    updateCompanyUserPasswordSchema,
 } from '../validations';
 
 const rbacController = container.resolve(RbacController);
@@ -130,6 +131,18 @@ router.post(
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
     validateRequest({ body: createCompanyUserSchema }),
     rbacController.createCompanyUser,
+);
+
+router.patch(
+    '/company-users/:userId/password',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_MANAGE),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({
+        params: mongoIdParamsSchema('userId'),
+        body: updateCompanyUserPasswordSchema,
+    }),
+    rbacController.updateCompanyUserPassword,
 );
 
 export { router as rbacRoutes };

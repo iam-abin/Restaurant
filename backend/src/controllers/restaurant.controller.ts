@@ -205,6 +205,7 @@ export class RestaurantController {
             name?: string;
             phone?: number;
             role?: UserRole.BRANCH_ADMIN | UserRole.BRANCH_EXECUTIVE;
+            password?: string;
         };
         const updated = await this.branchService.updateBranchStaff({
             branchId: restaurantId,

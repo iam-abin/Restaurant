@@ -30,6 +30,7 @@ const rbacApiUrls = {
         const queryString = params.toString();
         return `${RBAC_URL}/company-users${queryString ? `?${queryString}` : ''}`;
     },
+    companyUserPasswordUrl: (userId: string) => `${RBAC_URL}/company-users/${userId}/password`,
 };
 
 export default rbacApiUrls;

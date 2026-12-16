@@ -152,5 +152,6 @@ export const updateBranchStaffSchema = z
         name: optionalTrimmedString('Staff name', 50, 1),
         phone: optionalPhone10DigitSchema,
         role: emptyToUndefined(z.enum(STAFF_ROLES).optional()),
+        password: emptyToUndefined(passwordSchema(4, 50, 'New password').optional()),
     })
     .strict();

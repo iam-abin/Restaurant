@@ -107,6 +107,14 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
         noun: 'company user',
     },
     {
+        method: 'PATCH',
+        pattern: /^\/rbac\/company-users\/([^/]+)\/password$/,
+        actionType: 'COMPANY_USER_PASSWORD_UPDATED',
+        resource: 'rbac',
+        verb: 'Updated password for',
+        noun: 'company staff account',
+    },
+    {
         method: 'POST',
         pattern: /^\/restaurant\/branches$/,
         actionType: 'BRANCH_CREATED',

@@ -1,9 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Button, FormControl, InputLabel, MenuItem, Select, TextField } from '@mui/material';
+import {
+    Button,
+    FormControl,
+    IconButton,
+    InputAdornment,
+    InputLabel,
+    MenuItem,
+    Select,
+    TextField,
+} from '@mui/material';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { createBranchStaffApi, updateBranchStaffApi } from '../../api/apiMethods/restaurant';
 import { BranchStaffRole, IBranchStaffItem, UserRole } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { checkRole, hotToastMessage } from '../../utils';
+import { useAppSelector } from '../../redux/hooks';
+import { RootState } from '../../redux/store';
 import {
     CreateBranchStaffFormSchema,
     createBranchStaffSchema,
@@ -49,13 +62,18 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
     onClose,
     onSuccess,
 }) => {
+    const currentUser = useAppSelector((store: RootState) => store.authReducer.authData);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
+
     const [form, setForm] = useState<IStaffFormState>(INITIAL_STAFF_FORM);
+    const [showPassword, setShowPassword] = useState<boolean>(false);
     const [errors, setErrors] = useState<Partial<Record<keyof CreateBranchStaffFormSchema, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
         if (!open) return;
         setErrors({});
+        setShowPassword(false);
         if (editingStaff) {
             setForm({
                 name: editingStaff.name,
@@ -81,10 +99,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
         const effectiveRole = lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role;
 
         if (editingStaff) {
+            const trimmedPassword = form.password.trim();
             const validation = validateWithSchema(updateBranchStaffSchema, {
                 name: form.name,
                 phone: form.phone,
                 role: effectiveRole,
+                ...(isSuperAdmin && trimmedPassword ? { password: trimmedPassword } : {}),
             });
             if (!validation.success) {
                 setErrors(validation.errors as Partial<Record<keyof CreateBranchStaffFormSchema, string>>);
@@ -96,6 +116,9 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                     name: validation.data.name,
                     role: validation.data.role,
                     ...(validation.data.phone ? { phone: validation.data.phone } : {}),
+                    ...(isSuperAdmin && validation.data.password
+                        ? { password: validation.data.password }
+                        : {}),
                 });
                 hotToastMessage(res.message || 'Staff updated successfully', 'success');
                 onClose();
@@ -243,6 +266,45 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                         if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
                     }}
                 />
+                {editingStaff && isSuperAdmin && (
+                    <TextField
+                        fullWidth
+                        margin="dense"
+                        size="small"
+                        type={showPassword ? 'text' : 'password'}
+                        label="New Password (optional)"
+                        value={form.password}
+                        error={!!errors.password}
+                        helperText={
+                            errors.password ||
+                            'Leave blank to keep current password (active sessions will be signed out on change)'
+                        }
+                        slotProps={{
+                            input: {
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <IconButton
+                                            size="small"
+                                            onClick={() => setShowPassword((prev) => !prev)}
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            edge="end"
+                                        >
+                                            {showPassword ? (
+                                                <VisibilityOffOutlinedIcon fontSize="small" />
+                                            ) : (
+                                                <VisibilityOutlinedIcon fontSize="small" />
+                                            )}
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, password: e.target.value }));
+                            if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                        }}
+                    />
+                )}
                 <FormControl fullWidth size="small" margin="dense">
                     <InputLabel id="branch-staff-role-select-label">Branch Role</InputLabel>
                     <Select

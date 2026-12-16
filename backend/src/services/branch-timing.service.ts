@@ -6,7 +6,7 @@ import {
     DEFAULT_WEEKLY_TIMING,
     normalizeWeeklyTiming,
     resolveBranchTimingInfo,
-} from './branch-timing.helper';
+} from '../helpers/branch-timing.helper';
 
 export interface ITimingActor {
     userId: string;

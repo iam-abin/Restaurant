@@ -14,7 +14,7 @@ import {
     normalizePlatformFeatures,
     pickBranchFeatures,
     resolveEffectiveBranchFeatures,
-} from './feature-settings.helper';
+} from '../helpers/feature-settings.helper';
 
 export interface ISettingsActor {
     userId: string;

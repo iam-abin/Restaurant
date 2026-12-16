@@ -122,4 +122,17 @@ export class RbacController {
             createSuccessResponse('Company users fetched successfully', companyUsersData),
         );
     };
+
+    public updateCompanyUserPassword = async (req: Request, res: Response): Promise<void> => {
+        const actor = req.currentUser as IJwtPayload;
+        const { userId } = req.params;
+        const { password } = req.body as { password: string };
+        const updated = await this.rbacService.updateCompanyUserPassword(userId, password, {
+            userId: actor.userId,
+            role: actor.role,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Company staff password updated successfully', updated),
+        );
+    };
 }

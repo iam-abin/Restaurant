@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { ForbiddenError } from '../../src/errors';
 import { BranchTimingService } from '../../src/services/branch-timing.service';
-import { DEFAULT_WEEKLY_TIMING, getLocalDateString } from '../../src/services/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING, getLocalDateString } from '../../src/helpers/branch-timing.helper';
 import { DAYS_OF_WEEK, IDayTiming, UserRole } from '../../src/types';
 import { markBranchHolidaySchema, weeklyTimingBodySchema } from '../../src/validations';
 

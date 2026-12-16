@@ -16,7 +16,8 @@ import {
     RoleRepository,
 } from '../database/repositories';
 import { ICompanyUserDocument } from '../database/models';
-import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from './branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { SessionService } from './session.service';
 import {
     executeTransaction,
     getPaginationSkipValue,
@@ -33,6 +34,7 @@ export class BranchService {
         private readonly restaurantRepository: RestaurantRepository,
         private readonly roleRepository: RoleRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
+        private readonly sessionService?: SessionService,
     ) {}
 
     private isPlatformAdmin = (role: UserRole): boolean =>
@@ -307,6 +309,7 @@ export class BranchService {
             name?: string;
             phone?: number;
             role?: UserRole.BRANCH_ADMIN | UserRole.BRANCH_EXECUTIVE;
+            password?: string;
         };
         actor: { userId: string; role: UserRole };
     }): Promise<ICompanyUserDocument> => {
@@ -316,6 +319,10 @@ export class BranchService {
             options.actor.role,
             'update',
         );
+
+        if (options.dto.password !== undefined && options.actor.role !== UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Only superAdmin can update staff passwords');
+        }
 
         let roleIdUpdate: string | undefined;
         if (options.dto.role) {
@@ -337,8 +344,12 @@ export class BranchService {
             ...(options.dto.phone !== undefined ? { phone: options.dto.phone } : {}),
             ...(options.dto.role !== undefined ? { role: options.dto.role as CompanyRole } : {}),
             ...(roleIdUpdate ? { roleId: roleIdUpdate } : {}),
+            ...(options.dto.password !== undefined ? { password: options.dto.password } : {}),
         });
         if (!updated) throw new NotFoundError('Staff member not found');
+        if (options.dto.password !== undefined) {
+            await this.sessionService?.revokeAllUserSessions(options.userId, 'company');
+        }
         return updated;
     };
 

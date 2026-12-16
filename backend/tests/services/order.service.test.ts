@@ -77,6 +77,16 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         const platformTimingRepository = {
             getDefaultTiming: jest.fn().mockResolvedValue(null),
         };
+        const featureSettingsService = {
+            getEffectiveBranchFeaturesForCustomer: jest.fn().mockResolvedValue({
+                effectiveFeatures: {
+                    checkoutEnabled: true,
+                    cartEnabled: true,
+                    paymentMethods: { stripe: true, cod: true },
+                    ratingsEnabled: true,
+                },
+            }),
+        };
 
         const service = new OrderService(
             orderRepository as never,
@@ -86,6 +96,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             addressRepository as never,
             branchMenuOverrideRepository as never,
             platformTimingRepository as never,
+            featureSettingsService as never,
         );
 
         return {
@@ -190,6 +201,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         expect(result).toEqual({
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_abc123456',
             orderId: 'order-123',
+            paymentMethod: 'stripe',
         });
 
         const sessionArgs = (stripeInstance.checkout.sessions.create as jest.Mock).mock.calls[0][0];
