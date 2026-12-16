@@ -20,6 +20,7 @@ import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 
 import { getBranchesApi, toggleBranchBlockApi } from '../../api/apiMethods/restaurant';
@@ -32,6 +33,7 @@ import BranchFormModal from '../../components/admin/BranchFormModal';
 import BranchStaffDrawer from '../../components/admin/BranchStaffDrawer';
 import DefaultTimingModal from '../../components/admin/DefaultTimingModal';
 import BranchTimingModal from '../../components/admin/BranchTimingModal';
+import BranchFeaturesModal from '../../components/admin/BranchFeaturesModal';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import TableRowsSkeleton from '../../components/shimmer/TableRowsSkeleton';
 
@@ -55,6 +57,7 @@ const RestaurantsList: React.FC = () => {
     const [staffDrawerBranch, setStaffDrawerBranch] = useState<IBranchListItem | null>(null);
     const [defaultTimingOpen, setDefaultTimingOpen] = useState<boolean>(false);
     const [timingModalBranch, setTimingModalBranch] = useState<IBranchListItem | null>(null);
+    const [featuresModalBranch, setFeaturesModalBranch] = useState<IBranchListItem | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -352,19 +355,34 @@ const RestaurantsList: React.FC = () => {
                                         <td className="py-4 px-5 text-right">
                                             <div className="inline-flex items-center gap-2">
                                                 {isSuperAdmin && (
-                                                    <Tooltip title="Manage branch timings & holidays">
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() => setTimingModalBranch(branch)}
-                                                            sx={{
-                                                                color: '#4338ca',
-                                                                border: '1px solid #c7d2fe',
-                                                                borderRadius: '10px',
-                                                            }}
-                                                        >
-                                                            <ScheduleOutlinedIcon sx={{ fontSize: 17 }} />
-                                                        </IconButton>
-                                                    </Tooltip>
+                                                    <>
+                                                        <Tooltip title="Manage branch timings & holidays">
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() => setTimingModalBranch(branch)}
+                                                                sx={{
+                                                                    color: '#4338ca',
+                                                                    border: '1px solid #c7d2fe',
+                                                                    borderRadius: '10px',
+                                                                }}
+                                                            >
+                                                                <ScheduleOutlinedIcon sx={{ fontSize: 17 }} />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                        <Tooltip title="Manage branch features & payment">
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() => setFeaturesModalBranch(branch)}
+                                                                sx={{
+                                                                    color: '#4338ca',
+                                                                    border: '1px solid #c7d2fe',
+                                                                    borderRadius: '10px',
+                                                                }}
+                                                            >
+                                                                <TuneOutlinedIcon sx={{ fontSize: 17 }} />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                    </>
                                                 )}
 
                                                 <Button
@@ -460,6 +478,12 @@ const RestaurantsList: React.FC = () => {
                         branch={timingModalBranch}
                         onClose={() => setTimingModalBranch(null)}
                         onUpdated={fetchBranches}
+                    />
+
+                    <BranchFeaturesModal
+                        open={Boolean(featuresModalBranch)}
+                        branch={featuresModalBranch}
+                        onClose={() => setFeaturesModalBranch(null)}
                     />
                 </>
             )}

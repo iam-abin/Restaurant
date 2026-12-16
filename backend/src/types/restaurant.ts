@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { IRestaurantCuisineDocument, IRestaurantDocument } from '../database/models';
+import { IBranchFeatureSettings } from './feature-settings';
 
 export const DAYS_OF_WEEK = [
     'monday',
@@ -51,6 +52,8 @@ export interface IRestaurant {
     usesDefaultTiming?: boolean;
     weeklyTiming?: IDayTiming[];
     holidays?: IBranchHoliday[];
+    usesDefaultFeatures?: boolean;
+    featureSettings?: IBranchFeatureSettings;
 }
 
 export interface IBranchCreateInput {
@@ -106,6 +109,8 @@ export interface IBranchListItem {
     usesDefaultTiming?: boolean;
     weeklyTiming?: IDayTiming[];
     holidays?: IBranchHoliday[];
+    usesDefaultFeatures?: boolean;
+    featureSettings?: IBranchFeatureSettings;
     timing?: IBranchTimingInfo;
 }
 

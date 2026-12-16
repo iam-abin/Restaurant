@@ -1,9 +1,10 @@
 import mongoose, { Schema, Types } from 'mongoose';
-import { IBranchHoliday, IDayTiming, IRestaurant } from '../../types';
+import { IBranchFeatureSettings, IBranchHoliday, IDayTiming, IRestaurant } from '../../types';
 import { omitDocFields } from '../../utils';
 import { ICompanyUserDocument } from './company-user.model';
 import { IAddressDocument } from './address.model';
 import { dayTimingSubSchema } from './platform-timing.model';
+import { branchFeatureSettingsSubSchema } from './platform-settings.model';
 
 export interface IRestaurantDocument
     extends Document,
@@ -19,6 +20,8 @@ export interface IRestaurantDocument
     usesDefaultTiming: boolean;
     weeklyTiming: IDayTiming[];
     holidays: IBranchHoliday[];
+    usesDefaultFeatures: boolean;
+    featureSettings?: IBranchFeatureSettings;
 }
 
 const branchHolidaySubSchema = new Schema<IBranchHoliday>(
@@ -97,6 +100,15 @@ const restaurantSchema = new Schema<IRestaurantDocument>(
         holidays: {
             type: [branchHolidaySubSchema],
             default: [],
+        },
+        usesDefaultFeatures: {
+            type: Boolean,
+            required: true,
+            default: true,
+        },
+        featureSettings: {
+            type: branchFeatureSettingsSubSchema,
+            required: false,
         },
     },
     {

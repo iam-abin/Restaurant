@@ -4,6 +4,7 @@ export * from './cart';
 export * from './cuisine';
 export * from './dashboard';
 export { default as eventLogApiUrls } from './event-log';
+export { default as featureSettingsApiUrls } from './featureSettings';
 export * from './menu';
 export * from './order';
 export * from './profile';

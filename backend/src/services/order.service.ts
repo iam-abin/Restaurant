@@ -1,6 +1,14 @@
 import Stripe from 'stripe';
 import { autoInjectable } from 'tsyringe';
-import { GetRestaurantOrders, IOrder, IOrderedItem, Orders, OrderStatus, PaymentStatus } from '../types';
+import {
+    GetRestaurantOrders,
+    IOrder,
+    IOrderedItem,
+    Orders,
+    OrderStatus,
+    PaymentMethodType,
+    PaymentStatus,
+} from '../types';
 import {
     AddressRepository,
     BranchMenuOverrideRepository,
@@ -11,6 +19,8 @@ import {
     RestaurantRepository,
 } from '../database/repositories';
 import { assertBranchOpenForOrdering, DEFAULT_WEEKLY_TIMING } from './branch-timing.helper';
+import { FeatureSettingsService } from './feature-settings.service';
+import { assertCheckoutAndPaymentAllowed } from './feature-settings.helper';
 import {
     IAddressDocument,
     ICartDocument,
@@ -19,24 +29,28 @@ import {
     IUserDocument,
 } from '../database/models';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
-import { stripeInstance } from '../config/stripe';
 import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import {
     areOrderSnapshotsEqual,
+    assertNoClosedMenuItems,
     assertPaidSessionAmountMatches,
     buildOrderSnapshotItems,
     buildPaidOrderUpdatePayload,
     buildStripeLineItems,
+    buildVerifySessionResult,
     calculateOrderTotalAmount,
+    constructStripeWebhookEvent,
     createStripeCheckoutSession,
+    expireStripeSessionSafely,
     extractDocId,
     extractGlobalMenuIdsFromCart,
-    findClosedMenuItems,
     mapCartItemsToOrderedItems,
     mapSnapshotItemsToOrderedItems,
     MINIMUM_STRIPE_INR_PAISE,
     resolveFrontendBaseUrl,
+    retrieveStripeSessionSafely,
+    retrieveStripeSessionStrict,
 } from './order-payment.helper';
 
 export interface IVerifyCheckoutSessionResult {
@@ -57,17 +71,28 @@ export class OrderService {
         private readonly addressRepository: AddressRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
+        private readonly featureSettingsService?: FeatureSettingsService,
     ) {}
 
     public createOrder = async (
         userId: string,
-        orderData: Pick<IOrder, 'restaurantId'> & { frontendOrigin?: string },
-    ): Promise<{ stripePaymentUrl: string; orderId: string }> => {
+        orderData: Pick<IOrder, 'restaurantId'> & {
+            frontendOrigin?: string;
+            paymentMethod?: PaymentMethodType;
+        },
+    ): Promise<{ stripePaymentUrl?: string; orderId: string; paymentMethod: PaymentMethodType }> => {
         const { restaurantId, frontendOrigin } = orderData;
+        const paymentMethod: PaymentMethodType = orderData.paymentMethod ?? 'stripe';
 
         const restaurant: IRestaurantDocument | null =
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new BadRequestError('Restaurant does not exist');
+
+        if (this.featureSettingsService) {
+            const branchFeatureConfig =
+                await this.featureSettingsService.getEffectiveBranchFeaturesForCustomer(restaurantId);
+            assertCheckoutAndPaymentAllowed(branchFeatureConfig.effectiveFeatures, paymentMethod);
+        }
 
         const defaultTimingDoc = await (this.platformTimingRepository?.getDefaultTiming() ??
             Promise.resolve(null));
@@ -81,19 +106,41 @@ export class OrderService {
         if (cartItems.length === 0) throw new BadRequestError('Must contain cart items to place order');
 
         const branchClosedMenuIds = await this.findBranchClosedMenuIds(restaurantId, cartItems);
-        const closedMenuItems: string[] = findClosedMenuItems(cartItems, branchClosedMenuIds);
-        if (closedMenuItems.length) {
-            const isLengthOne: boolean = closedMenuItems.length === 1;
-            throw new BadRequestError(
-                `${closedMenuItems.join(', ')} ${isLengthOne ? 'is a' : 'are'} closed item${isLengthOne ? '.' : 's.'} ` +
-                    `Remove ${isLengthOne ? 'it' : 'them'} from cart to proceed`,
-            );
-        }
+        assertNoClosedMenuItems(cartItems, branchClosedMenuIds);
 
         if (!address) throw new BadRequestError('Must fill address details');
 
         const snapshotItems = buildOrderSnapshotItems(cartItems);
         const totalAmount = calculateOrderTotalAmount(cartItems);
+
+        if (paymentMethod === 'cod') {
+            const codOrder = await executeTransaction(async (session) => {
+                const created = await this.orderRepository.createOrder(
+                    {
+                        userId,
+                        restaurantId,
+                        addressId: address._id.toString(),
+                        totalAmount,
+                        status: OrderStatus.CONFIRMED,
+                        paymentMethod: 'cod',
+                        paymentStatus: 'pending',
+                        items: snapshotItems,
+                    },
+                    session,
+                );
+                const orderedItems = mapCartItemsToOrderedItems(
+                    cartItems,
+                    created._id.toString(),
+                    restaurantId,
+                    userId,
+                );
+                await this.orderedItemRepository.createOrderedItem(orderedItems, session);
+                await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
+                return created;
+            });
+            return { orderId: codOrder._id.toString(), paymentMethod: 'cod' };
+        }
+
         if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
             throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
         }
@@ -104,10 +151,7 @@ export class OrderService {
         );
         if (existingPendingOrder?.stripeSessionId) {
             const existingOrderId = existingPendingOrder._id.toString();
-            const existingSession = await stripeInstance.checkout.sessions
-                .retrieve(existingPendingOrder.stripeSessionId)
-                .catch(() => null);
-
+            const existingSession = await retrieveStripeSessionSafely(existingPendingOrder.stripeSessionId);
             if (existingSession?.payment_status === 'paid') {
                 await this.fulfillPaidOrder(existingSession, OrderStatus.CONFIRMED);
                 throw new BadRequestError(
@@ -118,15 +162,15 @@ export class OrderService {
             const sameOrderItems =
                 existingPendingOrder.totalAmount === totalAmount &&
                 areOrderSnapshotsEqual(existingPendingOrder.items, snapshotItems);
-
             if (existingSession?.status === 'open' && existingSession.url && sameOrderItems) {
-                return { stripePaymentUrl: existingSession.url, orderId: existingOrderId };
+                return {
+                    stripePaymentUrl: existingSession.url,
+                    orderId: existingOrderId,
+                    paymentMethod: 'stripe',
+                };
             }
-
             if (existingSession?.status === 'open') {
-                await stripeInstance.checkout.sessions
-                    .expire(existingPendingOrder.stripeSessionId)
-                    .catch(() => undefined);
+                await expireStripeSessionSafely(existingPendingOrder.stripeSessionId);
             }
             await this.orderRepository
                 .updateOrderPaymentDetails(existingOrderId, {
@@ -142,37 +186,32 @@ export class OrderService {
             addressId: address._id.toString(),
             totalAmount,
             status: OrderStatus.PENDING,
+            paymentMethod: 'stripe',
             paymentStatus: 'pending',
             items: snapshotItems,
         });
 
         const orderId = order._id.toString();
-        const lineItems = buildStripeLineItems(cartItems);
         const baseUrl = resolveFrontendBaseUrl(frontendOrigin);
-
         let checkoutSession: Stripe.Checkout.Session;
         try {
             checkoutSession = await createStripeCheckoutSession({
-                lineItems,
+                lineItems: buildStripeLineItems(cartItems),
                 orderId,
                 userId,
                 restaurantId,
                 successUrl: `${baseUrl}/order/success?session_id={CHECKOUT_SESSION_ID}`,
                 cancelUrl: `${baseUrl}/cart/${restaurantId}`,
             });
-            if (!checkoutSession.url) {
-                throw new Error('Error while creating checkout session');
-            }
+            if (!checkoutSession.url) throw new Error('Error while creating checkout session');
         } catch (error) {
             await this.orderRepository.deleteOrderById(orderId).catch(() => undefined);
             throw error;
         }
-
         await this.orderRepository.updateOrderPaymentDetails(orderId, {
             stripeSessionId: checkoutSession.id,
         });
-
-        return { stripePaymentUrl: checkoutSession.url, orderId };
+        return { stripePaymentUrl: checkoutSession.url, orderId, paymentMethod: 'stripe' };
     };
 
     public getRestaurantOrders = async ({
@@ -221,43 +260,32 @@ export class OrderService {
         requestBody: Buffer,
         stripeSignature: string | Buffer | Array<string> | undefined,
     ): Promise<IOrderDocument | null> => {
-        const webhookEndPointSecret: string = appConfig.STRIPE_WEBHOOK_ENDPOINT_SECRET;
-        if (!webhookEndPointSecret) {
-            throw new BadRequestError('Stripe webhook endpoint secret is not configured');
-        }
-        if (!stripeSignature || (Array.isArray(stripeSignature) && stripeSignature.length === 0)) {
-            throw new BadRequestError('Missing Stripe webhook signature');
-        }
-
-        let event: Stripe.Event;
-        try {
-            event = stripeInstance.webhooks.constructEvent(
-                requestBody,
-                stripeSignature,
-                webhookEndPointSecret,
-            );
-        } catch {
-            throw new BadRequestError('Invalid Stripe webhook signature');
-        }
+        const event = constructStripeWebhookEvent(
+            requestBody,
+            stripeSignature,
+            appConfig.STRIPE_WEBHOOK_ENDPOINT_SECRET,
+        );
 
         if (
             event.type === 'checkout.session.completed' ||
             event.type === 'checkout.session.async_payment_succeeded'
         ) {
-            const checkoutSession = event.data.object as Stripe.Checkout.Session;
-            return await this.fulfillPaidOrder(checkoutSession, status);
+            return await this.fulfillPaidOrder(event.data.object as Stripe.Checkout.Session, status);
         }
-
         if (event.type === 'checkout.session.expired') {
-            const checkoutSession = event.data.object as Stripe.Checkout.Session;
-            return await this.markPendingOrderTerminal(checkoutSession, OrderStatus.CANCELLED, 'expired');
+            return await this.markPendingOrderTerminal(
+                event.data.object as Stripe.Checkout.Session,
+                OrderStatus.CANCELLED,
+                'expired',
+            );
         }
-
         if (event.type === 'checkout.session.async_payment_failed') {
-            const checkoutSession = event.data.object as Stripe.Checkout.Session;
-            return await this.markPendingOrderTerminal(checkoutSession, OrderStatus.FAILED, 'failed');
+            return await this.markPendingOrderTerminal(
+                event.data.object as Stripe.Checkout.Session,
+                OrderStatus.FAILED,
+                'failed',
+            );
         }
-
         return null;
     };
 
@@ -269,10 +297,8 @@ export class OrderService {
             throw new BadRequestError('Invalid Stripe checkout session id');
         }
 
-        let checkoutSession: Stripe.Checkout.Session;
-        try {
-            checkoutSession = await stripeInstance.checkout.sessions.retrieve(sessionId);
-        } catch {
+        const checkoutSession = await retrieveStripeSessionStrict(sessionId);
+        if (!checkoutSession) {
             throw new NotFoundError('Stripe checkout session not found');
         }
 
@@ -292,37 +318,35 @@ export class OrderService {
 
         if (checkoutSession.payment_status === 'paid') {
             const confirmed = await this.fulfillPaidOrder(checkoutSession, OrderStatus.CONFIRMED);
-            return {
-                verified: true,
-                paymentStatus: 'paid',
-                orderId: confirmed?._id.toString() || order._id.toString(),
-                status: confirmed?.status || OrderStatus.CONFIRMED,
-                totalAmount: order.totalAmount,
-            };
+            return buildVerifySessionResult(
+                true,
+                'paid',
+                confirmed?._id.toString() || order._id.toString(),
+                confirmed?.status || OrderStatus.CONFIRMED,
+                order.totalAmount,
+            );
         }
-
         if (checkoutSession.status === 'expired' && order.status === OrderStatus.PENDING) {
             const cancelled = await this.markPendingOrderTerminal(
                 checkoutSession,
                 OrderStatus.CANCELLED,
                 'expired',
             );
-            return {
-                verified: false,
-                paymentStatus: 'expired',
-                orderId: order._id.toString(),
-                status: cancelled?.status || OrderStatus.CANCELLED,
-                totalAmount: order.totalAmount,
-            };
+            return buildVerifySessionResult(
+                false,
+                'expired',
+                order._id.toString(),
+                cancelled?.status || OrderStatus.CANCELLED,
+                order.totalAmount,
+            );
         }
-
-        return {
-            verified: false,
-            paymentStatus: checkoutSession.payment_status || order.paymentStatus || 'pending',
-            orderId: order._id.toString(),
-            status: order.status,
-            totalAmount: order.totalAmount,
-        };
+        return buildVerifySessionResult(
+            false,
+            checkoutSession.payment_status || order.paymentStatus || 'pending',
+            order._id.toString(),
+            order.status,
+            order.totalAmount,
+        );
     };
 
     public updateOrderStatus = async (

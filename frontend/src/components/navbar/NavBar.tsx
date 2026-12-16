@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavigateFunction, useLocation, useNavigate } from 'react-router';
 import Avatar from '@mui/material/Avatar';
 import Tooltip from '@mui/material/Tooltip';
@@ -25,6 +25,7 @@ import { clearProfile } from '../../redux/slice/profileSlice';
 import { clearMenus } from '../../redux/slice/menusSlice';
 import { clearCart } from '../../redux/slice/cartSlice';
 import { clearOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
+import { getPublicPlatformFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { logoutUser } from '../../redux/thunk/authThunk';
 
 interface INavBarProps {
@@ -33,6 +34,23 @@ interface INavBarProps {
 
 const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
     const [sessionsOpen, setSessionsOpen] = useState<boolean>(false);
+    const [blogsEnabled, setBlogsEnabled] = useState<boolean>(true);
+    const [supportTicketsEnabled, setSupportTicketsEnabled] = useState<boolean>(true);
+
+    useEffect(() => {
+        let mounted = true;
+        void getPublicPlatformFeaturesApi()
+            .then((res) => {
+                if (mounted && res.data) {
+                    setBlogsEnabled(res.data.blogsEnabled);
+                    setSupportTicketsEnabled(res.data.supportTicketsEnabled);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, []);
     const { showConfirmation } = useConfirmationContext();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const location = useLocation();
@@ -60,17 +78,23 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
 
     const navItems: INavItems[] = [
         { name: 'Home', to: '/', value: 'Home', icon: <HomeOutlinedIcon /> },
-        { name: 'Blog', to: '/blogs', value: 'Blog', icon: <ArticleOutlinedIcon /> },
+        ...(blogsEnabled
+            ? [{ name: 'Blog', to: '/blogs', value: 'Blog', icon: <ArticleOutlinedIcon /> }]
+            : []),
         ...(isUser
             ? [
                   { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
                   { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
-                  {
-                      name: 'Raise a Ticket',
-                      to: '/raise-ticket',
-                      value: 'Raise a Ticket',
-                      icon: <ConfirmationNumberOutlinedIcon />,
-                  },
+                  ...(supportTicketsEnabled
+                      ? [
+                            {
+                                name: 'Raise a Ticket',
+                                to: '/raise-ticket',
+                                value: 'Raise a Ticket',
+                                icon: <ConfirmationNumberOutlinedIcon />,
+                            },
+                        ]
+                      : []),
               ]
             : [
                   {

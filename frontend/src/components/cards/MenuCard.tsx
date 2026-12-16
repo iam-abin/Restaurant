@@ -16,9 +16,10 @@ import { updateMenuItemCloseStatus } from '../../redux/slice/menusSlice';
 interface IMenuCardProps {
     menu: IMenu;
     addItemToCartHandler?: (menuItemId: string) => Promise<void>;
+    cartDisabled?: boolean;
 }
 
-const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
+const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler, cartDisabled = false }) => {
     const authData: IUser | null = useAppSelector((store) => store.authReducer.authData);
     const { showConfirmation } = useConfirmationContext();
     const dispatch = useAppDispatch();
@@ -170,12 +171,12 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
 
                         <button
                             type="button"
-                            disabled={menu.isClosed || isAdding}
+                            disabled={menu.isClosed || isAdding || cartDisabled}
                             onClick={handleAddToCart}
                             className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                                menu.isClosed
+                                menu.isClosed || cartDisabled
                                     ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                    : 'bg-slate-900 hover:bg-orange-600 text-white active:scale-95'
+                                    : 'bg-slate-900 hover:bg-orange-600 text-white active:scale-95 cursor-pointer'
                             }`}
                         >
                             {isAdding ? (
@@ -183,7 +184,15 @@ const MenuCard: React.FC<IMenuCardProps> = ({ menu, addItemToCartHandler }) => {
                             ) : (
                                 <AddShoppingCartOutlinedIcon sx={{ fontSize: 15 }} />
                             )}
-                            <span>{menu.isClosed ? 'Sold Out' : isAdding ? 'Adding...' : 'Add to Cart'}</span>
+                            <span>
+                                {menu.isClosed
+                                    ? 'Sold Out'
+                                    : cartDisabled
+                                      ? 'Ordering Paused'
+                                      : isAdding
+                                        ? 'Adding...'
+                                        : 'Add to Cart'}
+                            </span>
                         </button>
                     </div>
                 </div>

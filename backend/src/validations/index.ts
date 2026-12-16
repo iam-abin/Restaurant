@@ -4,6 +4,7 @@ export * from './cart.validation';
 export * from './cuisine.validation';
 export * from './dashboard.validation';
 export * from './event-log.validation';
+export * from './feature-settings.validation';
 export * from './menu.validation';
 export * from './order.validation';
 export * from './otp.validation';

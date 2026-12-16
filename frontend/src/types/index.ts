@@ -5,6 +5,7 @@ export * from './cart';
 export * from './cuisine';
 export * from './dashboard';
 export * from './event-log';
+export * from './feature-settings';
 export * from './menu';
 export * from './order';
 export * from './otp';

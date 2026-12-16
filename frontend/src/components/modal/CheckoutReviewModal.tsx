@@ -1,14 +1,18 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { CircularProgress, Dialog, Fade, IconButton } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 
-import { useAppSelector } from '../../redux/hooks';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { checkoutOrderApi } from '../../api/apiMethods/order';
-import { IAddress, ICart, ICheckoutResponse } from '../../types';
+import { getPublicBranchFeaturesApi } from '../../api/apiMethods/featureSettings';
+import { clearCart } from '../../redux/slice/cartSlice';
+import { IAddress, IBranchFeatureSettings, ICart, ICheckoutResponse, PaymentMethodType } from '../../types';
 import { hotToastMessage } from '../../utils';
 
 const Transition = React.forwardRef(function Transition(
@@ -21,30 +25,92 @@ const Transition = React.forwardRef(function Transition(
 interface ICheckoutReviewModalProps {
     isOpen: boolean;
     handleClose: () => void;
+    effectiveFeatures?: IBranchFeatureSettings | null;
 }
 
-const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, handleClose }) => {
+const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
+    isOpen,
+    handleClose,
+    effectiveFeatures: passedFeatures,
+}) => {
+    const dispatch = useAppDispatch();
+    const navigate = useNavigate();
     const [isLoading, setIsLoading] = useState<boolean>(false);
+    const [features, setFeatures] = useState<IBranchFeatureSettings | null>(passedFeatures ?? null);
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('stripe');
 
     const { authData } = useAppSelector((store) => store.authReducer);
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const { cartData } = useAppSelector((store) => store.cartReducer);
+
+    const restaurantId = cartData?.[0]?.restaurantId;
+
+    useEffect(() => {
+        if (passedFeatures) {
+            setFeatures(passedFeatures);
+            return;
+        }
+        if (!isOpen || !restaurantId) return;
+        let mounted = true;
+        void getPublicBranchFeaturesApi(restaurantId)
+            .then((res) => {
+                if (mounted && res.data) {
+                    setFeatures(res.data.effectiveFeatures);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, [isOpen, restaurantId, passedFeatures]);
+
+    const stripeEnabled = features ? features.paymentMethods.stripe : true;
+    const codEnabled = features ? features.paymentMethods.cod : true;
+    const checkoutEnabled = features ? features.checkoutEnabled : true;
+    const hasAnyPaymentMethod = stripeEnabled || codEnabled;
+
+    useEffect(() => {
+        if (paymentMethod === 'stripe' && !stripeEnabled && codEnabled) {
+            setPaymentMethod('cod');
+        } else if (paymentMethod === 'cod' && !codEnabled && stripeEnabled) {
+            setPaymentMethod('stripe');
+        }
+    }, [stripeEnabled, codEnabled, paymentMethod]);
 
     const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
     const hasCompleteAddress = Boolean(
         savedAddress?.address?.trim() && savedAddress?.city?.trim() && savedAddress?.country?.trim(),
     );
 
+    const canSubmitCheckout =
+        Boolean(cartData?.length) &&
+        !isLoading &&
+        hasCompleteAddress &&
+        checkoutEnabled &&
+        hasAnyPaymentMethod &&
+        ((paymentMethod === 'stripe' && stripeEnabled) || (paymentMethod === 'cod' && codEnabled));
+
     const paymentCheckoutHandler = async (): Promise<void> => {
-        if (!cartData || cartData.length === 0 || isLoading || !hasCompleteAddress) return;
+        if (!canSubmitCheckout || !cartData?.length) return;
 
         const cartItem: ICart = cartData[0];
-        const restaurantId: string = cartItem.restaurantId;
         setIsLoading(true);
 
         try {
-            const response = await checkoutOrderApi({ restaurantId });
-            const paymentUrl = (response.data as ICheckoutResponse)?.stripePaymentUrl;
+            const response = await checkoutOrderApi({
+                restaurantId: cartItem.restaurantId,
+                paymentMethod,
+            });
+            const payload = response.data as ICheckoutResponse;
+
+            if (paymentMethod === 'cod' || payload?.paymentMethod === 'cod') {
+                dispatch(clearCart());
+                handleClose();
+                navigate(`/order/success?paymentMethod=cod&orderId=${payload?.orderId || ''}`);
+                return;
+            }
+
+            const paymentUrl = payload?.stripePaymentUrl;
             if (!paymentUrl || !/^https?:\/\//i.test(paymentUrl)) {
                 throw new Error('Invalid checkout payment URL returned from server');
             }
@@ -85,7 +151,8 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
                     width: '100%',
                     maxWidth: '480px',
                     borderRadius: '20px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid',
+                    borderColor: 'divider',
                     boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.25)',
                     overflow: 'hidden',
                     m: 2,
@@ -100,10 +167,10 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
                         </div>
                         <div>
                             <h2 className="text-lg font-extrabold text-slate-900">
-                                Confirm Delivery Details
+                                Confirm Delivery &amp; Payment
                             </h2>
                             <p className="text-xs text-slate-500 mt-0.5">
-                                Verify your contact and delivery info before continuing to payment.
+                                Verify your contact info and select your preferred payment method.
                             </p>
                         </div>
                     </div>
@@ -126,9 +193,65 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
                     ))}
                 </div>
 
+                {/* Payment Method Selector */}
+                <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Payment Method
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                            type="button"
+                            disabled={!stripeEnabled || isLoading}
+                            onClick={() => setPaymentMethod('stripe')}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                paymentMethod === 'stripe' && stripeEnabled
+                                    ? 'border-orange-500 bg-orange-50 text-slate-900 ring-2 ring-orange-500/20'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <CreditCardOutlinedIcon fontSize="small" className="text-orange-600" />
+                                {!stripeEnabled && (
+                                    <span className="text-[10px] font-bold text-rose-600">Disabled</span>
+                                )}
+                            </div>
+                            <p className="text-xs font-bold text-slate-900 mt-1.5">Online (Stripe)</p>
+                            <p className="text-[11px] text-slate-500">Card / Digital Wallet</p>
+                        </button>
+
+                        <button
+                            type="button"
+                            disabled={!codEnabled || isLoading}
+                            onClick={() => setPaymentMethod('cod')}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                paymentMethod === 'cod' && codEnabled
+                                    ? 'border-orange-500 bg-orange-50 text-slate-900 ring-2 ring-orange-500/20'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <PaymentsOutlinedIcon fontSize="small" className="text-emerald-600" />
+                                {!codEnabled && (
+                                    <span className="text-[10px] font-bold text-rose-600">Disabled</span>
+                                )}
+                            </div>
+                            <p className="text-xs font-bold text-slate-900 mt-1.5">Cash on Delivery</p>
+                            <p className="text-[11px] text-slate-500">Pay upon arrival</p>
+                        </button>
+                    </div>
+                </div>
+
+                {(!checkoutEnabled || !hasAnyPaymentMethod) && (
+                    <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
+                        {!checkoutEnabled
+                            ? 'Checkout is currently disabled for this branch.'
+                            : 'No payment methods are currently available for this branch.'}
+                    </div>
+                )}
+
                 {!hasCompleteAddress && (
                     <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-                        Please complete your delivery address in Profile before proceeding to payment.
+                        Please complete your delivery address in Profile before proceeding.
                     </div>
                 )}
             </div>
@@ -143,17 +266,17 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({ isOpen, hand
                 <button
                     type="button"
                     onClick={paymentCheckoutHandler}
-                    disabled={isLoading || !hasCompleteAddress}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-orange-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    disabled={!canSubmitCheckout}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-orange-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
                     {isLoading ? (
                         <>
                             <CircularProgress size={14} color="inherit" />
-                            Redirecting...
+                            {paymentMethod === 'cod' ? 'Placing Order...' : 'Redirecting...'}
                         </>
                     ) : (
                         <>
-                            Continue to Payment
+                            {paymentMethod === 'cod' ? 'Place COD Order' : 'Continue to Payment'}
                             <ArrowForwardIcon sx={{ fontSize: 15 }} />
                         </>
                     )}

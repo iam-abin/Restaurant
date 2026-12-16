@@ -3,7 +3,16 @@ import { autoInjectable } from 'tsyringe';
 import { createSuccessResponse } from '../utils';
 import { IOrderDocument } from '../database/models';
 import { OrderService } from '../services';
-import { IJwtPayload, OrderId, Orders, OrderStatus, Pagination, RestaurantId, Status } from '../types';
+import {
+    IJwtPayload,
+    OrderId,
+    Orders,
+    OrderStatus,
+    Pagination,
+    PaymentMethodType,
+    RestaurantId,
+    Status,
+} from '../types';
 import { DEFAULT_LIMIT_VALUE, DEFAULT_PAGE_VALUE, HTTP_STATUS_CODE } from '../constants';
 
 @autoInjectable()
@@ -13,7 +22,7 @@ export class OrderController {
     public addOrder = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
 
-        const checkoutSessionData = req.body as RestaurantId;
+        const checkoutSessionData = req.body as RestaurantId & { paymentMethod?: PaymentMethodType };
         const frontendOrigin = req.get('origin');
         const order = await this.orderService.createOrder(userId, {
             ...checkoutSessionData,

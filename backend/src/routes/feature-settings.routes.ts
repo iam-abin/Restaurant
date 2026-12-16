@@ -1,0 +1,79 @@
+import express, { Router } from 'express';
+import { container } from 'tsyringe';
+import { FeatureSettingsController } from '../controllers';
+import { PERMISSIONS } from '../constants';
+import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
+import { UserRole } from '../types';
+import {
+    mongoIdParamsSchema,
+    updateBranchFeatureSettingsSchema,
+    updatePlatformFeatureSettingsSchema,
+} from '../validations';
+
+const featureSettingsController = container.resolve(FeatureSettingsController);
+const router: Router = express.Router();
+
+router.get(
+    '/public',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 200 }),
+    featureSettingsController.getPublicPlatformFeatures,
+);
+
+router.get(
+    '/public/branches/:restaurantId',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 200 }),
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
+    featureSettingsController.getPublicBranchFeatures,
+);
+
+router.get(
+    '/platform',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_READ, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    featureSettingsController.getPlatformFeatures,
+);
+
+router.put(
+    '/platform',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({ body: updatePlatformFeatureSettingsSchema }),
+    featureSettingsController.updatePlatformFeatures,
+);
+
+router.get(
+    '/branches/:restaurantId',
+    checkCurrentUser,
+    auth([PERMISSIONS.BRANCH_READ, PERMISSIONS.BRANCH_READ_OWN], {
+        mode: 'any',
+        allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
+    featureSettingsController.getBranchFeatures,
+);
+
+router.put(
+    '/branches/:restaurantId',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: updateBranchFeatureSettingsSchema,
+    }),
+    featureSettingsController.updateBranchFeatures,
+);
+
+router.post(
+    '/branches/:restaurantId/reset',
+    checkCurrentUser,
+    auth(PERMISSIONS.BRANCH_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN, UserRole.BRANCH_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
+    featureSettingsController.resetBranchFeatures,
+);
+
+export { router as featureSettingsRoutes };

@@ -11,6 +11,11 @@ const ALLOWED_ORDER_STATUSES = [
 export const checkoutOrderSchema = z
     .object({
         restaurantId: mongoIdSchema('restaurantId'),
+        paymentMethod: enumSchema(
+            ['stripe', 'cod'] as const,
+            'Payment method is required',
+            'Payment method must be stripe or cod',
+        ).optional(),
     })
     .strict();
 

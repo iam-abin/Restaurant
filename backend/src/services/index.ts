@@ -8,6 +8,7 @@ export * from './category.service';
 export * from './cuisine.service';
 export * from './dashboard.service';
 export * from './event-log.service';
+export * from './feature-settings.service';
 export * from './global-product.service';
 export * from './menu.service';
 export * from './order.service';

@@ -2,13 +2,15 @@ import { autoInjectable } from 'tsyringe';
 import { IRating } from '../types';
 import { RatingRepository, RestaurantRepository } from '../database/repositories';
 import { IRatingDocument, IRestaurantDocument } from '../database/models';
-import { NotFoundError } from '../errors';
+import { BadRequestError, NotFoundError } from '../errors';
+import { FeatureSettingsService } from './feature-settings.service';
 
 @autoInjectable()
 export class RatingService {
     constructor(
         private readonly restaurantRepository: RestaurantRepository,
         private readonly RatingRepository: RatingRepository,
+        private readonly featureSettingsService?: FeatureSettingsService,
     ) {}
 
     public addRating = async (
@@ -19,6 +21,14 @@ export class RatingService {
         const restaurant: IRestaurantDocument | null =
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
+
+        if (this.featureSettingsService) {
+            const branchFeatureConfig =
+                await this.featureSettingsService.getEffectiveBranchFeaturesForCustomer(restaurantId);
+            if (!branchFeatureConfig.effectiveFeatures.ratingsEnabled) {
+                throw new BadRequestError('Ratings and reviews are currently disabled for this branch');
+            }
+        }
 
         if (rating === 0) {
             await this.RatingRepository.deleteRating(userId, restaurantId);

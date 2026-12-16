@@ -4,6 +4,7 @@ import { BranchMenuOverrideRepository, CartRepository, MenuRepository } from '..
 import { ICartDocument, IMenuDocument, IUserDocument } from '../database/models';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { FeatureSettingsService } from './feature-settings.service';
 
 const calculateCartSummary = (cartItems: ICartDocument[]): ICartSummary => {
     const totalsInPaise = cartItems.reduce(
@@ -37,6 +38,7 @@ export class CartService {
         private readonly cartRepository: CartRepository,
         private readonly menuRepository: MenuRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
+        private readonly featureSettingsService?: FeatureSettingsService,
     ) {}
 
     public createCartItem = async (
@@ -44,6 +46,13 @@ export class CartService {
         cartData: Pick<ICart, 'itemId' | 'restaurantId'>,
     ): Promise<ICartDocument> => {
         const { itemId, restaurantId } = cartData;
+        if (this.featureSettingsService) {
+            const branchFeatureConfig =
+                await this.featureSettingsService.getEffectiveBranchFeaturesForCustomer(restaurantId);
+            if (!branchFeatureConfig.effectiveFeatures.cartEnabled) {
+                throw new BadRequestError('Cart & ordering is currently disabled for this branch');
+            }
+        }
         const menuItem: IMenuDocument | null = await this.menuRepository.findMenuItemById(itemId);
         if (!menuItem) throw new NotFoundError('MenuItem not found');
         if (menuItem.isClosed) {

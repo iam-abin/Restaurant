@@ -4,6 +4,7 @@ export * from './cart';
 export * from './cuisine';
 export * from './dashboard';
 export * from './event-log';
+export * from './featureSettings';
 export * from './menu';
 export * from './order';
 export * from './profile';

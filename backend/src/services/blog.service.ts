@@ -10,10 +10,14 @@ import {
     slugifyTitle,
     stripHtmlToPlainText,
 } from './blog.helper';
+import { FeatureSettingsService } from './feature-settings.service';
 
 @autoInjectable()
 export class BlogService {
-    constructor(private readonly blogRepository: BlogRepository) {}
+    constructor(
+        private readonly blogRepository: BlogRepository,
+        private readonly featureSettingsService?: FeatureSettingsService,
+    ) {}
 
     private generateUniqueSlug = async (title: string, excludeBlogId?: string): Promise<string> => {
         const baseSlug = slugifyTitle(title);
@@ -163,6 +167,12 @@ export class BlogService {
         search?: string;
         template?: BlogTemplate;
     }): Promise<IBlogsPaginatedData<IBlogDocument>> => {
+        if (this.featureSettingsService) {
+            const features = await this.featureSettingsService.getPlatformFeatures();
+            if (!features.blogsEnabled) {
+                throw new BadRequestError('Public blogs feature is currently disabled');
+            }
+        }
         const skip = getPaginationSkipValue(options.page, options.limit);
         const { blogs, totalCount } = await this.blogRepository.findBlogsPaginated({
             search: options.search,
@@ -182,6 +192,12 @@ export class BlogService {
     };
 
     public getPublishedBlogBySlug = async (slug: string): Promise<IBlogDocument> => {
+        if (this.featureSettingsService) {
+            const features = await this.featureSettingsService.getPlatformFeatures();
+            if (!features.blogsEnabled) {
+                throw new BadRequestError('Public blogs feature is currently disabled');
+            }
+        }
         const blog = await this.blogRepository.findPublishedBySlug(slug);
         if (!blog) throw new NotFoundError('Blog post not found');
         return blog;

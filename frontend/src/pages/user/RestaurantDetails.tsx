@@ -10,6 +10,7 @@ import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlin
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 
 import {
+    IBranchFeatureSettings,
     IBranchTimingInfo,
     ICuisineResponse1,
     IMenu,
@@ -17,7 +18,7 @@ import {
     IRestaurantResponse2,
     IRestaurantResult,
 } from '../../types';
-import { addToCartApi, getARestaurantApi } from '../../api/apiMethods';
+import { addToCartApi, getARestaurantApi, getPublicBranchFeaturesApi } from '../../api/apiMethods';
 import MenuCard from '../../components/cards/MenuCard';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { hotToastMessage } from '../../utils';
@@ -46,6 +47,7 @@ const RestaurantDetails: React.FC = () => {
     const [cartItemsCount, setCartItemsCount] = useState<number>(0);
     const [cuisines, setCuisines] = useState<CuisineState[]>([]);
     const [branchTiming, setBranchTiming] = useState<IBranchTimingInfo | null>(null);
+    const [branchFeatures, setBranchFeatures] = useState<IBranchFeatureSettings | null>(null);
     const [dishQuery, setDishQuery] = useState<string>('');
     const [selectedCategory, setSelectedCategory] = useState<string>('');
     const [featuredOnly, setFeaturedOnly] = useState<boolean>(false);
@@ -67,13 +69,19 @@ const RestaurantDetails: React.FC = () => {
         (async () => {
             setIsLoading(true);
             try {
-                const response: IResponse = await getARestaurantApi(restaurantId);
+                const [response, featuresRes] = await Promise.all([
+                    getARestaurantApi(restaurantId),
+                    getPublicBranchFeaturesApi(restaurantId).catch(() => null),
+                ]);
                 if (!isMounted) return;
                 const result = response.data as IRestaurantResult;
                 setRestaurant(result.restaurant);
                 setCuisines(result.restaurantCuisines ?? []);
                 setCartItemsCount(result.cartItemsCount ?? 0);
                 setBranchTiming(result.timing ?? null);
+                if (featuresRes?.data) {
+                    setBranchFeatures(featuresRes.data.effectiveFeatures);
+                }
             } catch {
                 if (isMounted) {
                     setRestaurant(null);
@@ -192,13 +200,19 @@ const RestaurantDetails: React.FC = () => {
                 )}
             </div>
 
-            <Link
-                to={`/cart/${restaurantId}`}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-orange-500/25 transition-all shrink-0"
-            >
-                <ShoppingBagOutlinedIcon fontSize="small" />
-                <span>View Cart ({cartItemsCount})</span>
-            </Link>
+            {branchFeatures && !branchFeatures.cartEnabled ? (
+                <span className="inline-flex items-center px-4 py-2.5 rounded-2xl bg-white/10 text-amber-300 border border-white/20 text-xs font-bold shrink-0">
+                    Ordering Currently Paused
+                </span>
+            ) : (
+                <Link
+                    to={`/cart/${restaurantId}`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-orange-500/25 transition-all shrink-0"
+                >
+                    <ShoppingBagOutlinedIcon fontSize="small" />
+                    <span>View Cart ({cartItemsCount})</span>
+                </Link>
+            )}
         </div>
     );
 
@@ -350,6 +364,7 @@ const RestaurantDetails: React.FC = () => {
                                 <MenuCard
                                     key={menu._id}
                                     menu={menu}
+                                    cartDisabled={Boolean(branchFeatures && !branchFeatures.cartEnabled)}
                                     addItemToCartHandler={addItemToCartHandler}
                                 />
                             ))}
@@ -377,7 +392,7 @@ const RestaurantDetails: React.FC = () => {
             </section>
 
             {/* Floating Bottom Cart CTA */}
-            {cartItemsCount > 0 && (
+            {cartItemsCount > 0 && (!branchFeatures || branchFeatures.cartEnabled) && (
                 <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md">
                     <Link
                         to={`/cart/${restaurantId}`}

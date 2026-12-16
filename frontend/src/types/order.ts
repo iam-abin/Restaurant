@@ -1,4 +1,5 @@
 import { IAddress } from './address';
+import { PaymentMethodType } from './feature-settings';
 import { IRestaurantResponse } from './restaurant';
 import { IUser } from './user';
 
@@ -27,7 +28,8 @@ export interface IOrderedItem {
 }
 
 export interface ICheckoutResponse {
-    stripePaymentUrl: string;
+    stripePaymentUrl?: string;
+    paymentMethod?: PaymentMethodType;
     orderId?: string;
 }
 
@@ -59,6 +61,7 @@ export interface IRestaurantOrder {
     restaurantDetails: Pick<IUser, 'name' | 'email' | 'phone'>;
     address: IAddress;
     status: OrderStatus;
+    paymentMethod?: PaymentMethodType;
     createdAt: string;
     orderedItems: OrderItem[];
     totalAmount: number;

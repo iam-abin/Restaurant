@@ -7,6 +7,7 @@ import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import { useAppDispatch, useAppSelector } from '../redux/hooks';
@@ -59,6 +60,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
     '/admin/blogs': {
         title: 'Blog Studio',
         subtitle: 'Select templates and publish rich editorial, recipe, and announcement posts',
+    },
+    '/admin/settings': {
+        title: 'Platform Settings',
+        subtitle: 'Enable or disable checkout, payment methods, cart, ratings, blogs, and support tickets',
     },
 };
 
@@ -124,6 +129,13 @@ const AdminLayout: React.FC = () => {
                 label: 'Event Logs',
                 to: '/admin/event-logs',
                 icon: <HistoryOutlinedIcon fontSize="small" />,
+                section: 'Access Control',
+                superAdminOnly: true,
+            },
+            {
+                label: 'Settings',
+                to: '/admin/settings',
+                icon: <SettingsOutlinedIcon fontSize="small" />,
                 section: 'Access Control',
                 superAdminOnly: true,
             },

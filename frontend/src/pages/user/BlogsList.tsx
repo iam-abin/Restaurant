@@ -14,6 +14,7 @@ import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import { getPublishedBlogsApi } from '../../api/apiMethods/blog';
+import { getPublicPlatformFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { IBlogPost } from '../../types';
 import { BLOG_TEMPLATE_CONFIGS, getBlogTemplateConfig } from '../../components/blog/blogTemplates';
 import ApiErrorState from '../../components/common/ApiErrorState';
@@ -27,6 +28,21 @@ const BlogsList: React.FC = () => {
     const [templateFilter, setTemplateFilter] = useState<string>('');
     const [page, setPage] = useState<number>(1);
     const [totalPages, setTotalPages] = useState<number>(1);
+    const [blogsEnabled, setBlogsEnabled] = useState<boolean>(true);
+
+    useEffect(() => {
+        let mounted = true;
+        void getPublicPlatformFeaturesApi()
+            .then((res) => {
+                if (mounted && res.data) {
+                    setBlogsEnabled(res.data.blogsEnabled);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, []);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -61,6 +77,20 @@ const BlogsList: React.FC = () => {
     useEffect(() => {
         void fetchBlogs();
     }, [fetchBlogs]);
+
+    if (!blogsEnabled) {
+        return (
+            <div className="max-w-3xl mx-auto px-4 py-16">
+                <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+                    <ArticleOutlinedIcon className="text-slate-400" sx={{ fontSize: 44 }} />
+                    <h2 className="text-xl font-bold text-slate-900">Blogs Are Temporarily Unavailable</h2>
+                    <p className="text-sm text-slate-500">
+                        Public blog stories have been paused by the platform administrator.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">

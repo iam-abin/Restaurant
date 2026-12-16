@@ -1,5 +1,5 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
-import { IOrder, IOrderSnapshotItem, OrderStatus, PaymentStatus } from '../../types';
+import { IOrder, IOrderSnapshotItem, OrderStatus, PaymentMethodType, PaymentStatus } from '../../types';
 import { omitDocFields } from '../../utils';
 import { IUserDocument } from './user.model';
 import { IRestaurantDocument } from './restaurant.model';
@@ -11,6 +11,7 @@ export interface IOrderDocument
     userId: Types.ObjectId | IUserDocument;
     restaurantId: Types.ObjectId | IRestaurantDocument;
     addressId: Types.ObjectId;
+    paymentMethod: PaymentMethodType;
     paymentStatus: PaymentStatus;
     stripeSessionId?: string;
     stripePaymentIntentId?: string;
@@ -64,6 +65,12 @@ const orderSchema = new Schema<IOrderDocument>(
                 OrderStatus.FAILED,
                 OrderStatus.CANCELLED,
             ],
+        },
+        paymentMethod: {
+            type: String,
+            required: true,
+            default: 'stripe',
+            enum: ['stripe', 'cod'],
         },
         paymentStatus: {
             type: String,

@@ -15,6 +15,7 @@ import {
     cuisineRoutes,
     dashboardRoutes,
     eventLogRoutes,
+    featureSettingsRoutes,
     menuRoutes,
     orderRoutes,
     profileRoutes,
@@ -77,6 +78,7 @@ app.use(`${appConfig.API_PREFIX}/profile`, profileRoutes);
 app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
 app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
+app.use(`${appConfig.API_PREFIX}/settings`, featureSettingsRoutes);
 app.use(`${appConfig.API_PREFIX}/support`, supportRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

@@ -218,3 +218,58 @@ export const createStripeCheckoutSession = async (params: {
         },
     );
 };
+
+export const retrieveStripeSessionSafely = async (
+    sessionId: string,
+): Promise<Stripe.Checkout.Session | null> => {
+    return stripeInstance.checkout.sessions.retrieve(sessionId).catch(() => null);
+};
+
+export const expireStripeSessionSafely = async (sessionId: string): Promise<void> => {
+    await stripeInstance.checkout.sessions.expire(sessionId).catch(() => undefined);
+};
+
+export const constructStripeWebhookEvent = (
+    requestBody: Buffer,
+    stripeSignature: string | Buffer | Array<string> | undefined,
+    webhookEndPointSecret: string,
+): Stripe.Event => {
+    if (!webhookEndPointSecret) {
+        throw new BadRequestError('Stripe webhook endpoint secret is not configured');
+    }
+    if (!stripeSignature || (Array.isArray(stripeSignature) && stripeSignature.length === 0)) {
+        throw new BadRequestError('Missing Stripe webhook signature');
+    }
+    try {
+        return stripeInstance.webhooks.constructEvent(requestBody, stripeSignature, webhookEndPointSecret);
+    } catch {
+        throw new BadRequestError('Invalid Stripe webhook signature');
+    }
+};
+
+export const retrieveStripeSessionStrict = async (
+    sessionId: string,
+): Promise<Stripe.Checkout.Session | null> => {
+    return stripeInstance.checkout.sessions.retrieve(sessionId).catch(() => null);
+};
+
+export const buildVerifySessionResult = (
+    verified: boolean,
+    paymentStatus: string,
+    orderId: string,
+    status: OrderStatus,
+    totalAmount: number,
+) => ({ verified, paymentStatus, orderId, status, totalAmount });
+
+export const assertNoClosedMenuItems = (
+    cartItems: ICartDocument[],
+    branchClosedMenuIds: Set<string>,
+): void => {
+    const closedMenuItems = findClosedMenuItems(cartItems, branchClosedMenuIds);
+    if (!closedMenuItems.length) return;
+    const isSingle = closedMenuItems.length === 1;
+    throw new BadRequestError(
+        `${closedMenuItems.join(', ')} ${isSingle ? 'is a' : 'are'} closed item${isSingle ? '.' : 's.'} ` +
+            `Remove ${isSingle ? 'it' : 'them'} from cart to proceed`,
+    );
+};
