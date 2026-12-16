@@ -28,9 +28,17 @@ export interface IAdminDashboardCard {
     totalTurnover: number;
 }
 
+export type RevenueByMonth = {
+    month: number;
+    revenue: number;
+    ordersCount: number;
+};
+
 export interface IAdminDashboardGraph {
     restaurantsCountByMonth: CountByMonth[];
     profilesCountByMonth: CountByMonth[];
+    customersCountByMonth?: CountByMonth[];
+    revenueByMonth?: RevenueByMonth[];
     minMaxYears: MinMaxYears;
 }
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
+import DonutLargeOutlinedIcon from '@mui/icons-material/DonutLargeOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { Tooltip } from '@mui/material';
 
 import { DashboardCardData, IResponse, IRestaurantDashboard } from '../../types';
 import { getRestaurantDashboardApi } from '../../api/apiMethods';
@@ -20,6 +23,13 @@ const INITIAL_DASHBOARD_DATA: IRestaurantDashboard = {
     cuisinesCount: null,
     ordersCount: null,
 };
+
+const CARD_ACCENTS = [
+    'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70',
+    'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/70',
+    'bg-amber-50 text-amber-600 ring-1 ring-amber-200/70',
+    'bg-sky-50 text-sky-600 ring-1 ring-sky-200/70',
+];
 
 const RestaurantDashBoard: React.FC = () => {
     const [restaurantDashboardData, setRestaurantDashboardData] =
@@ -82,10 +92,10 @@ const RestaurantDashBoard: React.FC = () => {
     ];
 
     return (
-        <div className="w-full py-10 space-y-6">
+        <div className="w-full py-4 space-y-6">
             {/* Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {dashboardCardData.map((cardData: DashboardCardData) => (
+                {dashboardCardData.map((cardData: DashboardCardData, index: number) => (
                     <DashboardCard
                         key={cardData.title}
                         title={cardData.title}
@@ -95,18 +105,47 @@ const RestaurantDashBoard: React.FC = () => {
                         symbol={cardData.symbol}
                         isLoading={cardData.isLoading}
                         error={cardData.error}
+                        accentClass={CARD_ACCENTS[index % CARD_ACCENTS.length]}
                     />
                 ))}
             </div>
 
-            {/* PieChart */}
-            {error ? (
-                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm">
-                    <ApiErrorState message={error} onRetry={fetchDashboard} />
+            {/* Order Status Doughnut Card */}
+            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                            <DonutLargeOutlinedIcon fontSize="small" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-1.5">
+                                <h2 className="text-base font-bold text-slate-900">
+                                    Order Status Distribution
+                                </h2>
+                                <Tooltip
+                                    title="Live breakdown of paid orders across branch fulfillment stages"
+                                    arrow
+                                >
+                                    <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 16 }} />
+                                </Tooltip>
+                            </div>
+                            <p className="text-xs text-slate-500">
+                                Real-time share of confirmed, preparing, out-for-delivery, and delivered
+                                orders
+                            </p>
+                        </div>
+                    </div>
                 </div>
-            ) : (
-                <PieChartGraph statusCounts={restaurantDashboardData.orderStatusData} />
-            )}
+
+                {error ? (
+                    <ApiErrorState message={error} onRetry={fetchDashboard} className="py-10" />
+                ) : (
+                    <PieChartGraph
+                        statusCounts={restaurantDashboardData.orderStatusData}
+                        isLoading={isLoading}
+                    />
+                )}
+            </section>
         </div>
     );
 };

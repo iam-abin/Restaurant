@@ -20,6 +20,8 @@ export interface IAdminDashboardCard {
 export interface IAdminDashboardGraph {
     restaurantsCountByMonth: CountByMonth[];
     profilesCountByMonth: CountByMonth[];
+    customersCountByMonth: CountByMonth[];
+    revenueByMonth: RevenueByMonth[];
     minMaxYears: MinMaxYears;
 }
 
@@ -29,6 +31,12 @@ type Count = {
 
 export type CountByMonth = Count & {
     month: number;
+};
+
+export type RevenueByMonth = {
+    month: number;
+    revenue: number;
+    ordersCount: number;
 };
 
 export type Year = {

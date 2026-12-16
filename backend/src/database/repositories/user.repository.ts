@@ -1,7 +1,7 @@
 import { ClientSession } from 'mongoose';
 import { singleton } from 'tsyringe';
 import { IUserDocument, UserModel } from '../models';
-import { IUser, MinMaxYears } from '../../types';
+import { CountByMonth, IUser, MinMaxYears, UserRole } from '../../types';
 
 @singleton()
 export class UserRepository {
@@ -55,6 +55,37 @@ export class UserRepository {
         ]);
 
         return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
+    };
+
+    findCustomersCountGroupedByMonth = async (year: number): Promise<CountByMonth[]> => {
+        const startOfYear = new Date(Date.UTC(year, 0, 1));
+        const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));
+
+        return await UserModel.aggregate<CountByMonth>([
+            {
+                $match: {
+                    role: UserRole.USER,
+                    createdAt: {
+                        $gte: startOfYear,
+                        $lt: startOfNextYear,
+                    },
+                },
+            },
+            {
+                $group: {
+                    _id: { month: { $month: '$createdAt' } },
+                    count: { $sum: 1 },
+                },
+            },
+            {
+                $project: {
+                    month: '$_id.month',
+                    count: 1,
+                    _id: 0,
+                },
+            },
+            { $sort: { month: 1 } },
+        ]);
     };
 
     findUsersForRbac = async (search?: string): Promise<IUser[]> => {

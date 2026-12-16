@@ -17,6 +17,7 @@ import {
     IRestaurantDashboard,
     MinMaxYears,
     OrderStatus,
+    RevenueByMonth,
 } from '../types';
 // import { getCurrentYear } from '../utils';
 
@@ -83,17 +84,38 @@ export class DashboardService {
     };
 
     public getAdminDashboardGraphData = async (year: number): Promise<IAdminDashboardGraph> => {
-        const [restaurantsCountByMonth, profilesCountByMonth, minMaxYears]: [
-            CountByMonth[],
-            CountByMonth[],
-            MinMaxYears,
-        ] = await Promise.all([
-            this.restaurantRepository.findRestaurantsCountGroupedByMonth(year),
-            this.profileRepository.findProfilesCountGroupedByMonth(year),
-            this.userRepository.findMinMaxYears(),
-        ]);
+        const [
+            restaurantsCountByMonth,
+            profilesCountByMonth,
+            customersCountByMonth,
+            revenueByMonth,
+            userYears,
+            orderYears,
+        ]: [CountByMonth[], CountByMonth[], CountByMonth[], RevenueByMonth[], MinMaxYears, MinMaxYears] =
+            await Promise.all([
+                this.restaurantRepository.findRestaurantsCountGroupedByMonth(year),
+                this.profileRepository.findProfilesCountGroupedByMonth(year),
+                this.userRepository.findCustomersCountGroupedByMonth(year),
+                this.orderRepository.findMonthlyRevenueGroupedByMonth(year),
+                this.userRepository.findMinMaxYears(),
+                this.orderRepository.findOrderMinMaxYears(),
+            ]);
 
-        return { restaurantsCountByMonth, profilesCountByMonth, minMaxYears };
+        const years = [userYears.minYear, userYears.maxYear, orderYears.minYear, orderYears.maxYear].filter(
+            (value): value is number => typeof value === 'number',
+        );
+        const minMaxYears: MinMaxYears = {
+            minYear: years.length > 0 ? Math.min(...years) : null,
+            maxYear: years.length > 0 ? Math.max(...years) : null,
+        };
+
+        return {
+            restaurantsCountByMonth,
+            profilesCountByMonth,
+            customersCountByMonth,
+            revenueByMonth,
+            minMaxYears,
+        };
     };
 
     private mapOrderStatusesWithCounts = (
