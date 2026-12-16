@@ -14,6 +14,16 @@ export const PERMISSIONS = Object.freeze({
     // Audit / Event logs (superAdmin only)
     EVENT_LOG_READ: 'event_log:read',
 
+    // Session management (superAdmin only for managing other users)
+    SESSION_READ: 'session:read',
+    SESSION_REVOKE: 'session:revoke',
+
+    // Support & Contact Us management
+    SUPPORT_READ: 'support:read',
+    SUPPORT_UPDATE: 'support:update',
+    SUPPORT_TICKET_CREATE: 'support_ticket:create',
+    SUPPORT_TICKET_READ_OWN: 'support_ticket:read_own',
+
     // Branch / restaurant management
     BRANCH_CREATE: 'branch:create',
     BRANCH_READ: 'branch:read',
@@ -84,6 +94,10 @@ const ADMIN_EXCLUDED_PERMISSIONS: ReadonlySet<PermissionName> = new Set([
     PERMISSIONS.RBAC_READ,
     PERMISSIONS.RBAC_MANAGE,
     PERMISSIONS.EVENT_LOG_READ,
+    PERMISSIONS.SESSION_READ,
+    PERMISSIONS.SESSION_REVOKE,
+    PERMISSIONS.SUPPORT_READ,
+    PERMISSIONS.SUPPORT_UPDATE,
 ]);
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
@@ -132,5 +146,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionName[]> = {
         PERMISSIONS.ORDER_CREATE,
         PERMISSIONS.ORDER_READ_OWN,
         PERMISSIONS.RATING_CREATE,
+        PERMISSIONS.SUPPORT_TICKET_CREATE,
+        PERMISSIONS.SUPPORT_TICKET_READ_OWN,
     ],
 };

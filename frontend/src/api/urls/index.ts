@@ -9,3 +9,4 @@ export * from './profile';
 export * from './rating';
 export { default as rbacApiUrls } from './rbac';
 export * from './restaurant';
+export { default as supportApiUrls } from './support';

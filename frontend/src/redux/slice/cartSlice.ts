@@ -1,16 +1,18 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { addAsyncThunkCases } from '../../utils';
 import { changeCartItemQuantity, fetchCartItems, removeCartItem, removeCartItems } from '../thunk/cartThunk';
-import { ICart } from '../../types';
+import { ICart, ICartSummary } from '../../types';
 
 interface ICartSlice {
     cartData: ICart[];
+    cartSummary: ICartSummary | null;
     status: 'idle' | 'loading' | 'succeeded' | 'failed';
     error: string | null;
 }
 
 const initialState: ICartSlice = {
     cartData: [],
+    cartSummary: null,
     status: 'idle',
     error: null,
 };
@@ -21,6 +23,7 @@ const cartSlice = createSlice({
     reducers: {
         clearCart: (state) => {
             state.cartData = [];
+            state.cartSummary = null;
         },
     },
     extraReducers: (builder) => {
@@ -29,10 +32,12 @@ const cartSlice = createSlice({
             fetchCartItems,
             (state, action) => {
                 state.status = 'succeeded';
-                state.cartData = action.payload;
+                state.cartData = action.payload.cartItems;
+                state.cartSummary = action.payload.summary;
             },
             (state) => {
                 state.cartData = [];
+                state.cartSummary = null;
             },
         );
 
@@ -53,6 +58,7 @@ const cartSlice = createSlice({
         addAsyncThunkCases(builder, removeCartItems, (state) => {
             state.status = 'succeeded';
             state.cartData = [];
+            state.cartSummary = null;
         });
     },
 });

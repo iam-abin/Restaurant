@@ -16,9 +16,11 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
+import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { blockUnblockUserApi, createCompanyUserApi, getCompanyUsersApi } from '../../api/apiMethods';
 import {
     CompanyStaffRole,
+    IAdminSessionTargetUser,
     ICompanyUserSummary,
     ICreateCompanyUserPayload,
     IUser,
@@ -28,6 +30,7 @@ import { hotToastMessage } from '../../utils';
 import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
 import ApiErrorState from '../common/ApiErrorState';
 import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
+import ActiveSessionsModal from '../modal/ActiveSessionsModal';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -66,6 +69,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     const [totalCount, setTotalCount] = useState<number>(0);
 
     const [modalOpen, setModalOpen] = useState<boolean>(false);
+    const [sessionTargetUser, setSessionTargetUser] = useState<IAdminSessionTargetUser | null>(null);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [form, setForm] = useState<ICreateCompanyUserPayload>(INITIAL_FORM);
     const [formErrors, setFormErrors] = useState<Partial<Record<keyof CreateCompanyUserFormSchema, string>>>(
@@ -299,6 +303,22 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                                                         Permissions
                                                     </Button>
                                                 )}
+                                                <Button
+                                                    size="small"
+                                                    variant="outlined"
+                                                    startIcon={<DevicesOutlinedIcon sx={{ fontSize: 16 }} />}
+                                                    onClick={() =>
+                                                        setSessionTargetUser({
+                                                            _id: staff._id,
+                                                            name: staff.name,
+                                                            email: staff.email,
+                                                            role: staff.role,
+                                                        })
+                                                    }
+                                                    sx={{ textTransform: 'none', borderRadius: '8px' }}
+                                                >
+                                                    Sessions
+                                                </Button>
                                                 {staff.role !== UserRole.SUPER_ADMIN && (
                                                     <Button
                                                         size="small"
@@ -449,6 +469,11 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                     </DialogActions>
                 </form>
             </Dialog>
+            <ActiveSessionsModal
+                isOpen={Boolean(sessionTargetUser)}
+                targetUser={sessionTargetUser}
+                onClose={() => setSessionTargetUser(null)}
+            />
         </div>
     );
 };

@@ -43,6 +43,7 @@ export type CustomCookieOptions = {
     sameSite: 'strict' | 'lax' | 'none';
     maxAge?: number;
     domain?: string;
+    path?: string;
 };
 
 export enum NodeEnvironment {

@@ -9,3 +9,4 @@ export * from './profile';
 export * from './rating';
 export * from './rbac';
 export * from './restaurant';
+export * from './support';

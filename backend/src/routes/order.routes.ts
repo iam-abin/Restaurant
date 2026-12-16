@@ -5,6 +5,7 @@ import {
     checkoutOrderSchema,
     mongoIdParamsSchema,
     strictPaginationQuerySchema,
+    stripeSessionParamsSchema,
     updateOrderStatusSchema,
 } from '../validations';
 import { OrderController } from '../controllers';
@@ -12,6 +13,9 @@ import { PERMISSIONS } from '../constants';
 
 const orderController = container.resolve(OrderController);
 const router: Router = express.Router();
+const webhookRouter: Router = express.Router();
+
+webhookRouter.post('/stripe/confirm-order', orderController.confirmOrderStripeWebhook);
 
 router.get(
     '/',
@@ -31,7 +35,14 @@ router.post(
     orderController.addOrder,
 );
 
-router.post('/stripe/confirm-order', orderController.confirmOrderStripeWebhook);
+router.get(
+    '/payment/verify/:sessionId',
+    checkCurrentUser,
+    auth(PERMISSIONS.ORDER_READ_OWN),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
+    validateRequest({ params: stripeSessionParamsSchema }),
+    orderController.verifyCheckoutSession,
+);
 
 router.get(
     '/restaurant/:restaurantId',
@@ -57,4 +68,4 @@ router.patch(
     orderController.updateOrderStatus,
 );
 
-export { router as orderRoutes };
+export { router as orderRoutes, webhookRouter as stripeWebhookRoutes };

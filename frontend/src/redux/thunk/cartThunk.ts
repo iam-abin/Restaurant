@@ -6,10 +6,15 @@ import {
     updateQuantityApi,
 } from '../../api/apiMethods/cart';
 import { hotToastMessage } from '../../utils/hotToast';
-import { ICart, ICartItemsData, ICartQuantityUpdate } from '../../types';
+import { ICartItemsData, ICartQuantityUpdate, ICartSummary } from '../../types';
+
+export interface IFetchCartResult {
+    cartItems: ICartItemsData['cartItems'];
+    summary: ICartSummary | null;
+}
 
 export const fetchCartItems = createAsyncThunk<
-    ICart[],
+    IFetchCartResult,
     {
         restaurantId: string;
         setTotalNumberOfPages: React.Dispatch<React.SetStateAction<number>>;
@@ -22,8 +27,12 @@ export const fetchCartItems = createAsyncThunk<
     async ({ restaurantId, setTotalNumberOfPages, currentPage, limit }, { rejectWithValue }) => {
         try {
             const cart = await getCartItemsApi(restaurantId, currentPage, limit);
-            setTotalNumberOfPages((cart.data as ICartItemsData).numberOfPages);
-            return (cart.data as ICartItemsData).cartItems;
+            const payload = cart.data as ICartItemsData;
+            setTotalNumberOfPages(payload.numberOfPages);
+            return {
+                cartItems: payload.cartItems,
+                summary: payload.summary ?? null,
+            };
         } catch (error: unknown) {
             return rejectWithValue((error as Error).message);
         }

@@ -61,6 +61,7 @@ export interface ISigninData {
     user: IUserDocument | ICompanyUserDocument | Omit<IUser, 'password'> | Omit<ICompanyUser, 'password'>;
     jwtAccessToken: string;
     jwtRefreshToken: string;
+    deviceId?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

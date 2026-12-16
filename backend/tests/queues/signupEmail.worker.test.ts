@@ -107,6 +107,13 @@ describe('BullMQ Google signup-success email queue & worker', () => {
         const roleRepository = {
             findByName: jest.fn().mockResolvedValue({ _id: 'role-user-id' }),
         };
+        const sessionService = {
+            createSessionForLogin: jest.fn().mockResolvedValue({
+                sessionId: 'sess-1',
+                deviceId: 'dev-1',
+                expiresAt: new Date(Date.now() + 60000),
+            }),
+        };
 
         const authService = new UserService(
             userRepository as never,
@@ -115,6 +122,7 @@ describe('BullMQ Google signup-success email queue & worker', () => {
             profileRepository as never,
             restaurantRepository as never,
             roleRepository as never,
+            sessionService as never,
         );
 
         // First login -> new user signup via Google => should enqueue welcome email

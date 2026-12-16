@@ -3,11 +3,35 @@ import { singleton } from 'tsyringe';
 import { IOrder, IOrderStatusWithCounts, OrderStatus } from '../../types';
 import { IOrderDocument, OrderModel } from '../models';
 
+const PAID_FULFILLABLE_ORDER_STATUSES: OrderStatus[] = [
+    OrderStatus.CONFIRMED,
+    OrderStatus.PREPARING,
+    OrderStatus.OUT_FOR_DELIVERY,
+    OrderStatus.DELIVERED,
+];
+
+const USER_VISIBLE_ORDER_STATUSES: OrderStatus[] = [...PAID_FULFILLABLE_ORDER_STATUSES, OrderStatus.FAILED];
+
 @singleton()
 export class OrderRepository {
     createOrder = async (orderData: IOrder, session?: mongoose.ClientSession): Promise<IOrderDocument> => {
         const order: IOrderDocument[] = await OrderModel.create([orderData], { session });
         return order[0];
+    };
+
+    deleteOrderById = async (orderId: string): Promise<void> => {
+        await OrderModel.findByIdAndDelete(orderId);
+    };
+
+    findOrderByStripeSessionId = async (
+        stripeSessionId: string,
+        session?: ClientSession | null,
+    ): Promise<IOrderDocument | null> => {
+        const query = OrderModel.findOne({ stripeSessionId }).populate('restaurantId');
+        if (session) {
+            query.session(session);
+        }
+        return await query.lean<IOrderDocument | null>();
     };
 
     findUserOrders = async (
@@ -16,8 +40,13 @@ export class OrderRepository {
         limit: number = 0,
     ): Promise<IOrderDocument[]> => {
         const userOrders = await OrderModel.aggregate([
-            // Match orders for the specific user
-            { $match: { userId: new mongoose.Types.ObjectId(userId) } },
+            // Match visible paid/failed orders for the specific user (excludes abandoned pending checkouts)
+            {
+                $match: {
+                    userId: new mongoose.Types.ObjectId(userId),
+                    status: { $in: USER_VISIBLE_ORDER_STATUSES },
+                },
+            },
 
             // Lookup to populate user details
             {
@@ -28,8 +57,7 @@ export class OrderRepository {
                     as: 'userDetails',
                 },
             },
-            // Unwind userDetails array
-            { $unwind: '$userDetails' },
+            { $unwind: { path: '$userDetails', preserveNullAndEmptyArrays: true } },
 
             // Lookup for restaurant details
             {
@@ -40,33 +68,29 @@ export class OrderRepository {
                     as: 'restaurantDetails',
                 },
             },
+            { $unwind: { path: '$restaurantDetails', preserveNullAndEmptyArrays: true } },
 
-            // Unwind the restaurantDetails array
-            { $unwind: '$restaurantDetails' },
-
+            // Optional lookup for branch manager/owner contact details (without overwriting restaurantDetails)
             {
                 $lookup: {
                     from: 'company_users',
                     localField: 'restaurantDetails.ownerId',
                     foreignField: '_id',
-                    as: 'restaurantDetails',
+                    as: 'ownerDetails',
                 },
             },
-
-            { $unwind: '$restaurantDetails' },
+            { $unwind: { path: '$ownerDetails', preserveNullAndEmptyArrays: true } },
 
             // Lookup for ordered items related to this order
             {
                 $lookup: {
-                    from: 'ordereditems', // Collection name of OrderedItemModel
+                    from: 'ordereditems',
                     localField: '_id',
                     foreignField: 'orderId',
                     as: 'orderedItems',
                 },
             },
-
-            // Unwind the orderedItems array
-            { $unwind: '$orderedItems' },
+            { $unwind: { path: '$orderedItems', preserveNullAndEmptyArrays: true } },
 
             // Lookup menu details
             {
@@ -77,14 +101,12 @@ export class OrderRepository {
                     as: 'menuItemDetails',
                 },
             },
-
-            // Unwind the menuItemDetails array
-            { $unwind: '$menuItemDetails' },
+            { $unwind: { path: '$menuItemDetails', preserveNullAndEmptyArrays: true } },
 
             // Lookup to join with the Address collection
             {
                 $lookup: {
-                    from: 'addresses', // Address collection
+                    from: 'addresses',
                     localField: 'addressId',
                     foreignField: '_id',
                     as: 'address',
@@ -93,45 +115,51 @@ export class OrderRepository {
             {
                 $unwind: {
                     path: '$address',
-                    preserveNullAndEmptyArrays: true, // Optional, if some restaurants may not have an address
+                    preserveNullAndEmptyArrays: true,
                 },
             },
 
             // Group by Order ID to aggregate ordered items into arrays
             {
                 $group: {
-                    _id: '$_id', // Group by order ID
+                    _id: '$_id',
                     restaurantDetails: { $first: '$restaurantDetails' },
+                    ownerDetails: { $first: '$ownerDetails' },
                     userDetails: { $first: '$userDetails' },
-                    status: { $first: '$status' }, // Delivery status
-                    totalAmount: { $first: '$totalAmount' }, // Preserve totalAmount
-                    address: { $first: '$address' }, // Preserve address
+                    status: { $first: '$status' },
+                    totalAmount: { $first: '$totalAmount' },
+                    address: { $first: '$address' },
                     orderedItems: {
                         $push: {
-                            name: '$menuItemDetails.name',
-                            imageUrl: '$menuItemDetails.imageUrl',
-                            quantity: '$orderedItems.quantity', // Example: Include additional fields
-                            price: '$orderedItems.menuItemPrice',
+                            $cond: [
+                                { $ifNull: ['$orderedItems._id', false] },
+                                {
+                                    name: { $ifNull: ['$menuItemDetails.name', 'Menu Item'] },
+                                    imageUrl: { $ifNull: ['$menuItemDetails.imageUrl', ''] },
+                                    quantity: '$orderedItems.quantity',
+                                    price: '$orderedItems.menuItemPrice',
+                                },
+                                '$$REMOVE',
+                            ],
                         },
-                    }, // Array of item names
-                    createdAt: { $first: '$createdAt' }, // Order date and time
+                    },
+                    createdAt: { $first: '$createdAt' },
                 },
             },
 
-            // Optionally project the final structure
             {
                 $project: {
-                    _id: 1, // Include Order ID
+                    _id: 1,
                     restaurantDetails: {
-                        name: '$restaurantDetails.name',
-                        email: '$restaurantDetails.email',
-                        phone: '$restaurantDetails.phone',
-                    }, // Include only the email field
+                        name: { $ifNull: ['$restaurantDetails.name', '$ownerDetails.name'] },
+                        email: '$ownerDetails.email',
+                        phone: { $ifNull: ['$restaurantDetails.phone', '$ownerDetails.phone'] },
+                    },
                     userDetails: {
                         name: '$userDetails.name',
                         email: '$userDetails.email',
                         phone: '$userDetails.phone',
-                    }, // Include only the email field
+                    },
                     status: 1,
                     totalAmount: 1,
                     address: {
@@ -141,13 +169,12 @@ export class OrderRepository {
                         city: 1,
                         country: 1,
                     },
-                    orderedItems: 1, // Array of grouped ordered items
+                    orderedItems: 1,
                     createdAt: 1,
                 },
             },
 
             { $sort: { createdAt: -1 } },
-            // Add skip and limit stages for pagination
             { $skip: skip },
             { $limit: limit },
         ]);
@@ -161,8 +188,13 @@ export class OrderRepository {
         limit: number = 0,
     ): Promise<IOrderDocument[]> => {
         const restaurantOrders = await OrderModel.aggregate([
-            // Match orders by restaurantId
-            { $match: { restaurantId: new mongoose.Types.ObjectId(restaurantId) } },
+            // Match paid/active orders for this branch (excludes unpaid pending/failed/cancelled checkouts)
+            {
+                $match: {
+                    restaurantId: new mongoose.Types.ObjectId(restaurantId),
+                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                },
+            },
 
             // Lookup to populate user details
             {
@@ -173,8 +205,7 @@ export class OrderRepository {
                     as: 'userDetails',
                 },
             },
-            // Unwind userDetails array
-            { $unwind: '$userDetails' },
+            { $unwind: { path: '$userDetails', preserveNullAndEmptyArrays: true } },
 
             // Lookup to populate ordered items
             {
@@ -185,7 +216,6 @@ export class OrderRepository {
                     as: 'orderedItems',
                 },
             },
-            // Unwind orderedItems array to process each menuItemId
             { $unwind: { path: '$orderedItems', preserveNullAndEmptyArrays: true } },
 
             // Lookup to populate menu items in orderedItems
@@ -197,12 +227,12 @@ export class OrderRepository {
                     as: 'menuItemDetails',
                 },
             },
-            // Unwind menuItemDetails if needed
             { $unwind: { path: '$menuItemDetails', preserveNullAndEmptyArrays: true } },
+
             // Lookup to join with the Address collection
             {
                 $lookup: {
-                    from: 'addresses', // Address collection
+                    from: 'addresses',
                     localField: 'addressId',
                     foreignField: '_id',
                     as: 'address',
@@ -211,38 +241,44 @@ export class OrderRepository {
             {
                 $unwind: {
                     path: '$address',
-                    preserveNullAndEmptyArrays: true, // Optional, if some restaurants may not have an address
-                },
-            },
-            // Group ordered items by orderId
-            {
-                $group: {
-                    _id: '$_id', // Group by order ID
-                    userDetails: { $first: '$userDetails' }, // Preserve user details
-                    status: { $first: '$status' }, // Preserve status
-                    totalAmount: { $first: '$totalAmount' }, // Preserve totalAmount
-                    address: { $first: '$address' }, // Preserve address
-                    orderedItems: {
-                        $push: {
-                            name: '$menuItemDetails.name',
-                            imageUrl: '$menuItemDetails.imageUrl',
-                            quantity: '$orderedItems.quantity', // Example: Include additional fields
-                            price: '$orderedItems.menuItemPrice',
-                        },
-                    },
-                    createdAt: { $first: '$createdAt' }, // Preserve creation date
+                    preserveNullAndEmptyArrays: true,
                 },
             },
 
-            // Optionally project the final structure
+            // Group ordered items by orderId
+            {
+                $group: {
+                    _id: '$_id',
+                    userDetails: { $first: '$userDetails' },
+                    status: { $first: '$status' },
+                    totalAmount: { $first: '$totalAmount' },
+                    address: { $first: '$address' },
+                    orderedItems: {
+                        $push: {
+                            $cond: [
+                                { $ifNull: ['$orderedItems._id', false] },
+                                {
+                                    name: { $ifNull: ['$menuItemDetails.name', 'Menu Item'] },
+                                    imageUrl: { $ifNull: ['$menuItemDetails.imageUrl', ''] },
+                                    quantity: '$orderedItems.quantity',
+                                    price: '$orderedItems.menuItemPrice',
+                                },
+                                '$$REMOVE',
+                            ],
+                        },
+                    },
+                    createdAt: { $first: '$createdAt' },
+                },
+            },
+
             {
                 $project: {
-                    _id: 1, // Include Order ID
+                    _id: 1,
                     userDetails: {
                         name: '$userDetails.name',
                         email: '$userDetails.email',
                         phone: '$userDetails.phone',
-                    }, // Include only the email field
+                    },
                     status: 1,
                     totalAmount: 1,
                     address: {
@@ -252,13 +288,12 @@ export class OrderRepository {
                         city: 1,
                         country: 1,
                     },
-                    orderedItems: 1, // Array of grouped ordered items
+                    orderedItems: 1,
                     createdAt: 1,
                 },
             },
 
             { $sort: { createdAt: -1 } },
-            // Add skip and limit stages for pagination
             { $skip: skip },
             { $limit: limit },
         ]);
@@ -269,10 +304,49 @@ export class OrderRepository {
         orderId: string,
         session?: ClientSession | null,
     ): Promise<IOrderDocument | null> => {
-        return await OrderModel.findById(orderId)
-            .session(session!)
-            .populate('restaurantId')
+        if (!mongoose.Types.ObjectId.isValid(orderId)) {
+            return null;
+        }
+        const query = OrderModel.findById(orderId).populate('restaurantId');
+        if (session) {
+            query.session(session);
+        }
+        return await query.lean<IOrderDocument | null>();
+    };
+
+    findLatestPendingOrderByUserAndRestaurant = async (
+        userId: string,
+        restaurantId: string,
+    ): Promise<IOrderDocument | null> => {
+        return await OrderModel.findOne({
+            userId,
+            restaurantId,
+            status: OrderStatus.PENDING,
+            paymentStatus: 'pending',
+        })
+            .sort({ createdAt: -1 })
             .lean<IOrderDocument | null>();
+    };
+
+    claimOrderForFulfillment = async (
+        orderId: string,
+        updateData: Partial<
+            Pick<IOrder, 'status' | 'paymentStatus' | 'stripeSessionId' | 'stripePaymentIntentId' | 'paidAt'>
+        >,
+        session?: ClientSession,
+    ): Promise<IOrderDocument | null> => {
+        if (!mongoose.Types.ObjectId.isValid(orderId)) {
+            return null;
+        }
+        return await OrderModel.findOneAndUpdate(
+            {
+                _id: orderId,
+                paymentStatus: { $ne: 'paid' },
+                status: { $in: [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED] },
+            },
+            { $set: updateData },
+            { new: true, session },
+        );
     };
 
     updateOrderStatus = async (
@@ -291,16 +365,25 @@ export class OrderRepository {
         return order;
     };
 
+    updateOrderPaymentDetails = async (
+        orderId: string,
+        updateData: Partial<
+            Pick<IOrder, 'status' | 'paymentStatus' | 'stripeSessionId' | 'stripePaymentIntentId' | 'paidAt'>
+        >,
+        session?: ClientSession,
+    ): Promise<IOrderDocument | null> => {
+        return await OrderModel.findByIdAndUpdate(orderId, { $set: updateData }, { new: true, session });
+    };
+
     countOrderStatuses = async (restaurantId?: string): Promise<IOrderStatusWithCounts[]> => {
         const statsCounts: IOrderStatusWithCounts[] = await OrderModel.aggregate([
-            // It will perform $match only if the restaurantId is present
-            ...(restaurantId
-                ? [
-                      {
-                          $match: { restaurantId: new mongoose.Types.ObjectId(restaurantId) },
-                      },
-                  ]
-                : []),
+            // Only count paid/fulfillable orders so abandoned checkouts do not skew branch stats
+            {
+                $match: {
+                    ...(restaurantId ? { restaurantId: new mongoose.Types.ObjectId(restaurantId) } : {}),
+                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                },
+            },
             {
                 $group: {
                     _id: '$status',
@@ -321,6 +404,11 @@ export class OrderRepository {
     // menuItemPrice
     findAllOrdersPrice = async (): Promise<number> => {
         const total = await OrderModel.aggregate([
+            {
+                $match: {
+                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                },
+            },
             {
                 $group: {
                     _id: null,
@@ -354,10 +442,16 @@ export class OrderRepository {
     };
 
     countUserOrders = async ({ userId }: { userId: string }): Promise<number> => {
-        return await OrderModel.countDocuments({ userId });
+        return await OrderModel.countDocuments({
+            userId,
+            status: { $in: USER_VISIBLE_ORDER_STATUSES },
+        });
     };
 
     countRestaurantOrders = async ({ restaurantId }: { restaurantId: string }): Promise<number> => {
-        return await OrderModel.countDocuments({ restaurantId });
+        return await OrderModel.countDocuments({
+            restaurantId,
+            status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+        });
     };
 }

@@ -29,3 +29,28 @@ export interface ISignin {
 export interface IGoogleAuth extends Pick<IUser, 'role'> {
     credential: string;
 }
+
+export interface IUserSession {
+    sessionId: string;
+    deviceId: string;
+    deviceName: string;
+    ipAddress?: string;
+    lastActiveAt: string;
+    createdAt: string;
+    expiresAt: string;
+    isCurrent: boolean;
+}
+
+export interface IAdminSessionTargetUser {
+    _id: string;
+    name: string;
+    email?: string;
+    role?: string;
+}
+
+export interface ISessionsResponse {
+    sessions: IUserSession[];
+    maxDevices: number;
+    currentSessionId?: string;
+    targetUser?: IAdminSessionTargetUser;
+}

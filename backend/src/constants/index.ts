@@ -4,5 +4,6 @@ export * from './date-time';
 export * from './http-status-code';
 export * from './otp';
 export * from './pagination';
+export * from './queue';
 export * from './rbac';
 export * from './url';

@@ -21,12 +21,21 @@ import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { getBranchStaffApi, toggleBranchStaffBlockApi } from '../../api/apiMethods/restaurant';
-import { BranchStaffRole, IBranchListItem, IBranchStaffItem, UserRole } from '../../types';
-import { hotToastMessage } from '../../utils';
+import {
+    BranchStaffRole,
+    IAdminSessionTargetUser,
+    IBranchListItem,
+    IBranchStaffItem,
+    UserRole,
+} from '../../types';
+import { checkRole, hotToastMessage } from '../../utils';
+import { useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import BranchStaffModal from './BranchStaffModal';
 import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
+import ActiveSessionsModal from '../modal/ActiveSessionsModal';
 
 interface IBranchStaffDrawerProps {
     open: boolean;
@@ -37,6 +46,8 @@ interface IBranchStaffDrawerProps {
 
 const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, onClose, onStaffChanged }) => {
     const { showConfirmation } = useConfirmationContext();
+    const authUser = useAppSelector((store) => store.authReducer.authData);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, authUser?.role);
     const [staff, setStaff] = useState<IBranchStaffItem[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [search, setSearch] = useState<string>('');
@@ -53,6 +64,7 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
 
     const [staffModalOpen, setStaffModalOpen] = useState<boolean>(false);
     const [editingStaff, setEditingStaff] = useState<IBranchStaffItem | null>(null);
+    const [sessionTargetUser, setSessionTargetUser] = useState<IAdminSessionTargetUser | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -377,6 +389,30 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                                                                         />
                                                                     </IconButton>
                                                                 </Tooltip>
+                                                                {isSuperAdmin && (
+                                                                    <Tooltip title="Manage active device sessions">
+                                                                        <IconButton
+                                                                            size="small"
+                                                                            onClick={() =>
+                                                                                setSessionTargetUser({
+                                                                                    _id: member._id,
+                                                                                    name: member.name,
+                                                                                    email: member.email,
+                                                                                    role: member.role,
+                                                                                })
+                                                                            }
+                                                                            sx={{
+                                                                                color: '#4f46e5',
+                                                                                border: '1px solid #e2e8f0',
+                                                                                borderRadius: '8px',
+                                                                            }}
+                                                                        >
+                                                                            <DevicesOutlinedIcon
+                                                                                sx={{ fontSize: 16 }}
+                                                                            />
+                                                                        </IconButton>
+                                                                    </Tooltip>
+                                                                )}
                                                                 <Button
                                                                     size="small"
                                                                     variant="contained"
@@ -437,6 +473,13 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                         await fetchStaff();
                         onStaffChanged();
                     }}
+                />
+            )}
+            {isSuperAdmin && (
+                <ActiveSessionsModal
+                    isOpen={Boolean(sessionTargetUser)}
+                    targetUser={sessionTargetUser}
+                    onClose={() => setSessionTargetUser(null)}
                 />
             )}
         </>

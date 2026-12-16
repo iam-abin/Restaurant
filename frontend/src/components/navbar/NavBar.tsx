@@ -1,11 +1,16 @@
+import { useState } from 'react';
 import { Link, NavigateFunction, useLocation, useNavigate } from 'react-router';
 import Avatar from '@mui/material/Avatar';
+import Tooltip from '@mui/material/Tooltip';
 import LogoutIcon from '@mui/icons-material/Logout';
+import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
+import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
@@ -13,6 +18,7 @@ import { IUser, UserRole } from '../../types';
 import { checkRole, isActiveLink } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
 import ThemeToggle from '../common/ThemeToggle';
+import ActiveSessionsModal from '../modal/ActiveSessionsModal';
 import { INavItems } from '../../types/navbar';
 import { clearProfile } from '../../redux/slice/profileSlice';
 import { clearMenus } from '../../redux/slice/menusSlice';
@@ -25,6 +31,7 @@ interface INavBarProps {
 }
 
 const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
+    const [sessionsOpen, setSessionsOpen] = useState<boolean>(false);
     const { showConfirmation } = useConfirmationContext();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const location = useLocation();
@@ -56,8 +63,21 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
             ? [
                   { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
                   { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
+                  {
+                      name: 'Raise a Ticket',
+                      to: '/raise-ticket',
+                      value: 'Raise a Ticket',
+                      icon: <ConfirmationNumberOutlinedIcon />,
+                  },
               ]
-            : []),
+            : [
+                  {
+                      name: 'Contact Us',
+                      to: '/contact-us',
+                      value: 'Contact Us',
+                      icon: <MailOutlineIcon />,
+                  },
+              ]),
     ];
 
     const handleLogoutButton = (): void => {
@@ -152,6 +172,16 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                                 >
                                     {(currentUser.name?.[0] || 'U').toUpperCase()}
                                 </Avatar>
+                                <Tooltip title="Active device sessions">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSessionsOpen(true)}
+                                        className="text-slate-300 hover:text-amber-400 transition-colors"
+                                        aria-label="Manage active sessions"
+                                    >
+                                        <DevicesOutlinedIcon fontSize="small" />
+                                    </button>
+                                </Tooltip>
                                 <button
                                     type="button"
                                     onClick={handleLogoutButton}
@@ -167,6 +197,16 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                     {/* Mobile Menu */}
                     <div className="md:hidden flex items-center gap-2">
                         <ThemeToggle variant="navbar" />
+                        {currentUser && (
+                            <button
+                                type="button"
+                                onClick={() => setSessionsOpen(true)}
+                                className="p-1.5 text-slate-300 hover:text-amber-400 transition-colors"
+                                aria-label="Manage active sessions"
+                            >
+                                <DevicesOutlinedIcon fontSize="small" />
+                            </button>
+                        )}
                         {!currentUser ? (
                             <Link
                                 to="/auth"
@@ -184,6 +224,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                     </div>
                 </div>
             </div>
+            <ActiveSessionsModal isOpen={sessionsOpen} onClose={() => setSessionsOpen(false)} />
         </div>
     );
 };

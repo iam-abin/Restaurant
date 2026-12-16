@@ -28,7 +28,7 @@ import { DEFAULT_LIMIT_VALUE } from '../../constants';
 
 const Cart: React.FC = () => {
     const [isModalOpen, setModalOpen] = useState(false);
-    const { cartData, status, error } = useAppSelector((store) => store.cartReducer);
+    const { cartData, cartSummary, status, error } = useAppSelector((store) => store.cartReducer);
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const authData: IUser | null = useAppSelector((state) => state.authReducer.authData);
     const dispatch = useAppDispatch();
@@ -77,8 +77,13 @@ const Cart: React.FC = () => {
             title: `Remove "${itemName}"?`,
             description: 'This dish will be removed from your order basket.',
             onAgree: async () => {
+                const isLastItemOnPage = cartData.length === 1 && currentPage > 1;
                 await dispatch(removeCartItem(cartItemId));
-                fetchAllCartItems(currentPage);
+                if (isLastItemOnPage) {
+                    setCurrentPage((prev) => Math.max(1, prev - 1));
+                } else {
+                    await fetchAllCartItems(currentPage);
+                }
             },
             closeText: 'Keep',
             okayText: 'Remove',
@@ -86,16 +91,18 @@ const Cart: React.FC = () => {
         });
     };
 
-    const handleQuantityChange = (cartItem: ICart, delta: number): void => {
+    const handleQuantityChange = async (cartItem: ICart, delta: number): Promise<void> => {
         const nextQuantity = cartItem.quantity + delta;
         if (nextQuantity < 1) return;
-        dispatch(changeCartItemQuantity({ cartItemId: cartItem._id, quantity: nextQuantity }));
+        await dispatch(changeCartItemQuantity({ cartItemId: cartItem._id, quantity: nextQuantity }));
+        await fetchAllCartItems(currentPage);
     };
 
-    const totals = cartData.reduce(
+    const pageTotals = cartData.reduce(
         (acc, item) => {
+            if (!item.itemId) return acc;
             const mrp = item.itemId.price || 0;
-            const effective = item.itemId.salePrice || mrp;
+            const effective = item.itemId.salePrice ?? mrp;
             acc.mrpTotal += mrp * item.quantity;
             acc.payableTotal += effective * item.quantity;
             acc.totalQuantity += item.quantity;
@@ -103,7 +110,9 @@ const Cart: React.FC = () => {
         },
         { mrpTotal: 0, payableTotal: 0, totalQuantity: 0 },
     );
+    const totals = cartSummary ?? pageTotals;
     const totalSavings = Math.max(totals.mrpTotal - totals.payableTotal, 0);
+    const isBelowMinOnlineOrder = totals.payableTotal < 0.5;
 
     const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
     const formattedAddress = [savedAddress?.address, savedAddress?.city, savedAddress?.country]
@@ -201,8 +210,28 @@ const Cart: React.FC = () => {
                 {/* Left Column: Cart Items */}
                 <div className="lg:col-span-8 space-y-3.5">
                     {cartData.map((row) => {
+                        if (!row.itemId) {
+                            return (
+                                <article
+                                    key={row._id}
+                                    className="bg-white rounded-2xl border border-rose-200 shadow-sm p-4 sm:p-5 flex items-center justify-between gap-4"
+                                >
+                                    <span className="text-sm font-semibold text-rose-700">
+                                        This menu item is no longer available. Remove it to proceed with
+                                        checkout.
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveItem(row._id, 'Unavailable Item')}
+                                        className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200"
+                                    >
+                                        Remove
+                                    </button>
+                                </article>
+                            );
+                        }
                         const mrp = row.itemId.price || 0;
-                        const effectivePrice = row.itemId.salePrice || mrp;
+                        const effectivePrice = row.itemId.salePrice ?? mrp;
                         const hasDiscount = mrp > effectivePrice;
                         const lineTotal = effectivePrice * row.quantity;
                         const lineSavings = hasDiscount ? (mrp - effectivePrice) * row.quantity : 0;
@@ -363,10 +392,17 @@ const Cart: React.FC = () => {
                                 </p>
                             </div>
 
+                            {isBelowMinOnlineOrder && (
+                                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+                                    Minimum order total for online payment is &#8377;0.50.
+                                </div>
+                            )}
+
                             <button
                                 type="button"
                                 onClick={() => setModalOpen(true)}
-                                className="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-colors"
+                                disabled={isBelowMinOnlineOrder}
+                                className="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <span>Proceed to Checkout</span>
                                 <ArrowForwardIcon sx={{ fontSize: 17 }} />

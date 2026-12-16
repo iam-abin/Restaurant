@@ -9,11 +9,12 @@ const FRONTEND_URLS: string[] =
                 url && url !== 'null' && url !== 'undefined' && url !== '' && url !== '[]' && url !== '{}',
         ) || [];
 
-const DEFAULT_FRONTEND_URL: string = FRONTEND_URLS[0];
+const SERVER_URL: string = process.env.SERVER_URL! || `http://localhost:${PORT}`;
+const DEFAULT_FRONTEND_URL: string = FRONTEND_URLS[0] || SERVER_URL;
 
 const appConfig: Readonly<IAppConfig> = Object.freeze({
     PORT,
-    SERVER_URL: process.env.SERVER_URL! || `http://localhost:${PORT}`,
+    SERVER_URL,
     DB_NAME: process.env.DB_NAME!,
     MONGO_URI: process.env.MONGODB_CONNECTION_STRING!,
     REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
@@ -22,10 +23,10 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     LOG_FILE_PATH: 'logs',
     JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET!,
     JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET!,
-    JWT_ACCESS_EXPIRY_TIME: '3h',
+    JWT_ACCESS_EXPIRY_TIME: '15m',
     JWT_REFRESH_EXPIRY_TIME: '7d',
 
-    COOKIE_JWT_ACCESS_EXPIRY_TIME: 3 * 60 * 60 * 1000, // Convert hours to milliseconds (3 hour),
+    COOKIE_JWT_ACCESS_EXPIRY_TIME: 15 * 60 * 1000, // 15 minutes in milliseconds
     COOKIE_JWT_REFRESH_EXPIRY_TIME: 7 * 24 * 60 * 60 * 1000, // Convert days to milliseconds (7 days)
 
     FRONTEND_URLS,
@@ -41,7 +42,7 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY!,
     STRIPE_WEBHOOK_ENDPOINT_SECRET: process.env.STRIPE_WEBHOOK_ENDPOINT_SECRET!,
 
-    PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success`,
+    PAYMENT_SUCCESS_URL: `${DEFAULT_FRONTEND_URL}/order/success?session_id={CHECKOUT_SESSION_ID}`,
     PAYMENT_CANCEL_URL: `${DEFAULT_FRONTEND_URL}/cart`,
 
     SUPER_ADMIN_NAME: process.env.SUPER_ADMIN_NAME || 'Super Admin',

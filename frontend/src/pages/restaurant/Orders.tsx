@@ -136,7 +136,7 @@ const OrdersListPage: React.FC = () => {
                                 <TableRow key={order._id}>
                                     <TableCell align="center">
                                         <img
-                                            src={order.orderedItems[0].imageUrl}
+                                            src={order.orderedItems?.[0]?.imageUrl}
                                             alt="img not available"
                                             style={{ width: '50px', borderRadius: '5px' }}
                                         />

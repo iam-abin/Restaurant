@@ -12,4 +12,5 @@ export * from './rating.validation';
 export * from './rbac.validation';
 export * from './restaurant.validation';
 export * from './search.validation';
+export * from './support.validation';
 export * from './user.validation';

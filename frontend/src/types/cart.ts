@@ -23,7 +23,14 @@ export interface ICartResponse {
     quantity: number;
 }
 
+export interface ICartSummary {
+    mrpTotal: number;
+    payableTotal: number;
+    totalQuantity: number;
+}
+
 export interface ICartItemsData {
     cartItems: ICart[];
     numberOfPages: number;
+    summary?: ICartSummary;
 }

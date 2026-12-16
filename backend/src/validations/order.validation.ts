@@ -23,3 +23,14 @@ export const updateOrderStatusSchema = z
         ),
     })
     .strict();
+
+export const stripeSessionParamsSchema = z
+    .object({
+        sessionId: z
+            .string({ error: 'Stripe session ID is required' })
+            .trim()
+            .min(10, 'Invalid Stripe session ID')
+            .max(255, 'Invalid Stripe session ID')
+            .refine((value) => value.startsWith('cs_'), 'Invalid Stripe session ID'),
+    })
+    .strict();

@@ -1,17 +1,33 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
-import { IOrder, OrderStatus } from '../../types';
+import { IOrder, IOrderSnapshotItem, OrderStatus, PaymentStatus } from '../../types';
 import { omitDocFields } from '../../utils';
 import { IUserDocument } from './user.model';
 import { IRestaurantDocument } from './restaurant.model';
 
 export interface IOrderDocument
     extends Document,
-        Omit<IOrder, 'userId' | 'restaurantId' | 'cartId' | 'addressId'> {
+        Omit<IOrder, 'userId' | 'restaurantId' | 'cartId' | 'addressId' | 'items'> {
     _id: Types.ObjectId;
     userId: Types.ObjectId | IUserDocument;
     restaurantId: Types.ObjectId | IRestaurantDocument;
     addressId: Types.ObjectId;
+    paymentStatus: PaymentStatus;
+    stripeSessionId?: string;
+    stripePaymentIntentId?: string;
+    paidAt?: Date;
+    items: IOrderSnapshotItem[];
 }
+
+const orderSnapshotItemSchema = new Schema<IOrderSnapshotItem>(
+    {
+        menuItemId: { type: String, required: true },
+        name: { type: String, required: true },
+        menuItemPrice: { type: Number, required: true },
+        quantity: { type: Number, required: true },
+        imageUrl: { type: String, required: false },
+    },
+    { _id: false },
+);
 
 const orderSchema = new Schema<IOrderDocument>(
     {
@@ -45,7 +61,36 @@ const orderSchema = new Schema<IOrderDocument>(
                 OrderStatus.PREPARING,
                 OrderStatus.OUT_FOR_DELIVERY,
                 OrderStatus.DELIVERED,
+                OrderStatus.FAILED,
+                OrderStatus.CANCELLED,
             ],
+        },
+        paymentStatus: {
+            type: String,
+            required: true,
+            default: 'pending',
+            enum: ['pending', 'paid', 'failed', 'expired'],
+            index: true,
+        },
+        stripeSessionId: {
+            type: String,
+            required: false,
+            index: true,
+            sparse: true,
+        },
+        stripePaymentIntentId: {
+            type: String,
+            required: false,
+            index: true,
+            sparse: true,
+        },
+        paidAt: {
+            type: Date,
+            required: false,
+        },
+        items: {
+            type: [orderSnapshotItemSchema],
+            default: [],
         },
     },
     {

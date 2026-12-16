@@ -43,3 +43,27 @@ export const blockUnblockUserApi = async (userId: string): Promise<IResponse> =>
 export const logoutApi = async (): Promise<IResponse> => {
     return await makeApiCall('post', authApiUrls.logoutUrl);
 };
+
+export const getActiveSessionsApi = async (): Promise<IResponse> => {
+    return await makeApiCall('get', authApiUrls.sessionsUrl);
+};
+
+export const revokeSessionApi = async (sessionId: string): Promise<IResponse> => {
+    return await makeApiCall('delete', authApiUrls.revokeSessionUrl(sessionId));
+};
+
+export const logoutAllSessionsApi = async (): Promise<IResponse> => {
+    return await makeApiCall('post', authApiUrls.logoutAllUrl);
+};
+
+export const getUserSessionsAdminApi = async (userId: string): Promise<IResponse> => {
+    return await makeApiCall('get', authApiUrls.adminUserSessionsUrl(userId));
+};
+
+export const revokeUserSessionAdminApi = async (userId: string, sessionId: string): Promise<IResponse> => {
+    return await makeApiCall('delete', authApiUrls.adminRevokeUserSessionUrl(userId, sessionId));
+};
+
+export const logoutAllUserSessionsAdminApi = async (userId: string): Promise<IResponse> => {
+    return await makeApiCall('post', authApiUrls.adminLogoutAllUserSessionsUrl(userId));
+};

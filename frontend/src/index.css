@@ -25,6 +25,7 @@ html.dark .bg-white\/90 {
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/50,
 html.dark .bg-gray-50 {
     background-color: #0b1120;
 }
@@ -105,6 +106,12 @@ html.dark .text-indigo-600 {
 html.dark .text-emerald-700,
 html.dark .text-emerald-600 {
     color: #34d399;
+}
+
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800 {
+    color: #a7f3d0;
 }
 
 html.dark .text-amber-800,

@@ -2,7 +2,14 @@ import { IAddress } from './address';
 import { IRestaurantResponse } from './restaurant';
 import { IUser } from './user';
 
-export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'outfordelivery' | 'delivered';
+export type OrderStatus =
+    | 'pending'
+    | 'confirmed'
+    | 'preparing'
+    | 'outfordelivery'
+    | 'delivered'
+    | 'failed'
+    | 'cancelled';
 
 export interface IOrder {
     userId: string;
@@ -21,6 +28,15 @@ export interface IOrderedItem {
 
 export interface ICheckoutResponse {
     stripePaymentUrl: string;
+    orderId?: string;
+}
+
+export interface IVerifyPaymentResponse {
+    verified: boolean;
+    paymentStatus: string;
+    orderId: string;
+    status: OrderStatus;
+    totalAmount: number;
 }
 
 export interface IOrdersResponse extends Omit<IOrder, 'userId' | 'restaurantId' | 'cartId' | 'addressId'> {

@@ -9,3 +9,4 @@ export * from './profile.controller';
 export * from './rating.controller';
 export * from './rbac.controller';
 export * from './restaurant.controller';
+export * from './support.controller';

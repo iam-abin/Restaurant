@@ -1,5 +1,6 @@
+import { randomUUID } from 'crypto';
 import { autoInjectable } from 'tsyringe';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
+import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import {
     isOtpTOkenResendAllowed,
     generateOtp,
@@ -36,6 +37,7 @@ import {
     IGoogleAuth,
     IGoogleAuthCredential,
     ISignin,
+    ISessionDeviceMeta,
     ISignup,
     Tokens,
     IJwtPayload,
@@ -46,6 +48,7 @@ import {
 } from '../types';
 import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
 import { enqueueSignupSuccessEmail } from '../queues';
+import { SessionService } from './session.service';
 
 @autoInjectable()
 export class UserService {
@@ -56,6 +59,7 @@ export class UserService {
         private readonly profileRepository: ProfileRepository,
         private readonly restaurantRepository: RestaurantRepository,
         private readonly roleRepository: RoleRepository,
+        private readonly sessionService: SessionService,
     ) {}
 
     public signUp = async (userRegisterDto: ISignup): Promise<ISignupData | null> => {
@@ -124,7 +128,10 @@ export class UserService {
         });
     };
 
-    public signIn = async (userSignInDto: ISignin): Promise<ISigninData> => {
+    public signIn = async (
+        userSignInDto: ISignin,
+        sessionMeta?: ISessionDeviceMeta,
+    ): Promise<ISigninData> => {
         const { email, password, role } = userSignInDto;
         const isBranchPortalLogin = (role as string) === 'branch';
         const isCompanyUser = isBranchPortalLogin || COMPANY_USER_ROLES.includes(role as CompanyRole);
@@ -153,13 +160,19 @@ export class UserService {
             throw new ForbiddenError('You are not verified yet. Pleas verify by signup again to get otp.');
         }
 
-        const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingAccount);
-        return { user, jwtAccessToken, jwtRefreshToken };
+        const { jwtAccessToken, jwtRefreshToken, deviceId } = await this.createSessionTokens(
+            existingAccount,
+            sessionMeta,
+        );
+        return { user, jwtAccessToken, jwtRefreshToken, deviceId };
     };
 
-    public googleAuth = async (authCredential: IGoogleAuthCredential): Promise<ISigninData> => {
+    public googleAuth = async (
+        authCredential: IGoogleAuthCredential,
+        sessionMeta?: ISessionDeviceMeta,
+    ): Promise<ISigninData> => {
         const { credential, role } = authCredential;
-        const { signInData, newSignupPayload } = await executeTransaction(async (session) => {
+        const { account, newSignupPayload } = await executeTransaction(async (session) => {
             const { name, email, picture, email_verified, sub }: DecodedGoogleToken =
                 await verifyGoogleCredentialToken(credential);
 
@@ -198,10 +211,8 @@ export class UserService {
                     );
                 }
 
-                const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(user);
-
                 return {
-                    signInData: { user, jwtAccessToken, jwtRefreshToken },
+                    account: user,
                     newSignupPayload: {
                         userId,
                         name,
@@ -248,33 +259,62 @@ export class UserService {
                 }
             }
 
-            const { jwtAccessToken, jwtRefreshToken }: Tokens = await this.generateTokens(existingUser);
-
             return {
-                signInData: { user: existingUser, jwtAccessToken, jwtRefreshToken },
+                account: existingUser,
                 newSignupPayload: null,
             };
         });
+
+        const { jwtAccessToken, jwtRefreshToken, deviceId } = await this.createSessionTokens(
+            account,
+            sessionMeta,
+        );
 
         if (newSignupPayload) {
             await enqueueSignupSuccessEmail(newSignupPayload);
         }
 
-        return signInData;
+        return { user: account, jwtAccessToken, jwtRefreshToken, deviceId };
     };
 
-    public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<{ jwtAccessToken: string }> => {
+    public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<Tokens> => {
         if (!jwtRefreshToken) throw new BadRequestError('Token refresh failed, signin again!');
-        const { userId, role, userType }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
+        const { userId, role, userType, sessionId }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
+        if (!sessionId) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
         const isCompanyUser = userType === 'company' || COMPANY_USER_ROLES.includes(role as CompanyRole);
+        const resolvedUserType = isCompanyUser ? 'company' : 'customer';
         const user: IUserDocument | ICompanyUserDocument | null = isCompanyUser
             ? await this.companyUserRepository.findById(userId)
             : await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
+        if (user.isBlocked) {
+            await this.sessionService.revokeAllUserSessions(userId, resolvedUserType);
+            throw new ForbiddenError('You are a blocked user');
+        }
 
-        // Generate JWT
-        const { jwtAccessToken }: Tokens = await this.generateTokens(user);
-        return { jwtAccessToken };
+        const rotated = await this.sessionService.rotateSessionRefreshToken({
+            sessionId,
+            incomingRefreshToken: jwtRefreshToken,
+            buildRefreshToken: (sid) =>
+                createJwtRefreshToken({
+                    userId: user._id.toString(),
+                    role: user.role,
+                    userType: resolvedUserType,
+                    sessionId: sid,
+                    jti: randomUUID(),
+                }),
+        });
+
+        const jwtAccessToken: string = createJwtAccessToken({
+            userId: user._id.toString(),
+            role: user.role,
+            userType: resolvedUserType,
+            sessionId,
+        });
+        return { jwtAccessToken, jwtRefreshToken: rotated.refreshToken };
     };
 
     public updateBlockStatus = async (
@@ -289,35 +329,69 @@ export class UserService {
             if (companyUser.role === UserRole.ADMIN && actorRole && actorRole !== UserRole.SUPER_ADMIN) {
                 throw new ForbiddenError('Only superAdmin can block or unblock an admin account');
             }
-            return this.companyUserRepository.updateCompanyUser(userId, {
-                isBlocked: !companyUser.isBlocked,
+            const nextBlocked = !companyUser.isBlocked;
+            const updatedCompanyUser = await this.companyUserRepository.updateCompanyUser(userId, {
+                isBlocked: nextBlocked,
             });
+            if (nextBlocked) {
+                await this.sessionService.revokeAllUserSessions(userId, 'company');
+            }
+            return updatedCompanyUser;
         }
 
         const user: IUserDocument | null = await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
 
+        const nextBlocked = !user.isBlocked;
         const userWithUpdatedBlockStatus: IUserDocument | null = await this.userRepository.updateUser(
             userId,
             {
-                isBlocked: !user.isBlocked,
+                isBlocked: nextBlocked,
             },
         );
+        if (nextBlocked) {
+            await this.sessionService.revokeAllUserSessions(userId, 'customer');
+        }
         return userWithUpdatedBlockStatus;
     };
 
-    private generateTokens = async (
+    private createSessionTokens = async (
         user: IUserDocument | ICompanyUserDocument | IUser | ICompanyUser,
-    ): Promise<Tokens> => {
+        sessionMeta?: ISessionDeviceMeta,
+    ): Promise<Tokens & { deviceId: string }> => {
         const isCompanyUser = COMPANY_USER_ROLES.includes(user.role as CompanyRole);
-        const userPayload: IJwtPayload = {
+        const userType = isCompanyUser ? 'company' : 'customer';
+        const basePayload: IJwtPayload = {
             userId: user._id.toString(),
             role: user.role,
-            userType: isCompanyUser ? 'company' : 'customer',
+            userType,
         };
-        const jwtAccessToken: string = createJwtAccessToken(userPayload);
-        const jwtRefreshToken: string = createJwtRefreshToken(userPayload);
-        return { jwtAccessToken: jwtAccessToken, jwtRefreshToken: jwtRefreshToken };
+
+        const { sessionId, deviceId, refreshToken } = await this.sessionService.createSessionForLogin({
+            userId: user._id.toString(),
+            userType,
+            role: user.role,
+            meta: sessionMeta,
+            buildRefreshToken: (sid) =>
+                createJwtRefreshToken({
+                    ...basePayload,
+                    sessionId: sid,
+                    jti: randomUUID(),
+                }),
+        });
+
+        const jwtAccessToken: string = createJwtAccessToken({
+            ...basePayload,
+            sessionId,
+        });
+        const jwtRefreshToken: string =
+            refreshToken ??
+            createJwtRefreshToken({
+                ...basePayload,
+                sessionId,
+                jti: randomUUID(),
+            });
+        return { jwtAccessToken, jwtRefreshToken, deviceId };
     };
 
     private sendVerificationEmail = async (name: string, email: string, otp: string): Promise<void> => {

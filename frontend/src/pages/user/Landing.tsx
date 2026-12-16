@@ -337,6 +337,33 @@ const Landing: React.FC = () => {
                 </section>
             )}
 
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="space-y-1.5 max-w-2xl">
+                        <p className="text-xs font-bold uppercase tracking-widest text-orange-600">
+                            {isCustomer ? 'Customer Support' : 'Get in Touch'}
+                        </p>
+                        <h2 className="text-2xl font-black text-slate-900">
+                            {isCustomer
+                                ? 'Need help with an order or refund?'
+                                : 'Questions, feedback, or partner inquiries?'}
+                        </h2>
+                        <p className="text-sm text-slate-500">
+                            {isCustomer
+                                ? 'Raise a dedicated support ticket tied to your account and track live responses from our Super Admin desk.'
+                                : 'Reach out through our Contact Us page and the Restro team will follow up directly.'}
+                        </p>
+                    </div>
+                    <Link
+                        to={isCustomer ? '/raise-ticket' : '/contact-us'}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold shadow-sm transition-colors shrink-0"
+                    >
+                        <span>{isCustomer ? 'Raise a Ticket' : 'Contact Us'}</span>
+                        <ArrowForwardIcon sx={{ fontSize: 16 }} />
+                    </Link>
+                </div>
+            </section>
+
             <ProductShowcaseModal
                 open={Boolean(selectedProduct)}
                 product={selectedProduct}

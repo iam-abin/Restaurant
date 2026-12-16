@@ -43,22 +43,32 @@ const clearAllState = (): void => {
     store.dispatch(clearOtpTokenTimer());
 };
 
+let refreshPromise: Promise<void> | null = null;
+
 axiosInstance.interceptors.response.use(
     (response) => {
         return response;
     },
     async (error: AxiosError) => {
         const originalRequest = error.config;
+        const isRefreshCall = originalRequest?.url?.includes('/auth/refresh');
 
-        // If the response status is 401, attempt token refresh
-        if (originalRequest && error.response?.status === 401 && !originalRequest._retry) {
+        // If the response status is 401, attempt single-flight token refresh (skip for /auth/refresh itself)
+        if (originalRequest && error.response?.status === 401 && !originalRequest._retry && !isRefreshCall) {
             // To prevent infinite loop
             originalRequest._retry = true;
 
             try {
-                // Call the refresh token endpoint and sets the cookies
-                await axiosInstance.post('/auth/refresh', null, { withCredentials: true });
-                // Retry the original request
+                if (!refreshPromise) {
+                    refreshPromise = axiosInstance
+                        .post('/auth/refresh', null, { withCredentials: true })
+                        .then(() => undefined)
+                        .finally(() => {
+                            refreshPromise = null;
+                        });
+                }
+                await refreshPromise;
+                // Retry the original request with rotated cookies
                 return axiosInstance(originalRequest);
             } catch (refreshError: unknown) {
                 if (refreshError instanceof AxiosError && refreshError.response?.data) {
