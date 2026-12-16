@@ -1,16 +1,15 @@
 import 'reflect-metadata';
-import * as utils from '../../src/utils';
+import * as queues from '../../src/queues';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../../src/constants';
 import { NotFoundError } from '../../src/errors';
 import { SupportService } from '../../src/services/support.service';
 import { UserRole } from '../../src/types';
 
-jest.mock('../../src/utils', () => {
-    const actual = jest.requireActual('../../src/utils');
+jest.mock('../../src/queues', () => {
+    const actual = jest.requireActual('../../src/queues');
     return {
         ...actual,
-        sendEmail: jest.fn().mockResolvedValue({ messageId: 'mock-msg-id' }),
-        winstonLogError: jest.fn(),
+        enqueueSupportEmail: jest.fn().mockResolvedValue(true),
     };
 });
 
@@ -43,7 +42,7 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(DEFAULT_ROLE_PERMISSIONS[UserRole.USER]).toContain(PERMISSIONS.SUPPORT_TICKET_READ_OWN);
     });
 
-    test('submitContactUs creates normalized contact entry and sends acknowledgement email', async () => {
+    test('submitContactUs creates normalized contact entry and enqueues acknowledgement email', async () => {
         const { service, supportRequestRepository } = createMocks();
         supportRequestRepository.create.mockImplementation(async (data) => data);
 
@@ -59,15 +58,17 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(created.ticketNumber).toMatch(/^CNT-[0-9A-F]{6}$/);
         expect(created.name).toBe('Guest Client');
         expect(created.email).toBe('guest@example.com');
-        expect(utils.sendEmail).toHaveBeenCalledWith(
-            'guest@example.com',
-            expect.objectContaining({
-                emailSubject: expect.stringContaining(created.ticketNumber),
-            }),
-        );
+        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+            kind: 'acknowledgement',
+            toEmail: 'guest@example.com',
+            name: 'Guest Client',
+            referenceNumber: created.ticketNumber,
+            type: 'contact',
+            subject: 'Partnership inquiry',
+        });
     });
 
-    test('raiseCustomerTicket creates TKT ticket using logged-in user email and sends confirmation email', async () => {
+    test('raiseCustomerTicket creates TKT ticket using logged-in user email and enqueues confirmation email', async () => {
         const { service, supportRequestRepository, userRepository } = createMocks();
         userRepository.findUserById.mockResolvedValue({
             _id: 'cust-1',
@@ -89,12 +90,14 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(ticket.ticketNumber).toMatch(/^TKT-[0-9A-F]{6}$/);
         expect(ticket.userId).toBe('cust-1');
         expect(ticket.email).toBe('abin@example.com');
-        expect(utils.sendEmail).toHaveBeenCalledWith(
-            'abin@example.com',
-            expect.objectContaining({
-                emailSubject: expect.stringContaining(ticket.ticketNumber),
-            }),
-        );
+        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+            kind: 'acknowledgement',
+            toEmail: 'abin@example.com',
+            name: 'Abin',
+            referenceNumber: ticket.ticketNumber,
+            type: 'ticket',
+            subject: 'Missing item in order',
+        });
     });
 
     test('raiseCustomerTicket throws NotFoundError when customer does not exist', async () => {
@@ -138,10 +141,10 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(res.summary.contacts).toBe(12);
     });
 
-    test('updateSupportRequestStatus emails reply only for pre-login contact enquiries and stores reply on tickets', async () => {
+    test('updateSupportRequestStatus enqueues reply email only for pre-login contact enquiries and stores reply on tickets', async () => {
         const { service, supportRequestRepository } = createMocks();
 
-        // 1. Pre-login contact enquiry with reply -> sends reply email
+        // 1. Pre-login contact enquiry with reply -> enqueues reply email
         supportRequestRepository.findById.mockResolvedValueOnce({
             _id: 'sup-contact',
             type: 'contact',
@@ -163,13 +166,15 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
             adminNote: 'We sent you our catering brochure.',
         });
 
-        expect(utils.sendEmail).toHaveBeenCalledWith(
-            'guest@example.com',
-            expect.objectContaining({
-                emailSubject: expect.stringContaining('CNT-112233'),
-                html: expect.stringContaining('We sent you our catering brochure.'),
-            }),
-        );
+        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+            kind: 'reply',
+            toEmail: 'guest@example.com',
+            name: 'Guest Client',
+            referenceNumber: 'CNT-112233',
+            originalSubject: 'Catering quote',
+            status: 'resolved',
+            replyMessage: 'We sent you our catering brochure.',
+        });
 
         jest.clearAllMocks();
 
@@ -196,6 +201,6 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         });
 
         expect(updatedTicket.adminNote).toBe('Refund issued to your payment method.');
-        expect(utils.sendEmail).not.toHaveBeenCalled();
+        expect(queues.enqueueSupportEmail).not.toHaveBeenCalled();
     });
 });

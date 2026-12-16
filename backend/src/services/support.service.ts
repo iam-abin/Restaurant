@@ -3,24 +3,15 @@ import { injectable } from 'tsyringe';
 import { ISupportRequestDocument } from '../database/models';
 import { SupportAdminSummary, SupportRequestRepository, UserRepository } from '../database/repositories';
 import { NotFoundError } from '../errors';
-import {
-    getSupportAcknowledgementEmailTemplate,
-    getSupportReplyEmailTemplate,
-} from '../templates/supportEmail';
+import { enqueueSupportEmail } from '../queues';
 import {
     ICreateContactUsDto,
     ICreateSupportTicketDto,
-    IEmailTemplate,
     IUpdateSupportStatusDto,
     SupportRequestStatus,
     SupportRequestType,
 } from '../types';
-import {
-    getPaginationSkipValue,
-    getPaginationTotalNumberOfPages,
-    sendEmail,
-    winstonLogError,
-} from '../utils';
+import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 
 const buildReferenceNumber = (prefix: 'CNT' | 'TKT'): string => {
     const token = randomBytes(3).toString('hex').toUpperCase();
@@ -34,18 +25,6 @@ export class SupportService {
         private readonly userRepository: UserRepository,
     ) {}
 
-    private deliverEmailSafely = async (
-        toEmail: string,
-        template: IEmailTemplate,
-        context: string,
-    ): Promise<void> => {
-        try {
-            await sendEmail(toEmail, template);
-        } catch (error: unknown) {
-            winstonLogError(error instanceof Error ? error : new Error(String(error)), context);
-        }
-    };
-
     public submitContactUs = async (dto: ICreateContactUsDto): Promise<ISupportRequestDocument> => {
         const created = await this.supportRequestRepository.create({
             type: 'contact',
@@ -58,16 +37,14 @@ export class SupportService {
             message: dto.message.trim(),
         });
 
-        await this.deliverEmailSafely(
-            created.email,
-            getSupportAcknowledgementEmailTemplate({
-                name: created.name,
-                referenceNumber: created.ticketNumber,
-                type: 'contact',
-                subject: created.subject,
-            }),
-            `Contact acknowledgement email for ${created.ticketNumber}`,
-        );
+        await enqueueSupportEmail({
+            kind: 'acknowledgement',
+            toEmail: created.email,
+            name: created.name,
+            referenceNumber: created.ticketNumber,
+            type: 'contact',
+            subject: created.subject,
+        });
 
         return created;
     };
@@ -95,16 +72,14 @@ export class SupportService {
             message: dto.message.trim(),
         });
 
-        await this.deliverEmailSafely(
-            created.email,
-            getSupportAcknowledgementEmailTemplate({
-                name: created.name,
-                referenceNumber: created.ticketNumber,
-                type: 'ticket',
-                subject: created.subject,
-            }),
-            `Ticket acknowledgement email for ${created.ticketNumber}`,
-        );
+        await enqueueSupportEmail({
+            kind: 'acknowledgement',
+            toEmail: created.email,
+            name: created.name,
+            referenceNumber: created.ticketNumber,
+            type: 'ticket',
+            subject: created.subject,
+        });
 
         return created;
     };
@@ -197,17 +172,15 @@ export class SupportService {
         // Pre-login Contact Us inquiries receive Super Admin's reply via email;
         // logged-in customer tickets display admin replies in Ticket View Details.
         if (updated.type === 'contact' && trimmedNote) {
-            await this.deliverEmailSafely(
-                updated.email,
-                getSupportReplyEmailTemplate({
-                    name: updated.name,
-                    referenceNumber: updated.ticketNumber,
-                    originalSubject: updated.subject,
-                    status: updated.status,
-                    replyMessage: trimmedNote,
-                }),
-                `Contact reply email for ${updated.ticketNumber}`,
-            );
+            await enqueueSupportEmail({
+                kind: 'reply',
+                toEmail: updated.email,
+                name: updated.name,
+                referenceNumber: updated.ticketNumber,
+                originalSubject: updated.subject,
+                status: updated.status,
+                replyMessage: trimmedNote,
+            });
         }
 
         return updated;
