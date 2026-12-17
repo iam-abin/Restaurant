@@ -2,7 +2,15 @@ import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { createSuccessResponse, getCurrentYear } from '../utils';
 import { DashboardService } from '../services';
-import { IAdminDashboardCard, IAdminDashboardGraph, IJwtPayload, IRestaurantDashboard, Year } from '../types';
+import {
+    IAdminDashboardCard,
+    IAdminDashboardGraph,
+    IAdminReportQuery,
+    IAdminReportResponse,
+    IJwtPayload,
+    IRestaurantDashboard,
+    Year,
+} from '../types';
 import { HTTP_STATUS_CODE } from '../constants';
 
 @autoInjectable()
@@ -31,6 +39,15 @@ export class DashboardController {
             await this.dashboardService.getAdminDashboardGraphData(year);
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Admin Dashboard Data fetched successfully', dashboardData),
+        );
+    };
+
+    public getAdminReport = async (req: Request, res: Response): Promise<void> => {
+        const reportData: IAdminReportResponse = await this.dashboardService.getAdminReportData(
+            req.query as IAdminReportQuery,
+        );
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Admin report fetched successfully', reportData),
         );
     };
 }

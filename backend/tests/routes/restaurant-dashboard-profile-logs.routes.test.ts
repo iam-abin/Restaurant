@@ -25,6 +25,7 @@ const mockDashboardService = {
     getRestaurantDashboardData: jest.fn(),
     getAdminDashboardCardData: jest.fn(),
     getAdminDashboardGraphData: jest.fn(),
+    getAdminReportData: jest.fn(),
 };
 const mockProfileService = {
     getProfile: jest.fn(),
@@ -179,6 +180,46 @@ describe('Restaurant, Dashboard, Profile & EventLog Routes (Supertest)', () => {
             .get('/api/v1/event-logs')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${adminToken}`]);
         expect(logsForbidden.status).toBe(403);
+
+        const reportForbidden = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=today')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${adminToken}`]);
+        expect(reportForbidden.status).toBe(403);
+    });
+
+    test('GET /api/v1/dashboard/admin/report validates custom dates and serves superAdmin reports', async () => {
+        const superToken = createJwtAccessToken({
+            userId: superAdminId,
+            role: UserRole.SUPER_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-sa',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: superAdminId,
+            name: 'SuperAdmin',
+            email: 'sa@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.DASHBOARD_ADMIN_READ,
+        ]);
+
+        const badCustomRes = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=custom&startDate=2026-12-20&endDate=2026-12-01')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`]);
+        expect(badCustomRes.status).toBe(400);
+
+        mockDashboardService.getAdminReportData.mockResolvedValueOnce({
+            period: 'year',
+            rangeLabel: 'Year 2026',
+            summary: { totalOrders: 10, totalRevenue: 4500 },
+        });
+        const okRes = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=year&year=2026')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`]);
+        expect(okRes.status).toBe(200);
+        expect(okRes.body.data.rangeLabel).toBe('Year 2026');
     });
 
     test('GET /api/v1/profile returns profile for authorized customer', async () => {

@@ -15,6 +15,7 @@ export * from './platform-settings.repository';
 export * from './platform-timing.repository';
 export * from './profile.repository';
 export * from './rating.repository';
+export * from './report.repository';
 export * from './restaurant-cuisine.repository';
 export * from './restaurant.repository';
 export * from './role-permission.repository';

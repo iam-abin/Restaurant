@@ -4,6 +4,7 @@ import { UserRole } from '../../types';
 
 const AdminLayout = lazy(() => import('../../layout/AdminLayout'));
 const AdminDashboard = lazy(() => import('../../pages/admin/AdminDashboard'));
+const AdminReports = lazy(() => import('../../pages/admin/AdminReports'));
 const Users = lazy(() => import('../../pages/admin/UsersList'));
 const RestaurantsList = lazy(() => import('../../pages/admin/RestaurantsList'));
 const ProductsList = lazy(() => import('../../pages/admin/ProductsList'));
@@ -22,6 +23,14 @@ const AdminRoutes = () => ({
     ),
     children: [
         { path: '', element: <AdminDashboard /> },
+        {
+            path: 'reports',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <AdminReports />
+                </RoleProtectedRoute>
+            ),
+        },
         { path: 'users', element: <Users /> },
         { path: 'restaurants', element: <RestaurantsList /> },
         {

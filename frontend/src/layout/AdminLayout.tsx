@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { NavigateFunction, useLocation, useNavigate } from 'react-router';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
@@ -32,6 +33,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
     '/admin': {
         title: 'Executive Overview',
         subtitle: 'Platform performance, partner growth, and revenue snapshot',
+    },
+    '/admin/reports': {
+        title: 'Analytics & Reports',
+        subtitle: 'View Today, Week, Month, Year or custom date reports and download CSV or PDF',
     },
     '/admin/users': {
         title: 'Customer Directory',
@@ -84,6 +89,13 @@ const AdminLayout: React.FC = () => {
                 to: '/admin',
                 icon: <DashboardOutlinedIcon fontSize="small" />,
                 section: 'Overview',
+            },
+            {
+                label: 'Reports',
+                to: '/admin/reports',
+                icon: <AssessmentOutlinedIcon fontSize="small" />,
+                section: 'Overview',
+                superAdminOnly: true,
             },
             {
                 label: 'Customers',

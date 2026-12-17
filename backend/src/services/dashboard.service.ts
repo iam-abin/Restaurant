@@ -3,15 +3,19 @@ import {
     MenuRepository,
     OrderRepository,
     ProfileRepository,
+    ReportRepository,
     RestaurantCuisineRepository,
     RestaurantRepository,
     UserRepository,
 } from '../database/repositories';
 import { IRestaurantDocument } from '../database/models';
-import { NotFoundError } from '../errors';
+import { BadRequestError, NotFoundError } from '../errors';
+import { buildReportTimeline, resolveReportRange } from '../helpers/report-range.helper';
 import {
     IAdminDashboardCard,
     IAdminDashboardGraph,
+    IAdminReportQuery,
+    IAdminReportResponse,
     IOrderStatusWithCounts,
     CountByMonth,
     IRestaurantDashboard,
@@ -30,6 +34,7 @@ export class DashboardService {
         private readonly orderRepository: OrderRepository,
         private readonly menuRepository: MenuRepository,
         private readonly userRepository: UserRepository,
+        private readonly reportRepository?: ReportRepository,
     ) {}
 
     public getRestaurantDashboardData = async (userId: string): Promise<IRestaurantDashboard> => {
@@ -114,6 +119,47 @@ export class DashboardService {
             profilesCountByMonth,
             customersCountByMonth,
             revenueByMonth,
+            minMaxYears,
+        };
+    };
+
+    public getAdminReportData = async (query: IAdminReportQuery): Promise<IAdminReportResponse> => {
+        if (!this.reportRepository) {
+            throw new BadRequestError('Report repository is not configured');
+        }
+        const range = resolveReportRange(query);
+
+        const [aggregations, userYears, orderYears] = await Promise.all([
+            this.reportRepository.getAdminReportAggregations(range),
+            this.userRepository.findMinMaxYears(),
+            this.orderRepository.findOrderMinMaxYears(),
+        ]);
+
+        const years = [userYears.minYear, userYears.maxYear, orderYears.minYear, orderYears.maxYear].filter(
+            (value): value is number => typeof value === 'number',
+        );
+        const minMaxYears: MinMaxYears = {
+            minYear: years.length > 0 ? Math.min(...years) : null,
+            maxYear: years.length > 0 ? Math.max(...years) : null,
+        };
+
+        const timeline = buildReportTimeline({
+            range,
+            orderBuckets: aggregations.orderBuckets,
+            customerBuckets: aggregations.customerBuckets,
+            branchBuckets: aggregations.branchBuckets,
+        });
+
+        return {
+            period: range.period,
+            rangeLabel: range.rangeLabel,
+            startDate: range.start.toISOString(),
+            endDate: range.end.toISOString(),
+            groupBy: range.groupBy,
+            summary: aggregations.summary,
+            timeline,
+            branchBreakdown: aggregations.branchBreakdown,
+            orders: aggregations.orders,
             minMaxYears,
         };
     };
