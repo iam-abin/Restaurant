@@ -32,7 +32,7 @@ describe('BullMQ order receipt email queue, template & worker', () => {
             customerName: 'Abin Varghese',
             recipientEmail: 'abin@example.com',
             branchName: 'Restro Flagship',
-            deliveryAddress: '42 MG Road, Bengaluru, India',
+            orderType: 'take_home',
             paymentMethod: 'stripe',
             paymentStatus: 'paid',
             totalAmount: 450,
@@ -56,7 +56,7 @@ describe('BullMQ order receipt email queue, template & worker', () => {
             orderId: '675f1f77bcf86cd79943abcd',
             customerName: 'Abin <Script>',
             branchName: 'Bistro & Grill',
-            deliveryAddress: '100 Main St',
+            orderType: 'dine_in',
             paymentMethod: 'cod',
             paymentStatus: 'pending',
             totalAmount: 300,
@@ -68,8 +68,9 @@ describe('BullMQ order receipt email queue, template & worker', () => {
         expect(codTemplate.html).toContain('Abin &lt;Script&gt;');
         expect(codTemplate.html).toContain('Bistro &amp; Grill');
         expect(codTemplate.html).toContain('Veg Biryani &lt;Hot&gt;');
-        expect(codTemplate.html).toContain('Cash on Delivery');
-        expect(codTemplate.html).toContain('Pay on Delivery');
+        expect(codTemplate.html).toContain('Dine-In');
+        expect(codTemplate.html).toContain('Cash (Pay at Counter)');
+        expect(codTemplate.html).toContain('Pay at Counter');
     });
 
     test('processOrderReceiptEmailJob sends formatted receipt email and throws if recipientEmail is missing', async () => {

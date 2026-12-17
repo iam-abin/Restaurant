@@ -5,14 +5,17 @@ import SearchIcon from '@mui/icons-material/Search';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 
 import ApiErrorState from '../../components/common/ApiErrorState';
 import { updateOrderStatusApi } from '../../api/apiMethods';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import OrdersTableRestaurantSkelton from '../../components/shimmer/OrdersTableRestaurantSkelton';
-import { IResponse, IRestaurantOrder } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { IResponse, IRestaurantOrder, UserRole } from '../../types';
+import { checkRole, hotToastMessage } from '../../utils';
 import OrderDetailsModal from '../../components/modal/OrderDetailsModal';
+import CollectCashModal from '../../components/modal/CollectCashModal';
+import CreateCashOrderModal from '../../components/modal/CreateCashOrderModal';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
 import { formatInrCurrency } from '../../components/chip/OrderChip';
 import BranchOrderRow, { NON_UPDATABLE_ORDER_STATUSES } from '../../components/restaurant/BranchOrderRow';
@@ -20,7 +23,11 @@ import usePagination from '../../hooks/usePagination';
 import { DEFAULT_LIMIT_VALUE } from '../../constants';
 import { fetchRestaurantOrders } from '../../redux/thunk/orderThunk';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
-import { updateOrderStatus } from '../../redux/slice/orderSlice';
+import {
+    markOrderCashCollected,
+    prependRestaurantOrder,
+    updateOrderStatus,
+} from '../../redux/slice/orderSlice';
 
 type BranchOrderFilter = 'all' | 'confirmed' | 'preparing' | 'delivered' | 'inactive';
 
@@ -28,13 +35,16 @@ const FILTER_OPTIONS: { key: BranchOrderFilter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'confirmed', label: 'Confirmed' },
     { key: 'preparing', label: 'Preparing' },
-    { key: 'delivered', label: 'Delivered' },
+    { key: 'delivered', label: 'Completed' },
     { key: 'inactive', label: 'Pending / Cancelled' },
 ];
 
 const OrdersListPage: React.FC = () => {
     const [selectedOrder, setSelectedOrder] = useState<IRestaurantOrder | null>(null);
     const [modalOpen, setModalOpen] = useState<boolean>(false);
+    const [cashModalOpen, setCashModalOpen] = useState<boolean>(false);
+    const [createCashModalOpen, setCreateCashModalOpen] = useState<boolean>(false);
+    const [cashTargetOrder, setCashTargetOrder] = useState<IRestaurantOrder | null>(null);
     const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<BranchOrderFilter>('all');
@@ -42,6 +52,11 @@ const OrdersListPage: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const { currentPage, handlePageChange, totalNumberOfPages, setTotalNumberOfPages } = usePagination({});
+
+    const currentUser = useAppSelector((store) => store.authReducer.authData);
+    const isBranchManager =
+        checkRole(UserRole.BRANCH_ADMIN, currentUser?.role) ||
+        checkRole(UserRole.RESTAURANT, currentUser?.role);
 
     const {
         restaurantData,
@@ -174,15 +189,27 @@ const OrdersListPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={loadOrders}
-                        disabled={status === 'loading'}
-                        className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
-                    >
-                        <RefreshOutlinedIcon sx={{ fontSize: 16 }} />
-                        Refresh Orders
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+                        {isBranchManager && restaurant?._id && (
+                            <button
+                                type="button"
+                                onClick={() => setCreateCashModalOpen(true)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                            >
+                                <PaymentsOutlinedIcon sx={{ fontSize: 16 }} />
+                                Create Cash Order
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={loadOrders}
+                            disabled={status === 'loading'}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                            <RefreshOutlinedIcon sx={{ fontSize: 16 }} />
+                            Refresh Orders
+                        </button>
+                    </div>
                 </div>
 
                 {restaurantOrdersList.length > 0 && (
@@ -205,7 +232,7 @@ const OrdersListPage: React.FC = () => {
                         </div>
                         <div className="p-3 rounded-xl bg-sky-50 border border-sky-200">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
-                                Delivered
+                                Completed
                             </p>
                             <p className="text-lg font-extrabold text-slate-900 mt-0.5">
                                 {pageSummary.delivered}
@@ -279,16 +306,28 @@ const OrdersListPage: React.FC = () => {
                         <h2 className="text-lg font-bold text-slate-900">No Orders Yet</h2>
                         <p className="text-sm text-slate-500 max-w-md mx-auto">
                             New customer orders placed at this branch will appear here for preparation and
-                            delivery tracking.
+                            fulfillment tracking.
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => navigate('/restaurant/dashboard')}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                        Back to Dashboard
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                        {isBranchManager && restaurant?._id && (
+                            <button
+                                type="button"
+                                onClick={() => setCreateCashModalOpen(true)}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+                            >
+                                <PaymentsOutlinedIcon sx={{ fontSize: 18 }} />
+                                Create Cash Order
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => navigate('/restaurant/dashboard')}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-sm font-semibold transition-colors cursor-pointer"
+                        >
+                            Back to Dashboard
+                        </button>
+                    </div>
                 </div>
             ) : filteredOrders.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-10 text-center space-y-3">
@@ -326,6 +365,11 @@ const OrdersListPage: React.FC = () => {
                                         key={order._id}
                                         order={order}
                                         isUpdating={updatingOrderId === order._id}
+                                        canCollectCash={isBranchManager}
+                                        onCollectCash={(target) => {
+                                            setCashTargetOrder(target);
+                                            setCashModalOpen(true);
+                                        }}
                                         onStatusChange={(id, next) => void handleStatusChange(id, next)}
                                         onViewDetails={handleViewDetails}
                                     />
@@ -352,6 +396,32 @@ const OrdersListPage: React.FC = () => {
                     handleCloseModal={handleCloseModal}
                     selectedOrder={selectedOrder}
                 />
+            )}
+
+            {isBranchManager && restaurant?._id && (
+                <>
+                    <CreateCashOrderModal
+                        isOpen={createCashModalOpen}
+                        onClose={() => setCreateCashModalOpen(false)}
+                        restaurantId={restaurant._id}
+                        restaurantName={restaurant.name}
+                        onOrderCreated={(createdOrder) => {
+                            dispatch(prependRestaurantOrder(createdOrder));
+                        }}
+                    />
+                    <CollectCashModal
+                        isOpen={cashModalOpen}
+                        onClose={() => {
+                            setCashModalOpen(false);
+                            setCashTargetOrder(null);
+                        }}
+                        restaurantId={restaurant._id}
+                        initialOrder={cashTargetOrder}
+                        onCollected={(payload) => {
+                            dispatch(markOrderCashCollected(payload));
+                        }}
+                    />
+                </>
             )}
         </div>
     );

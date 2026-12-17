@@ -96,6 +96,49 @@ export class OrderRepository {
         );
     };
 
+    findPendingCashOrdersForUsers = async (
+        restaurantId: string,
+        userIds: string[],
+    ): Promise<IOrderDocument[]> => {
+        if (userIds.length === 0 || !mongoose.Types.ObjectId.isValid(restaurantId)) {
+            return [];
+        }
+        return await OrderModel.find({
+            restaurantId,
+            userId: { $in: userIds },
+            paymentMethod: 'cod',
+            paymentStatus: 'pending',
+            status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+        })
+            .populate('userId', 'name email phone')
+            .sort({ createdAt: -1 })
+            .lean<IOrderDocument[]>();
+    };
+
+    claimCashOrderPayment = async (
+        orderId: string,
+        updateData: {
+            paymentStatus: 'paid';
+            paidAt: Date;
+            cashCollectedBy: string;
+            cashPayerContact: string;
+        },
+    ): Promise<IOrderDocument | null> => {
+        if (!mongoose.Types.ObjectId.isValid(orderId)) {
+            return null;
+        }
+        return await OrderModel.findOneAndUpdate(
+            {
+                _id: orderId,
+                paymentMethod: 'cod',
+                paymentStatus: { $ne: 'paid' },
+                status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+            },
+            { $set: updateData },
+            { new: true },
+        ).lean<IOrderDocument | null>();
+    };
+
     updateOrderStatus = async (
         orderId: string,
         status: string,

@@ -15,6 +15,9 @@ const mockOrderService = {
     getRestaurantOrders: jest.fn(),
     getMyOrders: jest.fn(),
     updateOrderStatus: jest.fn(),
+    getPendingCashOrders: jest.fn(),
+    collectCashPayment: jest.fn(),
+    createCashOrder: jest.fn(),
 };
 const mockCartService = {
     createCartItem: jest.fn(),
@@ -202,5 +205,188 @@ describe('Order, Cart & Stripe Webhook Routes (Supertest)', () => {
         expect(res.status).toBe(200);
         expect(Buffer.isBuffer(mockOrderService.confirmOrder.mock.calls[0][1])).toBe(true);
         expect(mockOrderService.confirmOrder.mock.calls[0][2]).toBe('sig_test_123');
+    });
+
+    test('GET /api/v1/order/restaurant/:restaurantId/pending-cash enforces Branch Admin role and validates contact', async () => {
+        const execToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439033',
+            role: UserRole.BRANCH_EXECUTIVE,
+            userType: 'company',
+            sessionId: 'sess-exec',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439033',
+            name: 'Staff',
+            email: 'staff@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.ORDER_READ_BRANCH,
+            PERMISSIONS.ORDER_UPDATE_STATUS,
+        ]);
+
+        const forbiddenRes = await request(app)
+            .get(`/api/v1/order/restaurant/${restaurantId}/pending-cash?contact=cust@test.com`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${execToken}`]);
+        expect(forbiddenRes.status).toBe(403);
+
+        const branchToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439022',
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-ba',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439022',
+            name: 'BA',
+            email: 'ba@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+
+        const invalidRes = await request(app)
+            .get(`/api/v1/order/restaurant/${restaurantId}/pending-cash?contact=ab`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(invalidRes.status).toBe(400);
+
+        mockOrderService.getPendingCashOrders.mockResolvedValueOnce([{ _id: orderId, totalAmount: 250 }]);
+        const okRes = await request(app)
+            .get(`/api/v1/order/restaurant/${restaurantId}/pending-cash?contact=cust@test.com`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(okRes.status).toBe(200);
+        expect(okRes.body.data).toHaveLength(1);
+    });
+
+    test('PATCH /api/v1/order/restaurant/:orderId/collect-cash enforces Branch Admin role and collects cash', async () => {
+        const execToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439033',
+            role: UserRole.BRANCH_EXECUTIVE,
+            userType: 'company',
+            sessionId: 'sess-exec',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439033',
+            name: 'Staff',
+            email: 'staff@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.ORDER_READ_BRANCH,
+            PERMISSIONS.ORDER_UPDATE_STATUS,
+        ]);
+
+        const forbiddenRes = await request(app)
+            .patch(`/api/v1/order/restaurant/${orderId}/collect-cash`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${execToken}`])
+            .send({ customerContact: '9876543210' });
+        expect(forbiddenRes.status).toBe(403);
+
+        const branchToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439022',
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-ba',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439022',
+            name: 'BA',
+            email: 'ba@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+
+        const invalidRes = await request(app)
+            .patch(`/api/v1/order/restaurant/${orderId}/collect-cash`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`])
+            .send({ customerContact: '12' });
+        expect(invalidRes.status).toBe(400);
+
+        mockOrderService.collectCashPayment.mockResolvedValueOnce({
+            _id: orderId,
+            paymentStatus: 'paid',
+            cashPayerContact: '9876543210',
+        });
+        const okRes = await request(app)
+            .patch(`/api/v1/order/restaurant/${orderId}/collect-cash`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`])
+            .send({ customerContact: '9876543210' });
+        expect(okRes.status).toBe(200);
+        expect(okRes.body.data.paymentStatus).toBe('paid');
+        expect(okRes.body.data.cashPayerContact).toBe('9876543210');
+    });
+
+    test('POST /api/v1/order/restaurant/:restaurantId/cash-order enforces Branch Admin role, validates customer name/email/phone & items, and creates order', async () => {
+        const execToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439033',
+            role: UserRole.BRANCH_EXECUTIVE,
+            userType: 'company',
+            sessionId: 'sess-exec',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439033',
+            name: 'Staff',
+            email: 'staff@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.ORDER_READ_BRANCH,
+            PERMISSIONS.ORDER_UPDATE_STATUS,
+        ]);
+
+        const menuItemId = '507f1f77bcf86cd799439088';
+        const validPayload = {
+            customerName: 'Abin Varghese',
+            customerEmail: 'abin@example.com',
+            customerPhone: '9876543210',
+            orderType: 'take_home',
+            items: [{ menuItemId, quantity: 2 }],
+        };
+
+        const forbiddenRes = await request(app)
+            .post(`/api/v1/order/restaurant/${restaurantId}/cash-order`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${execToken}`])
+            .send(validPayload);
+        expect(forbiddenRes.status).toBe(403);
+
+        const branchToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439022',
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-ba',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439022',
+            name: 'BA',
+            email: 'ba@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+
+        const missingContactRes = await request(app)
+            .post(`/api/v1/order/restaurant/${restaurantId}/cash-order`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`])
+            .send({ customerName: 'Abin', items: [{ menuItemId, quantity: 1 }] });
+        expect(missingContactRes.status).toBe(400);
+
+        mockOrderService.createCashOrder.mockResolvedValueOnce({
+            _id: orderId,
+            paymentMethod: 'cod',
+            paymentStatus: 'paid',
+            totalAmount: 500,
+        });
+        const okRes = await request(app)
+            .post(`/api/v1/order/restaurant/${restaurantId}/cash-order`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`])
+            .send(validPayload);
+        expect(okRes.status).toBe(201);
+        expect(okRes.body.data.paymentStatus).toBe('paid');
+        expect(mockOrderService.createCashOrder).toHaveBeenCalledWith(
+            restaurantId,
+            '507f1f77bcf86cd799439022',
+            validPayload,
+        );
     });
 });

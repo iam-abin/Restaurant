@@ -1,5 +1,5 @@
 import { APPLICATION_NAME, CURRENT_YEAR } from '../constants';
-import { IEmailTemplate, PaymentMethodType } from '../types';
+import { IEmailTemplate, OrderType, PaymentMethodType } from '../types';
 
 export interface IOrderReceiptLineItem {
     name: string;
@@ -11,7 +11,7 @@ export interface IOrderReceiptTemplateData {
     orderId: string;
     customerName: string;
     branchName: string;
-    deliveryAddress?: string;
+    orderType?: OrderType;
     paymentMethod: PaymentMethodType;
     paymentStatus: string;
     totalAmount: number;
@@ -34,13 +34,18 @@ export const getOrderReceiptEmailTemplate = (data: IOrderReceiptTemplateData): I
     const shortId = `#${data.orderId.slice(-8).toUpperCase()}`;
     const safeName = escapeHtml(data.customerName.trim() || 'Customer');
     const safeBranch = escapeHtml(data.branchName.trim() || APPLICATION_NAME);
-    const safeAddress = data.deliveryAddress?.trim() ? escapeHtml(data.deliveryAddress.trim()) : null;
-    const methodLabel = data.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Card (Stripe)';
+    const orderTypeLabel = data.orderType === 'dine_in' ? 'Dine-In' : 'Take-Home';
+    const methodLabel =
+        data.paymentMethod === 'cod'
+            ? data.paymentStatus === 'paid'
+                ? 'Cash (Paid at Counter)'
+                : 'Cash (Pay at Counter)'
+            : 'Online (Stripe)';
     const statusLabel =
         data.paymentStatus === 'paid'
             ? 'Paid'
             : data.paymentMethod === 'cod'
-              ? 'Pay on Delivery'
+              ? 'Pay at Counter'
               : escapeHtml(data.paymentStatus);
 
     const itemRows = data.items
@@ -88,9 +93,9 @@ export const getOrderReceiptEmailTemplate = (data: IOrderReceiptTemplateData): I
                         <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin: 16px 0; font-size: 13px;">
                             <div><strong>Order ID:</strong> ${shortId}</div>
                             <div><strong>Branch:</strong> ${safeBranch}</div>
-                            <div><strong>Payment Method:</strong> ${methodLabel} (${statusLabel})</div>
+                            <div><strong>Order Type:</strong> ${orderTypeLabel}</div>
+                            <div><strong>Payment Mode:</strong> ${methodLabel} (${statusLabel})</div>
                             <div><strong>Placed At:</strong> ${escapeHtml(data.placedAt)}</div>
-                            ${safeAddress ? `<div><strong>Delivery Address:</strong> ${safeAddress}</div>` : ''}
                         </div>
 
                         <table style="width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px;">

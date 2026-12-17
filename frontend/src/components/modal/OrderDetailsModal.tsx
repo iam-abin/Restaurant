@@ -15,7 +15,8 @@ import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
 import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
@@ -25,7 +26,13 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { checkRole, formatDateWithTime, hotToastMessage } from '../../utils';
 import { downloadOrderInvoicePdf } from '../../utils/orderInvoicePdf';
 import { IRestaurantOrder, UserRole } from '../../types';
-import ChipCustom, { formatInrCurrency, getOrderStatusMeta, getShortOrderId } from '../chip/OrderChip';
+import ChipCustom, {
+    formatInrCurrency,
+    formatOrderTypeLabel,
+    formatPaymentModeLabel,
+    getOrderStatusMeta,
+    getShortOrderId,
+} from '../chip/OrderChip';
 import { useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
@@ -35,7 +42,7 @@ interface IOrderDetailsModalProps {
     selectedOrder: IRestaurantOrder;
 }
 
-const FULFILLMENT_STEPS = ['Confirmed', 'Preparing', 'Delivered'] as const;
+const FULFILLMENT_STEPS = ['Confirmed', 'Preparing', 'Completed'] as const;
 
 const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
     modalOpen,
@@ -50,14 +57,6 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
     const statusMeta = getOrderStatusMeta(selectedOrder?.status);
     const totalUnits =
         selectedOrder?.orderedItems?.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) ?? 0;
-
-    const fullAddress = [
-        selectedOrder?.address?.address,
-        selectedOrder?.address?.city,
-        selectedOrder?.address?.country,
-    ]
-        .filter(Boolean)
-        .join(', ');
 
     const handleCopyOrderId = async (): Promise<void> => {
         if (!selectedOrder?._id) return;
@@ -226,8 +225,12 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
                                     )}
                                 </Avatar>
                                 <div>
-                                    <h3 className="text-sm font-bold text-slate-900">Customer & Delivery</h3>
-                                    <p className="text-[11px] text-slate-500">Recipient and drop location</p>
+                                    <h3 className="text-sm font-bold text-slate-900">
+                                        Customer &amp; Order Option
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        Customer contact, dining option &amp; payment mode
+                                    </p>
                                 </div>
                             </div>
 
@@ -257,15 +260,46 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
                                     />
                                     <span>{selectedOrder?.userDetails?.phone || 'Not provided'}</span>
                                 </div>
-                                <div className="flex items-start gap-2">
-                                    <LocationOnOutlinedIcon
+                                <div className="flex items-center gap-2">
+                                    <RestaurantOutlinedIcon
                                         sx={{ fontSize: 15 }}
-                                        className="text-slate-400 shrink-0 mt-0.5"
+                                        className="text-slate-400 shrink-0"
                                     />
-                                    <span className="leading-relaxed">
-                                        {fullAddress || 'Address not provided'}
+                                    <span className="font-semibold text-slate-900">
+                                        {formatOrderTypeLabel(selectedOrder?.orderType)}
                                     </span>
                                 </div>
+                                <div className="flex items-center gap-2">
+                                    <PaymentsOutlinedIcon
+                                        sx={{ fontSize: 15 }}
+                                        className="text-slate-400 shrink-0"
+                                    />
+                                    <span>
+                                        {formatPaymentModeLabel(selectedOrder?.paymentMethod)} &middot;{' '}
+                                        <span
+                                            className={`font-semibold ${
+                                                selectedOrder?.paymentStatus === 'paid' ||
+                                                selectedOrder?.paymentMethod !== 'cod'
+                                                    ? 'text-emerald-700'
+                                                    : 'text-amber-700'
+                                            }`}
+                                        >
+                                            {selectedOrder?.paymentStatus === 'paid'
+                                                ? 'Paid'
+                                                : selectedOrder?.paymentMethod === 'cod'
+                                                  ? 'Pending Cash Collection'
+                                                  : selectedOrder?.paymentStatus || 'Paid'}
+                                        </span>
+                                    </span>
+                                </div>
+                                {selectedOrder?.cashPayerContact && (
+                                    <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                                        <span>Collected contact:</span>
+                                        <span className="font-semibold text-slate-700">
+                                            {selectedOrder.cashPayerContact}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </section>
 

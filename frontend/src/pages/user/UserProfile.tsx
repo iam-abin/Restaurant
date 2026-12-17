@@ -170,7 +170,7 @@ const Profile: React.FC = () => {
         if (!validateProfileForm()) return;
         showConfirmation({
             title: 'Save profile changes?',
-            description: 'Your delivery address and contact info will be updated for future orders.',
+            description: 'Your contact details and address will be updated.',
             onAgree: updateProfileHandler,
             closeText: 'Cancel',
             okayText: 'Save Changes',
@@ -185,7 +185,7 @@ const Profile: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
                 <div>
                     <p className="text-xs font-semibold uppercase tracking-widest text-orange-600">
-                        Account &amp; Delivery
+                        Account &amp; Profile
                     </p>
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-1">
                         Your Profile
@@ -217,10 +217,10 @@ const Profile: React.FC = () => {
                 <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-950">
                     <WarningAmberOutlinedIcon className="text-amber-600 shrink-0 mt-0.5" fontSize="small" />
                     <div className="text-xs sm:text-sm">
-                        <p className="font-bold">Complete your delivery profile before ordering</p>
+                        <p className="font-bold">Complete your profile details</p>
                         <p className="text-amber-800 mt-0.5">
-                            Fill in your phone number and full street address so branches can fulfill and
-                            deliver your orders smoothly.
+                            Fill in your phone number and address details so branches can coordinate your
+                            Take-Home and Dine-In orders smoothly.
                         </p>
                     </div>
                 </div>
@@ -254,7 +254,7 @@ const Profile: React.FC = () => {
                             <div>
                                 <h3 className="text-base font-bold text-slate-900">Personal Details</h3>
                                 <p className="text-xs text-slate-500">
-                                    Used to identify your pickup &amp; delivery orders.
+                                    Used to identify your Take-Home &amp; Dine-In orders.
                                 </p>
                             </div>
                         </div>

@@ -3,9 +3,16 @@ import { Avatar, CircularProgress, MenuItem, Select } from '@mui/material';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import { IRestaurantOrder, OrderStatus } from '../../types';
 import { formatDateWithTime } from '../../utils';
-import ChipCustom, { formatInrCurrency, getOrderStatusMeta, getShortOrderId } from '../chip/OrderChip';
+import ChipCustom, {
+    formatInrCurrency,
+    formatOrderTypeLabel,
+    formatPaymentModeLabel,
+    getOrderStatusMeta,
+    getShortOrderId,
+} from '../chip/OrderChip';
 
 export const ORDER_TRANSITION_OPTIONS: OrderStatus[] = ['preparing', 'delivered'];
 export const NON_UPDATABLE_ORDER_STATUSES: OrderStatus[] = ['pending', 'failed', 'cancelled'];
@@ -13,15 +20,19 @@ export const NON_UPDATABLE_ORDER_STATUSES: OrderStatus[] = ['pending', 'failed',
 interface BranchOrderRowProps {
     order: IRestaurantOrder;
     isUpdating: boolean;
+    canCollectCash?: boolean;
     onStatusChange: (orderId: string, newStatus: string) => void;
     onViewDetails: (order: IRestaurantOrder) => void;
+    onCollectCash?: (order: IRestaurantOrder) => void;
 }
 
 const BranchOrderRow: React.FC<BranchOrderRowProps> = ({
     order,
     isUpdating,
+    canCollectCash = false,
     onStatusChange,
     onViewDetails,
+    onCollectCash,
 }) => {
     const items = order.orderedItems ?? [];
     const totalUnits = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -95,7 +106,21 @@ const BranchOrderRow: React.FC<BranchOrderRowProps> = ({
 
             <td className="py-4 px-5 whitespace-nowrap">
                 <p className="font-extrabold text-slate-900">{formatInrCurrency(order.totalAmount)}</p>
-                <p className="text-[11px] text-slate-500">{order.address?.city || 'Delivery'}</p>
+                <p className="text-[11px] text-slate-500">
+                    {formatOrderTypeLabel(order.orderType)} &middot;{' '}
+                    {formatPaymentModeLabel(order.paymentMethod)}
+                </p>
+                {order.paymentMethod === 'cod' && (
+                    <span
+                        className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                            order.paymentStatus === 'paid'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}
+                    >
+                        {order.paymentStatus === 'paid' ? 'Cash Paid' : 'Collect at Counter'}
+                    </span>
+                )}
             </td>
 
             <td className="py-4 px-5">
@@ -131,14 +156,30 @@ const BranchOrderRow: React.FC<BranchOrderRowProps> = ({
             </td>
 
             <td className="py-4 px-5 text-right whitespace-nowrap">
-                <button
-                    type="button"
-                    onClick={() => onViewDetails(order)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                    <VisibilityOutlinedIcon sx={{ fontSize: 15 }} />
-                    View Details
-                </button>
+                <div className="inline-flex items-center justify-end gap-2">
+                    {canCollectCash &&
+                        onCollectCash &&
+                        order.paymentMethod === 'cod' &&
+                        order.paymentStatus !== 'paid' &&
+                        !isNonUpdatable && (
+                            <button
+                                type="button"
+                                onClick={() => onCollectCash(order)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                                <PaymentsOutlinedIcon sx={{ fontSize: 15 }} />
+                                Collect Cash
+                            </button>
+                        )}
+                    <button
+                        type="button"
+                        onClick={() => onViewDetails(order)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                        <VisibilityOutlinedIcon sx={{ fontSize: 15 }} />
+                        View Details
+                    </button>
+                </div>
             </td>
         </tr>
     );

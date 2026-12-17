@@ -23,12 +23,17 @@
 
 /* Global Dark Mode surface, text, border, and form adaptations */
 html.dark .bg-white,
+html.dark .bg-white\/70,
+html.dark .bg-white\/80,
 html.dark .bg-white\/85,
-html.dark .bg-white\/90 {
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
     background-color: #0f172a;
 }
 
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/30,
+html.dark .bg-slate-50\/40,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/70,
@@ -133,6 +138,13 @@ html.dark .bg-indigo-50\/80 {
 }
 
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/30,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/90,
 html.dark .bg-emerald-100 {
     background-color: rgba(16, 185, 129, 0.16);
 }
@@ -272,9 +284,13 @@ html.dark .hover\:text-gray-700:hover {
     color: #e2e8f0;
 }
 
-html.dark input:not([type='checkbox']):not([type='radio']):not([type='file']),
-html.dark select,
-html.dark textarea {
+html.dark
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.theme-exempt):not(
+        .theme-exempt *
+    ),
+html.dark select:not(.theme-exempt):not(.theme-exempt *),
+html.dark textarea:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: #0b1120;
     color: #f1f5f9;
 }
 
@@ -390,6 +406,8 @@ html[data-theme='glassmorphism'] .bg-slate-950 {
 }
 
 html[data-theme]:not([data-theme='default']) .bg-slate-50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/30:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/40:not(.theme-exempt):not(.theme-exempt *),
 html[data-theme]:not([data-theme='default']) .bg-slate-50\/50:not(.theme-exempt):not(.theme-exempt *),
 html[data-theme]:not([data-theme='default']) .bg-slate-50\/60:not(.theme-exempt):not(.theme-exempt *),
 html[data-theme]:not([data-theme='default']) .bg-slate-50\/70:not(.theme-exempt):not(.theme-exempt *),
@@ -397,6 +415,22 @@ html[data-theme]:not([data-theme='default']) .bg-slate-50\/80:not(.theme-exempt)
 html[data-theme]:not([data-theme='default']) .bg-slate-50\/90:not(.theme-exempt):not(.theme-exempt *),
 html[data-theme]:not([data-theme='default']) .bg-gray-50:not(.theme-exempt):not(.theme-exempt *) {
     background-color: var(--app-canvas) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-emerald-50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-emerald-50\/40:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-emerald-50\/70:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html[data-theme]:not([data-theme='default'])
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.theme-exempt):not(
+        .theme-exempt *
+    ),
+html[data-theme]:not([data-theme='default']) select:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) textarea:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-canvas) !important;
+    color: var(--app-text-primary);
 }
 
 html[data-theme='glassmorphism'] .min-h-screen.bg-slate-50,

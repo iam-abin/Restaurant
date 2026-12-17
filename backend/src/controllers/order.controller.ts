@@ -8,6 +8,7 @@ import {
     OrderId,
     Orders,
     OrderStatus,
+    OrderType,
     Pagination,
     PaymentMethodType,
     RestaurantId,
@@ -22,7 +23,10 @@ export class OrderController {
     public addOrder = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
 
-        const checkoutSessionData = req.body as RestaurantId & { paymentMethod?: PaymentMethodType };
+        const checkoutSessionData = req.body as RestaurantId & {
+            paymentMethod?: PaymentMethodType;
+            orderType?: OrderType;
+        };
         const frontendOrigin = req.get('origin');
         const order = await this.orderService.createOrder(userId, {
             ...checkoutSessionData,
@@ -79,6 +83,35 @@ export class OrderController {
         );
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Order status updated successfully', order),
+        );
+    };
+
+    public getPendingCashOrders = async (req: Request, res: Response): Promise<void> => {
+        const { userId } = req.currentUser as IJwtPayload;
+        const { restaurantId } = req.params as RestaurantId;
+        const { contact } = req.query as { contact: string };
+        const orders = await this.orderService.getPendingCashOrders(restaurantId, contact, userId);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Pending cash orders fetched successfully', orders),
+        );
+    };
+
+    public collectCashPayment = async (req: Request, res: Response): Promise<void> => {
+        const { userId } = req.currentUser as IJwtPayload;
+        const { orderId } = req.params as OrderId;
+        const { customerContact } = req.body as { customerContact: string };
+        const order = await this.orderService.collectCashPayment(orderId, customerContact, userId);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Cash payment recorded successfully', order),
+        );
+    };
+
+    public createCashOrder = async (req: Request, res: Response): Promise<void> => {
+        const { userId } = req.currentUser as IJwtPayload;
+        const { restaurantId } = req.params as RestaurantId;
+        const order = await this.orderService.createCashOrder(restaurantId, userId, req.body);
+        res.status(HTTP_STATUS_CODE.CREATED).json(
+            createSuccessResponse('Cash order created successfully', order),
         );
     };
 }

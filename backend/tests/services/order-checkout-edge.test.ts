@@ -171,6 +171,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_open_1',
             orderId: 'order-existing',
             paymentMethod: 'stripe',
+            orderType: 'take_home',
         });
         expect(orderRepository.createOrder).not.toHaveBeenCalled();
 

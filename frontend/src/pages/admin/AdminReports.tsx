@@ -181,15 +181,15 @@ const AdminReports: React.FC = () => {
                   accent: 'bg-emerald-50 text-emerald-700 border-emerald-200',
               },
               {
-                  label: 'Stripe Payments',
+                  label: 'Online (Stripe)',
                   value: formatInrCurrency(report.summary.stripeRevenue),
                   sub: `${report.summary.stripeOrders} online orders`,
                   accent: 'bg-sky-50 text-sky-700 border-sky-200',
               },
               {
-                  label: 'Cash on Delivery',
+                  label: 'Cash Payments',
                   value: formatInrCurrency(report.summary.codRevenue),
-                  sub: `${report.summary.codOrders} COD orders`,
+                  sub: `${report.summary.codOrders} cash orders`,
                   accent: 'bg-amber-50 text-amber-800 border-amber-200',
               },
               {

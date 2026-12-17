@@ -13,6 +13,8 @@ export enum OrderStatus {
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'expired';
 
+export type OrderType = 'take_home' | 'dine_in';
+
 export type Status = {
     status: OrderStatus;
 };
@@ -29,10 +31,17 @@ export interface IOrderSnapshotItem {
     imageUrl?: string;
 }
 
+export interface ICustomerOrderDetails {
+    name: string;
+    email?: string;
+    phone?: string;
+}
+
 export interface IOrder {
-    userId: string;
+    userId?: string;
     restaurantId: string;
-    addressId: string;
+    addressId?: string;
+    orderType?: OrderType;
     totalAmount: number;
     status: OrderStatus;
     paymentMethod?: PaymentMethodType;
@@ -40,6 +49,9 @@ export interface IOrder {
     stripeSessionId?: string;
     stripePaymentIntentId?: string;
     paidAt?: Date;
+    cashCollectedBy?: string;
+    cashPayerContact?: string;
+    customerDetails?: ICustomerOrderDetails;
     items?: IOrderSnapshotItem[];
 }
 
@@ -49,7 +61,7 @@ export type Orders = {
 };
 
 export interface IOrderedItem {
-    userId: string;
+    userId?: string;
     orderId: string;
     restaurantId: string;
     menuItemId: string;

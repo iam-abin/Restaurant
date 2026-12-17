@@ -75,6 +75,22 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
         noun: 'device session for user',
     },
     {
+        method: 'PATCH',
+        pattern: /^\/order\/restaurant\/([^/]+)\/collect-cash$/,
+        actionType: 'CASH_PAYMENT_COLLECTED',
+        resource: 'order',
+        verb: 'Collected cash payment for',
+        noun: 'customer order',
+    },
+    {
+        method: 'POST',
+        pattern: /^\/order\/restaurant\/([^/]+)\/cash-order$/,
+        actionType: 'CASH_ORDER_CREATED',
+        resource: 'order',
+        verb: 'Created counter cash',
+        noun: 'order',
+    },
+    {
         method: 'POST',
         pattern: /^\/blogs\/admin$/,
         actionType: 'BLOG_CREATED',

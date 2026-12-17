@@ -37,7 +37,7 @@ describe('Backend Helpers (feature-settings, order-payment, event-log)', () => {
         expect(resolved.effectiveFeatures.ratingsEnabled).toBe(false);
 
         expect(() => assertCheckoutAndPaymentAllowed(resolved.effectiveFeatures, 'cod')).toThrow(
-            /Cash on Delivery is currently disabled/i,
+            /Cash payment is currently disabled/i,
         );
         expect(() =>
             assertCheckoutAndPaymentAllowed(

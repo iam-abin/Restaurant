@@ -48,6 +48,7 @@ export const getOrderEmailQueue = (): Queue<IOrderReceiptEmailJobData> => {
 export const enqueueOrderReceiptEmail = async (
     payload: IOrderReceiptEmailJobData,
     queueOverride?: Pick<Queue<IOrderReceiptEmailJobData>, 'add'>,
+    jobIdOverride?: string,
 ): Promise<boolean> => {
     if (
         !queueOverride &&
@@ -73,7 +74,7 @@ export const enqueueOrderReceiptEmail = async (
         }
 
         await queue.add(ORDER_RECEIPT_EMAIL_JOB, payload, {
-            jobId: `order-receipt-${payload.orderId}`,
+            jobId: jobIdOverride || `order-receipt-${payload.orderId}`,
         });
         return true;
     } catch (error: unknown) {

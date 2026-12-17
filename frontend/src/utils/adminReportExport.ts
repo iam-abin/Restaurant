@@ -49,8 +49,8 @@ export const downloadAdminReportCsv = (report: IAdminReportResponse, customBaseN
     pushRow(['Cancelled / Failed Orders', report.summary.cancelledOrFailedOrders]);
     pushRow(['Online (Stripe) Orders', report.summary.stripeOrders]);
     pushRow(['Online (Stripe) Revenue (INR)', report.summary.stripeRevenue.toFixed(2)]);
-    pushRow(['Cash on Delivery Orders', report.summary.codOrders]);
-    pushRow(['Cash on Delivery Revenue (INR)', report.summary.codRevenue.toFixed(2)]);
+    pushRow(['Cash Orders', report.summary.codOrders]);
+    pushRow(['Cash Revenue (INR)', report.summary.codRevenue.toFixed(2)]);
     pushRow(['New Customers', report.summary.newCustomers]);
     pushRow(['New Branches', report.summary.newBranches]);
     lines.push('');
@@ -59,9 +59,9 @@ export const downloadAdminReportCsv = (report: IAdminReportResponse, customBaseN
     pushRow([
         'Branch Name',
         'Paid Orders',
-        'Delivered',
+        'Completed',
         'Stripe Revenue (INR)',
-        'COD Revenue (INR)',
+        'Cash Revenue (INR)',
         'Total Revenue (INR)',
     ]);
     report.branchBreakdown.forEach((b) =>

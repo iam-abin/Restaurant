@@ -8,7 +8,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import {
@@ -18,7 +18,7 @@ import {
     removeCartItems,
 } from '../../redux/thunk/cartThunk';
 import { getPublicBranchFeaturesApi } from '../../api/apiMethods/featureSettings';
-import { IAddress, IBranchFeatureSettings, ICart, IUser, UserRole } from '../../types';
+import { IBranchFeatureSettings, ICart, IUser, UserRole } from '../../types';
 import CheckoutReviewModal from '../../components/modal/CheckoutReviewModal';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
 import ApiErrorState from '../../components/common/ApiErrorState';
@@ -30,7 +30,6 @@ import { DEFAULT_LIMIT_VALUE } from '../../constants';
 const Cart: React.FC = () => {
     const [isModalOpen, setModalOpen] = useState(false);
     const { cartData, cartSummary, status, error } = useAppSelector((store) => store.cartReducer);
-    const { myProfile } = useAppSelector((store) => store.profileReducer);
     const authData: IUser | null = useAppSelector((state) => state.authReducer.authData);
     const dispatch = useAppDispatch();
     const { restaurantId } = useParams();
@@ -135,11 +134,6 @@ const Cart: React.FC = () => {
         : false;
     const isStripeOnlyMinBlocked =
         totals.payableTotal < 0.5 && Boolean(branchFeatures ? !branchFeatures.paymentMethods.cod : true);
-
-    const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
-    const formattedAddress = [savedAddress?.address, savedAddress?.city, savedAddress?.country]
-        .filter(Boolean)
-        .join(', ');
 
     if (status === 'loading' && cartData.length === 0) {
         return <CartSkeleton />;
@@ -395,22 +389,15 @@ const Cart: React.FC = () => {
                                 </span>
                             </div>
 
-                            {/* Delivery Snapshot */}
+                            {/* Order Options Note */}
                             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1 font-bold text-slate-700">
-                                        <LocationOnOutlinedIcon sx={{ fontSize: 14 }} />
-                                        Delivery Address
-                                    </span>
-                                    <Link
-                                        to="/profile"
-                                        className="font-semibold text-orange-600 hover:underline"
-                                    >
-                                        Edit
-                                    </Link>
-                                </div>
+                                <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                                    <RestaurantOutlinedIcon sx={{ fontSize: 14 }} />
+                                    Take-Home &amp; Dine-In Available
+                                </span>
                                 <p className="text-slate-600 leading-relaxed">
-                                    {formattedAddress || 'No saved address yet — add it before payment.'}
+                                    Select Take-Home or Dine-In and pay with Cash or Online (Stripe) at
+                                    checkout.
                                 </p>
                             </div>
 
@@ -441,7 +428,7 @@ const Cart: React.FC = () => {
                             <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                                 <VerifiedUserOutlinedIcon sx={{ fontSize: 14 }} />
                                 {branchFeatures?.paymentMethods.cod
-                                    ? 'Online (Stripe) or Cash on Delivery'
+                                    ? 'Online (Stripe) or Cash'
                                     : 'Encrypted payment powered by Stripe'}
                             </p>
                         </div>

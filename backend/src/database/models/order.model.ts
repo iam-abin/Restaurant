@@ -1,17 +1,26 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
-import { IOrder, IOrderSnapshotItem, OrderStatus, PaymentMethodType, PaymentStatus } from '../../types';
+import {
+    IOrder,
+    IOrderSnapshotItem,
+    OrderStatus,
+    OrderType,
+    PaymentMethodType,
+    PaymentStatus,
+} from '../../types';
 import { omitDocFields } from '../../utils';
 import { IUserDocument } from './user.model';
 import { IRestaurantDocument } from './restaurant.model';
 
 export interface IOrderDocument
     extends Document,
-        Omit<IOrder, 'userId' | 'restaurantId' | 'cartId' | 'addressId' | 'items'> {
+        Omit<IOrder, 'userId' | 'restaurantId' | 'cartId' | 'addressId' | 'cashCollectedBy' | 'items'> {
     _id: Types.ObjectId;
-    userId: Types.ObjectId | IUserDocument;
+    userId?: Types.ObjectId | IUserDocument;
     restaurantId: Types.ObjectId | IRestaurantDocument;
-    addressId: Types.ObjectId;
+    addressId?: Types.ObjectId;
+    orderType: OrderType;
     paymentMethod: PaymentMethodType;
+    cashCollectedBy?: Types.ObjectId;
     paymentStatus: PaymentStatus;
     stripeSessionId?: string;
     stripePaymentIntentId?: string;
@@ -32,12 +41,21 @@ const orderSnapshotItemSchema = new Schema<IOrderSnapshotItem>(
     { _id: false },
 );
 
+const customerDetailsSchema = new Schema(
+    {
+        name: { type: String, required: true, trim: true },
+        email: { type: String, trim: true, lowercase: true, required: false },
+        phone: { type: String, trim: true, required: false },
+    },
+    { _id: false },
+);
+
 const orderSchema = new Schema<IOrderDocument>(
     {
         userId: {
             type: Schema.Types.ObjectId,
             ref: 'User',
-            required: true,
+            required: false,
             index: true,
         },
         restaurantId: {
@@ -49,7 +67,14 @@ const orderSchema = new Schema<IOrderDocument>(
         addressId: {
             type: Schema.Types.ObjectId,
             ref: 'Address',
+            required: false,
+        },
+        orderType: {
+            type: String,
             required: true,
+            default: 'take_home',
+            enum: ['take_home', 'dine_in'],
+            index: true,
         },
         totalAmount: {
             type: Number,
@@ -94,6 +119,20 @@ const orderSchema = new Schema<IOrderDocument>(
         },
         paidAt: {
             type: Date,
+            required: false,
+        },
+        cashCollectedBy: {
+            type: Schema.Types.ObjectId,
+            ref: 'CompanyUser',
+            required: false,
+        },
+        cashPayerContact: {
+            type: String,
+            trim: true,
+            required: false,
+        },
+        customerDetails: {
+            type: customerDetailsSchema,
             required: false,
         },
         items: {

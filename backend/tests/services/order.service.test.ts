@@ -213,6 +213,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_abc123456',
             orderId: 'order-123',
             paymentMethod: 'stripe',
+            orderType: 'take_home',
         });
 
         const sessionArgs = (stripeInstance.checkout.sessions.create as jest.Mock).mock.calls[0][0];
@@ -455,16 +456,12 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
                 },
             },
         ]);
-        addressRepository.findAddressByUserId.mockResolvedValue({
-            _id: 'addr-1',
-            address: '42 MG Road',
-            city: 'Bengaluru',
-            country: 'India',
-        });
+        addressRepository.findAddressByUserId.mockResolvedValue(null);
         orderRepository.createOrder.mockResolvedValue({
             _id: 'order-cod-1',
             userId: 'user-1',
             restaurantId: 'rest-1',
+            orderType: 'dine_in',
             totalAmount: 500,
             status: OrderStatus.CONFIRMED,
             paymentMethod: 'cod',
@@ -475,16 +472,21 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         const result = await service.createOrder('user-1', {
             restaurantId: 'rest-1',
             paymentMethod: 'cod',
+            orderType: 'dine_in',
         });
 
-        expect(result).toEqual({ orderId: 'order-cod-1', paymentMethod: 'cod' });
+        expect(result).toEqual({
+            orderId: 'order-cod-1',
+            paymentMethod: 'cod',
+            orderType: 'dine_in',
+        });
         expect(enqueueSpy).toHaveBeenCalledTimes(1);
         expect(enqueueSpy).toHaveBeenCalledWith({
             orderId: 'order-cod-1',
             customerName: 'Abin Varghese',
             recipientEmail: 'abin@example.com',
             branchName: 'Restro Flagship',
-            deliveryAddress: '42 MG Road, Bengaluru, India',
+            orderType: 'dine_in',
             paymentMethod: 'cod',
             paymentStatus: 'pending',
             totalAmount: 500,

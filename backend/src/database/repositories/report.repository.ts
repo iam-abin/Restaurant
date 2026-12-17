@@ -167,7 +167,9 @@ export class ReportRepository {
                 { $sort: { revenue: -1, ordersCount: -1 } },
             ]),
             OrderModel.find({ createdAt: createdAtFilter })
-                .select('userId restaurantId totalAmount status paymentMethod paymentStatus createdAt')
+                .select(
+                    'userId customerDetails restaurantId totalAmount status paymentMethod paymentStatus createdAt',
+                )
                 .populate('userId', 'name email')
                 .populate('restaurantId', 'name')
                 .sort({ createdAt: -1 })
@@ -182,13 +184,15 @@ export class ReportRepository {
 
         const orders: IReportOrderRow[] = rawOrders.map((doc) => {
             const customer = doc.userId as unknown as { name?: string; email?: string } | null;
+            const walkIn = (doc as unknown as { customerDetails?: { name?: string; email?: string } })
+                .customerDetails;
             const branch = doc.restaurantId as unknown as { name?: string } | null;
             const createdAtDate = (doc as unknown as { createdAt?: Date }).createdAt;
             return {
                 orderId: doc._id.toString(),
                 createdAt: createdAtDate ? new Date(createdAtDate).toISOString() : '',
-                customerName: customer?.name || 'Customer',
-                customerEmail: customer?.email || '',
+                customerName: walkIn?.name || customer?.name || 'Customer',
+                customerEmail: walkIn?.email || customer?.email || '',
                 branchName: branch?.name || 'Unknown Branch',
                 paymentMethod: doc.paymentMethod === 'cod' ? 'cod' : 'stripe',
                 paymentStatus: doc.paymentStatus || 'pending',

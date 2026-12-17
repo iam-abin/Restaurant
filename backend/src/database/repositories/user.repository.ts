@@ -19,6 +19,34 @@ export class UserRepository {
             .lean<IUser>();
     };
 
+    findCustomersByContact = async (contact: string): Promise<IUserDocument[]> => {
+        const trimmed = contact.trim();
+        if (!trimmed) return [];
+
+        const digits = trimmed.replace(/\D/g, '');
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+            return await UserModel.find({ email: trimmed.toLowerCase() })
+                .select([...this.excludedFields, '-password'])
+                .lean();
+        }
+
+        if (digits.length >= 7 && digits.length <= 15) {
+            const phoneCandidates = Array.from(
+                new Set(
+                    [Number(digits), digits.length > 10 ? Number(digits.slice(-10)) : NaN].filter((n) =>
+                        Number.isFinite(n),
+                    ),
+                ),
+            );
+            if (phoneCandidates.length === 0) return [];
+            return await UserModel.find({ phone: { $in: phoneCandidates } })
+                .select([...this.excludedFields, '-password'])
+                .lean();
+        }
+
+        return [];
+    };
+
     findUserById = async (userId: string, session?: ClientSession | null): Promise<IUserDocument | null> => {
         return await UserModel.findById(userId)
             .session(session!)

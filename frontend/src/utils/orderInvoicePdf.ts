@@ -2,7 +2,11 @@ import autoTable from 'jspdf-autotable';
 import 'jspdf';
 import { IRestaurantOrder } from '../types';
 import { generatePdf } from './pdf';
-import { formatInrCurrency } from '../components/chip/OrderChip';
+import {
+    formatInrCurrency,
+    formatOrderTypeLabel,
+    formatPaymentModeLabel,
+} from '../components/chip/OrderChip';
 
 declare module 'jspdf' {
     interface jsPDF {
@@ -21,15 +25,12 @@ export const downloadOrderInvoicePdf = (order: IRestaurantOrder): void => {
         item.price * item.quantity,
     ]);
 
-    const fullAddress = [order.address?.address, order.address?.city, order.address?.country]
-        .filter(Boolean)
-        .join(', ');
-
     const customerInfo = {
         Name: order.userDetails?.name,
         Email: order.userDetails?.email,
         Phone: order.userDetails?.phone,
-        Address: fullAddress,
+        'Order Option': formatOrderTypeLabel(order.orderType),
+        'Payment Mode': formatPaymentModeLabel(order.paymentMethod),
     };
 
     const restaurantInfo = {

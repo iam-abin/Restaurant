@@ -41,6 +41,32 @@ const orderSlice = createSlice({
                 });
             }
         },
+
+        markOrderCashCollected: (state, action) => {
+            const { orderId, paidAt, cashPayerContact } = action.payload;
+            if (state.restaurantOrdersList) {
+                state.restaurantOrdersList = state.restaurantOrdersList.map((order) => {
+                    if (order._id === orderId) {
+                        return {
+                            ...order,
+                            paymentStatus: 'paid',
+                            paidAt,
+                            cashPayerContact,
+                        };
+                    }
+                    return order;
+                });
+            }
+        },
+
+        prependRestaurantOrder: (state, action) => {
+            const created = action.payload as IRestaurantOrder;
+            if (!created?._id) return;
+            state.restaurantOrdersList = [
+                created,
+                ...(state.restaurantOrdersList ?? []).filter((o) => o._id !== created._id),
+            ];
+        },
     },
     extraReducers: (builder) => {
         addAsyncThunkCases(
@@ -57,5 +83,10 @@ const orderSlice = createSlice({
     },
 });
 
-export const { clearRestaurantOrdersList, updateOrderStatus } = orderSlice.actions;
+export const {
+    clearRestaurantOrdersList,
+    updateOrderStatus,
+    markOrderCashCollected,
+    prependRestaurantOrder,
+} = orderSlice.actions;
 export default orderSlice.reducer;
