@@ -1,76 +1,191 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-
-export type ThemeMode = 'light' | 'dark';
+import {
+    isThemePresetId,
+    IThemePalette,
+    ResolvedColorScheme,
+    resolveThemePalette,
+    THEME_PRESET_MAP,
+    ThemeMode,
+    ThemePresetId,
+} from '../constants';
 
 const THEME_STORAGE_KEY = 'restro-theme';
+const THEME_PRESET_STORAGE_KEY = 'restro-theme-preset';
 
 interface ThemeContextValue {
     mode: ThemeMode;
+    resolvedScheme: ResolvedColorScheme;
+    systemScheme: ResolvedColorScheme;
+    preset: ThemePresetId;
+    activePalette: IThemePalette;
     isDark: boolean;
     toggleTheme: () => void;
     setMode: (mode: ThemeMode) => void;
+    setPreset: (preset: ThemePresetId) => void;
+    resetTheme: () => void;
 }
 
 const ThemeModeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-const applyThemeToDocument = (mode: ThemeMode): void => {
-    if (typeof document === 'undefined') return;
-    const root = document.documentElement;
-    root.classList.toggle('dark', mode === 'dark');
-    root.style.colorScheme = mode;
+const detectSystemScheme = (): ResolvedColorScheme => {
+    if (typeof window === 'undefined' || !window.matchMedia) return 'light';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
-const getInitialThemeMode = (): ThemeMode => {
-    if (typeof window === 'undefined') return 'light';
+const getInitialMode = (): ThemeMode => {
+    if (typeof window === 'undefined') return 'system';
     try {
         const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-        if (stored === 'dark' || stored === 'light') {
-            applyThemeToDocument(stored);
+        if (stored === 'light' || stored === 'dark' || stored === 'system') {
             return stored;
         }
-        const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-        const resolved: ThemeMode = prefersDark ? 'dark' : 'light';
-        applyThemeToDocument(resolved);
-        return resolved;
+        return 'system';
     } catch {
-        return 'light';
+        return 'system';
     }
 };
 
+const getInitialPreset = (): ThemePresetId => {
+    if (typeof window === 'undefined') return 'default';
+    try {
+        const stored = window.localStorage.getItem(THEME_PRESET_STORAGE_KEY);
+        return isThemePresetId(stored) ? stored : 'default';
+    } catch {
+        return 'default';
+    }
+};
+
+const resolveEffectiveScheme = (
+    mode: ThemeMode,
+    systemScheme: ResolvedColorScheme,
+    preset: ThemePresetId,
+): ResolvedColorScheme => {
+    const presetPolarity = THEME_PRESET_MAP[preset]?.polarity ?? 'adaptive';
+    if (presetPolarity === 'dark') return 'dark';
+    if (presetPolarity === 'light') return 'light';
+    return mode === 'system' ? systemScheme : mode;
+};
+
+const applyThemeToDocument = (
+    scheme: ResolvedColorScheme,
+    preset: ThemePresetId,
+    palette: IThemePalette,
+): void => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.classList.toggle('dark', scheme === 'dark');
+    root.dataset.theme = preset;
+    root.style.colorScheme = scheme;
+
+    root.style.setProperty('--app-canvas', palette.canvas);
+    root.style.setProperty('--app-canvas-bg', palette.canvasBackground || palette.canvas);
+    root.style.setProperty('--app-surface', palette.surface);
+    root.style.setProperty('--app-surface-muted', palette.surfaceMuted);
+    root.style.setProperty('--app-sidebar', palette.sidebar);
+    root.style.setProperty('--app-text-primary', palette.textPrimary);
+    root.style.setProperty('--app-text-secondary', palette.textSecondary);
+    root.style.setProperty('--app-accent', palette.accent);
+    root.style.setProperty('--app-accent-contrast', palette.accentContrast);
+    root.style.setProperty('--app-accent-secondary', palette.accentSecondary);
+    root.style.setProperty('--app-border', palette.border);
+    root.style.setProperty('--app-surface-blur', palette.blurPx ? `${palette.blurPx}px` : '0px');
+    root.style.setProperty('--app-glow', palette.glowShadow || 'none');
+};
+
 export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [mode, setModeState] = useState<ThemeMode>(getInitialThemeMode);
+    const [systemScheme, setSystemScheme] = useState<ResolvedColorScheme>(detectSystemScheme);
+    const [mode, setModeState] = useState<ThemeMode>(getInitialMode);
+    const [preset, setPresetState] = useState<ThemePresetId>(getInitialPreset);
 
     useEffect(() => {
-        applyThemeToDocument(mode);
+        if (typeof window === 'undefined' || !window.matchMedia) return;
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const handleChange = (event: MediaQueryListEvent) => {
+            setSystemScheme(event.matches ? 'dark' : 'light');
+        };
+        mediaQuery.addEventListener('change', handleChange);
+        return () => mediaQuery.removeEventListener('change', handleChange);
+    }, []);
+
+    const resolvedScheme = useMemo(
+        () => resolveEffectiveScheme(mode, systemScheme, preset),
+        [mode, systemScheme, preset],
+    );
+
+    const activePalette = useMemo(
+        () => resolveThemePalette(preset, resolvedScheme),
+        [preset, resolvedScheme],
+    );
+
+    useEffect(() => {
+        applyThemeToDocument(resolvedScheme, preset, activePalette);
         try {
             window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+            window.localStorage.setItem(THEME_PRESET_STORAGE_KEY, preset);
         } catch {
             // Ignore storage access errors
         }
-    }, [mode]);
+    }, [mode, preset, resolvedScheme, activePalette]);
+
+    const setMode = useCallback(
+        (nextMode: ThemeMode) => {
+            const targetScheme: ResolvedColorScheme = nextMode === 'system' ? systemScheme : nextMode;
+            const currentPolarity = THEME_PRESET_MAP[preset]?.polarity ?? 'adaptive';
+            if (currentPolarity !== 'adaptive' && currentPolarity !== targetScheme) {
+                setPresetState('default');
+            }
+            setModeState(nextMode);
+        },
+        [preset, systemScheme],
+    );
+
+    const setPreset = useCallback((nextPreset: ThemePresetId) => {
+        const def = THEME_PRESET_MAP[nextPreset] ?? THEME_PRESET_MAP.default;
+        setPresetState(nextPreset);
+        if (def.polarity === 'dark') {
+            setModeState('dark');
+        } else if (def.polarity === 'light') {
+            setModeState('light');
+        }
+    }, []);
+
+    const toggleTheme = useCallback(() => {
+        const targetMode: ThemeMode = resolvedScheme === 'dark' ? 'light' : 'dark';
+        setMode(targetMode);
+    }, [resolvedScheme, setMode]);
+
+    const resetTheme = useCallback(() => {
+        setPresetState('default');
+        setModeState('system');
+    }, []);
 
     const muiTheme = useMemo(
         () =>
             createTheme({
                 palette: {
-                    mode,
+                    mode: resolvedScheme,
                     primary: {
-                        main: mode === 'dark' ? '#818cf8' : '#4f46e5',
+                        main: activePalette.accent,
+                        contrastText: activePalette.accentContrast,
                     },
-                    ...(mode === 'dark'
-                        ? {
-                              background: {
-                                  default: '#020617',
-                                  paper: '#0f172a',
-                              },
-                              text: {
-                                  primary: '#f1f5f9',
-                                  secondary: '#94a3b8',
-                              },
-                              divider: 'rgba(148, 163, 184, 0.16)',
-                          }
-                        : {}),
+                    secondary: {
+                        main: activePalette.accentSecondary,
+                    },
+                    background: {
+                        default: activePalette.canvas,
+                        paper:
+                            preset === 'glassmorphism'
+                                ? resolvedScheme === 'dark'
+                                    ? '#0f172a'
+                                    : '#ffffff'
+                                : activePalette.surface,
+                    },
+                    text: {
+                        primary: activePalette.textPrimary,
+                        secondary: activePalette.textSecondary,
+                    },
+                    divider: activePalette.border,
                 },
                 components: {
                     MuiPaper: {
@@ -79,24 +194,40 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                                 theme.palette.mode === 'dark'
                                     ? {
                                           backgroundImage: 'none',
-                                          borderColor: 'rgba(148, 163, 184, 0.16)',
+                                          borderColor: activePalette.border,
                                       }
                                     : {},
                         },
                     },
                 },
             }),
-        [mode],
+        [resolvedScheme, activePalette, preset],
     );
 
     const value = useMemo<ThemeContextValue>(
         () => ({
             mode,
-            isDark: mode === 'dark',
-            toggleTheme: () => setModeState((prev) => (prev === 'dark' ? 'light' : 'dark')),
-            setMode: (nextMode: ThemeMode) => setModeState(nextMode),
+            resolvedScheme,
+            systemScheme,
+            preset,
+            activePalette,
+            isDark: resolvedScheme === 'dark',
+            toggleTheme,
+            setMode,
+            setPreset,
+            resetTheme,
         }),
-        [mode],
+        [
+            mode,
+            resolvedScheme,
+            systemScheme,
+            preset,
+            activePalette,
+            toggleTheme,
+            setMode,
+            setPreset,
+            resetTheme,
+        ],
     );
 
     return (

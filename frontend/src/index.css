@@ -13,6 +13,12 @@
         background-color: #020617;
         color: #f1f5f9;
     }
+
+    html[data-theme]:not([data-theme='default']) body {
+        background: var(--app-canvas-bg, var(--app-canvas));
+        background-attachment: fixed;
+        color: var(--app-text-primary);
+    }
 }
 
 /* Global Dark Mode surface, text, border, and form adaptations */
@@ -350,4 +356,106 @@ aside *::-webkit-scrollbar-thumb:active,
     .bg-slate-900 * {
         scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     }
+}
+
+/* Preset Theme Layer (OLED, Midnight, Nord, Dracula, Cyberpunk, Glassmorphism, Aurora, Mocha, Monochrome) */
+html[data-theme]:not([data-theme='default']) .bg-white:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-white\/85:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-white\/90:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-surface) !important;
+    border-color: var(--app-border);
+    box-shadow: var(--app-glow);
+}
+
+html[data-theme='glassmorphism'] .bg-white:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] .bg-white\/85:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] .bg-white\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] header,
+html[data-theme='glassmorphism'] .bg-slate-950 {
+    backdrop-filter: blur(var(--app-surface-blur, 14px));
+    -webkit-backdrop-filter: blur(var(--app-surface-blur, 14px));
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/60:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-50:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-canvas) !important;
+}
+
+html[data-theme='glassmorphism'] .min-h-screen.bg-slate-50,
+html[data-theme='aurora'] .min-h-screen.bg-slate-50,
+html[data-theme='cyberpunk'] .min-h-screen.bg-slate-50 {
+    background: var(--app-canvas-bg) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-200:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-surface-muted) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-950 {
+    background-color: var(--app-sidebar) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .text-slate-950:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-900:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-800:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-700:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-900:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-800:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-700:not(.theme-exempt):not(.theme-exempt *) {
+    color: var(--app-text-primary);
+}
+
+html[data-theme]:not([data-theme='default']) .text-slate-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-500:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-500:not(.theme-exempt):not(.theme-exempt *) {
+    color: var(--app-text-secondary);
+}
+
+html[data-theme]:not([data-theme='default']) .border-slate-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-300:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-800\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-gray-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-gray-300:not(.theme-exempt):not(.theme-exempt *) {
+    border-color: var(--app-border) !important;
+}
+
+html[data-theme]:not([data-theme='default']) button.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) a.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) button.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) a.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-accent) !important;
+    color: var(--app-accent-contrast) !important;
+}
+
+html[data-theme]:not([data-theme='default'])
+    button.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default']) a.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    button.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default']) a.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *):hover {
+    filter: brightness(1.08);
+}
+
+/* Keep interactive preview screen strictly isolated from global data-theme overrides */
+.theme-preview-screen,
+.theme-preview-screen * {
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
 }
