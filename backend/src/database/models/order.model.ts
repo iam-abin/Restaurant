@@ -16,6 +16,8 @@ export interface IOrderDocument
     stripeSessionId?: string;
     stripePaymentIntentId?: string;
     paidAt?: Date;
+    createdAt?: Date;
+    updatedAt?: Date;
     items: IOrderSnapshotItem[];
 }
 

@@ -9,6 +9,7 @@ import {
     OrderedItemRepository,
     PlatformTimingRepository,
     RestaurantRepository,
+    UserRepository,
 } from '../database/repositories';
 import { assertBranchOpenForOrdering, DEFAULT_WEEKLY_TIMING } from '../helpers/branch-timing.helper';
 import { FeatureSettingsService } from './feature-settings.service';
@@ -35,11 +36,15 @@ import {
     calculateOrderTotalAmount,
     constructStripeWebhookEvent,
     createStripeCheckoutSession,
+    dispatchCodOrderReceipt,
+    dispatchStripeOrderReceipt,
     expireStripeSessionSafely,
     extractDocId,
     findBranchClosedMenuIds,
     mapCartItemsToOrderedItems,
+    mapCartItemsToReceiptItems,
     mapSnapshotItemsToOrderedItems,
+    mapSnapshotItemsToReceiptItems,
     markPendingOrderTerminalInDb,
     MINIMUM_STRIPE_INR_PAISE,
     resolveFrontendBaseUrl,
@@ -66,6 +71,7 @@ export class OrderService {
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
         private readonly featureSettingsService?: FeatureSettingsService,
+        private readonly userRepository?: UserRepository,
     ) {}
 
     public createOrder = async (
@@ -136,6 +142,7 @@ export class OrderService {
                 await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
                 return created;
             });
+            await dispatchCodOrderReceipt(codOrder, restaurant, address, snapshotItems, this.userRepository);
             return { orderId: codOrder._id.toString(), paymentMethod: 'cod' };
         }
 
@@ -383,7 +390,7 @@ export class OrderService {
         checkoutSession: Stripe.Checkout.Session,
         targetStatus: OrderStatus,
     ): Promise<IOrderDocument | null> => {
-        return executeTransaction(async (session) => {
+        const { fulfilledOrder, newlyClaimedContext } = await executeTransaction(async (session) => {
             const orderId = checkoutSession.metadata?.orderId || checkoutSession.client_reference_id;
             if (!orderId) {
                 throw new BadRequestError('Order ID is missing in checkout session');
@@ -395,7 +402,7 @@ export class OrderService {
             if (!order) throw new NotFoundError('Order not found');
 
             if (checkoutSession.payment_status !== 'paid') {
-                return order;
+                return { fulfilledOrder: order, newlyClaimedContext: null };
             }
 
             // Idempotent return if webhook or redirect verify already confirmed this order
@@ -405,7 +412,7 @@ export class OrderService {
                     order.status !== OrderStatus.FAILED &&
                     order.status !== OrderStatus.CANCELLED)
             ) {
-                return order;
+                return { fulfilledOrder: order, newlyClaimedContext: null };
             }
 
             assertPaidSessionAmountMatches(checkoutSession, order.totalAmount);
@@ -428,9 +435,12 @@ export class OrderService {
                   );
 
             if (!claimedOrder) {
-                return (await this.orderRepository.findOrderById(resolvedOrderId, session)) || order;
+                const existingOrder =
+                    (await this.orderRepository.findOrderById(resolvedOrderId, session)) || order;
+                return { fulfilledOrder: existingOrder, newlyClaimedContext: null };
             }
 
+            let receiptItems = mapSnapshotItemsToReceiptItems(order.items);
             const itemsAlreadyPersisted = await this.orderedItemRepository.existsByOrderId(
                 resolvedOrderId,
                 session,
@@ -453,6 +463,7 @@ export class OrderService {
                     if (cartItems.length === 0) {
                         throw new NotFoundError('Must contain cart items to place order');
                     }
+                    receiptItems = mapCartItemsToReceiptItems(cartItems);
                     orderedItems = mapCartItemsToOrderedItems(
                         cartItems,
                         resolvedOrderId,
@@ -467,7 +478,20 @@ export class OrderService {
             // Clear only the checked-out restaurant's cart items for this customer
             await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
 
-            return claimedOrder;
+            return {
+                fulfilledOrder: claimedOrder,
+                newlyClaimedContext: { order, claimedOrder, userId, restaurantId, receiptItems },
+            };
         });
+
+        if (newlyClaimedContext) {
+            await dispatchStripeOrderReceipt(newlyClaimedContext, {
+                userRepository: this.userRepository,
+                addressRepository: this.addressRepository,
+                restaurantRepository: this.restaurantRepository,
+            });
+        }
+
+        return fulfilledOrder;
     };
 }
