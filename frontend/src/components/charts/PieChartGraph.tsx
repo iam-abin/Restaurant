@@ -19,11 +19,6 @@ const STATUS_META: Record<string, { label: string; color: string; pillBg: string
         color: '#f59e0b',
         pillBg: 'bg-amber-50 text-amber-700 border-amber-200',
     },
-    outfordelivery: {
-        label: 'Out for Delivery',
-        color: '#0ea5e9',
-        pillBg: 'bg-sky-50 text-sky-700 border-sky-200',
-    },
     delivered: {
         label: 'Delivered',
         color: '#10b981',

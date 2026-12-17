@@ -60,7 +60,6 @@ const orderSchema = new Schema<IOrderDocument>(
                 OrderStatus.PENDING,
                 OrderStatus.CONFIRMED,
                 OrderStatus.PREPARING,
-                OrderStatus.OUT_FOR_DELIVERY,
                 OrderStatus.DELIVERED,
                 OrderStatus.FAILED,
                 OrderStatus.CANCELLED,

@@ -130,8 +130,7 @@ const RestaurantDashBoard: React.FC = () => {
                                 </Tooltip>
                             </div>
                             <p className="text-xs text-slate-500">
-                                Real-time share of confirmed, preparing, out-for-delivery, and delivered
-                                orders
+                                Real-time share of confirmed, preparing, and delivered orders
                             </p>
                         </div>
                     </div>

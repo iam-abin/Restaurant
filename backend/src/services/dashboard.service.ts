@@ -125,7 +125,6 @@ export class DashboardService {
             OrderStatus.PENDING,
             OrderStatus.CONFIRMED,
             OrderStatus.PREPARING,
-            OrderStatus.OUT_FOR_DELIVERY,
             OrderStatus.DELIVERED,
         ];
 

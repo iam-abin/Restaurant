@@ -35,7 +35,7 @@ interface IOrderDetailsModalProps {
     selectedOrder: IRestaurantOrder;
 }
 
-const FULFILLMENT_STEPS = ['Confirmed', 'Preparing', 'Out for Delivery', 'Delivered'] as const;
+const FULFILLMENT_STEPS = ['Confirmed', 'Preparing', 'Delivered'] as const;
 
 const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
     modalOpen,
@@ -148,7 +148,7 @@ const OrderDetailsModal: React.FC<IOrderDetailsModalProps> = ({
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                                     Fulfillment Progress
                                 </p>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {FULFILLMENT_STEPS.map((stepLabel, idx) => {
                                         const isDone = idx <= statusMeta.stepIndex;
                                         const isCurrent = idx === statusMeta.stepIndex;

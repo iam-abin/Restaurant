@@ -22,13 +22,12 @@ import { fetchRestaurantOrders } from '../../redux/thunk/orderThunk';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
 import { updateOrderStatus } from '../../redux/slice/orderSlice';
 
-type BranchOrderFilter = 'all' | 'confirmed' | 'preparing' | 'outfordelivery' | 'delivered' | 'inactive';
+type BranchOrderFilter = 'all' | 'confirmed' | 'preparing' | 'delivered' | 'inactive';
 
 const FILTER_OPTIONS: { key: BranchOrderFilter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'confirmed', label: 'Confirmed' },
     { key: 'preparing', label: 'Preparing' },
-    { key: 'outfordelivery', label: 'Out for Delivery' },
     { key: 'delivered', label: 'Delivered' },
     { key: 'inactive', label: 'Pending / Cancelled' },
 ];
@@ -139,13 +138,11 @@ const OrdersListPage: React.FC = () => {
 
     const pageSummary = useMemo(() => {
         let preparing = 0;
-        let outForDelivery = 0;
         let delivered = 0;
         let revenue = 0;
 
         restaurantOrdersList.forEach((order) => {
             if (order.status === 'preparing' || order.status === 'confirmed') preparing += 1;
-            else if (order.status === 'outfordelivery') outForDelivery += 1;
             else if (order.status === 'delivered') delivered += 1;
 
             if (!NON_UPDATABLE_ORDER_STATUSES.includes(order.status)) {
@@ -153,7 +150,7 @@ const OrdersListPage: React.FC = () => {
             }
         });
 
-        return { total: restaurantOrdersList.length, preparing, outForDelivery, delivered, revenue };
+        return { total: restaurantOrdersList.length, preparing, delivered, revenue };
     }, [restaurantOrdersList]);
 
     return (
@@ -189,7 +186,7 @@ const OrdersListPage: React.FC = () => {
                 </div>
 
                 {restaurantOrdersList.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                                 Orders (Page)
@@ -206,14 +203,6 @@ const OrdersListPage: React.FC = () => {
                                 {pageSummary.preparing}
                             </p>
                         </div>
-                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-                                Out for Delivery
-                            </p>
-                            <p className="text-lg font-extrabold text-slate-900 mt-0.5">
-                                {pageSummary.outForDelivery}
-                            </p>
-                        </div>
                         <div className="p-3 rounded-xl bg-sky-50 border border-sky-200">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
                                 Delivered
@@ -222,7 +211,7 @@ const OrdersListPage: React.FC = () => {
                                 {pageSummary.delivered}
                             </p>
                         </div>
-                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 col-span-2 sm:col-span-1">
+                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                                 Page Paid Value
                             </p>

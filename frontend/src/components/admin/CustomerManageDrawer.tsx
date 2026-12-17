@@ -43,7 +43,6 @@ const getOrderStatusColor = (
     const normalized = status.toLowerCase();
     if (normalized === 'delivered') return 'success';
     if (normalized === 'preparing' || normalized === 'confirmed') return 'info';
-    if (normalized === 'out for delivery' || normalized === 'out_for_delivery') return 'warning';
     return 'default';
 };
 

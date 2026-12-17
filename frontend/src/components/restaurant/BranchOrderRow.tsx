@@ -7,7 +7,7 @@ import { IRestaurantOrder, OrderStatus } from '../../types';
 import { formatDateWithTime } from '../../utils';
 import ChipCustom, { formatInrCurrency, getOrderStatusMeta, getShortOrderId } from '../chip/OrderChip';
 
-export const ORDER_TRANSITION_OPTIONS: OrderStatus[] = ['preparing', 'outfordelivery', 'delivered'];
+export const ORDER_TRANSITION_OPTIONS: OrderStatus[] = ['preparing', 'delivered'];
 export const NON_UPDATABLE_ORDER_STATUSES: OrderStatus[] = ['pending', 'failed', 'cancelled'];
 
 interface BranchOrderRowProps {

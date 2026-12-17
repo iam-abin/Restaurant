@@ -4,7 +4,6 @@ import { OrderStatus } from '../../types';
 export const PAID_FULFILLABLE_ORDER_STATUSES: OrderStatus[] = [
     OrderStatus.CONFIRMED,
     OrderStatus.PREPARING,
-    OrderStatus.OUT_FOR_DELIVERY,
     OrderStatus.DELIVERED,
 ];
 

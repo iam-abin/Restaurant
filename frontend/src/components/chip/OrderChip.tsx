@@ -27,17 +27,11 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
         dotClass: 'bg-indigo-500',
         stepIndex: 1,
     },
-    outfordelivery: {
-        label: 'Out for Delivery',
-        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-        dotClass: 'bg-amber-500',
-        stepIndex: 2,
-    },
     delivered: {
         label: 'Delivered',
         badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
         dotClass: 'bg-sky-500',
-        stepIndex: 3,
+        stepIndex: 2,
     },
     failed: {
         label: 'Payment Failed',

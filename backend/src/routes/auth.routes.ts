@@ -30,7 +30,7 @@ const router: Router = express.Router();
 
 router.post(
     '/signin',
-    ...emailOperationRateLimiter({ actionLabel: 'login attempts' }),
+    ...emailOperationRateLimiter({ emailLimit: 10, actionLabel: 'login attempts' }),
     validateRequest({ body: signinSchema }),
     authController.signin,
 );

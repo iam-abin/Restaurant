@@ -61,7 +61,7 @@ const OrdersUser: React.FC = () => {
         const q = searchQuery.trim().toLowerCase();
         return orders.filter((order) => {
             if (activeFilter === 'active') {
-                if (!['confirmed', 'preparing', 'outfordelivery'].includes(order.status)) return false;
+                if (!['confirmed', 'preparing'].includes(order.status)) return false;
             } else if (activeFilter === 'delivered') {
                 if (order.status !== 'delivered') return false;
             } else if (activeFilter === 'inactive') {

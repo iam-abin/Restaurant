@@ -6,7 +6,6 @@ export enum OrderStatus {
     PENDING = 'pending',
     CONFIRMED = 'confirmed',
     PREPARING = 'preparing',
-    OUT_FOR_DELIVERY = 'outfordelivery',
     DELIVERED = 'delivered',
     FAILED = 'failed',
     CANCELLED = 'cancelled',
