@@ -85,6 +85,13 @@ export class UserRepository {
         return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
     };
 
+    countCustomers = async (dateRange?: { start: Date; end: Date }): Promise<number> => {
+        return UserModel.countDocuments({
+            role: UserRole.USER,
+            ...(dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {}),
+        });
+    };
+
     findCustomersCountGroupedByMonth = async (year: number): Promise<CountByMonth[]> => {
         const startOfYear = new Date(Date.UTC(year, 0, 1));
         const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));

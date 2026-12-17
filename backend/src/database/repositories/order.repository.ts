@@ -165,13 +165,17 @@ export class OrderRepository {
         return await OrderModel.findByIdAndUpdate(orderId, { $set: updateData }, { new: true, session });
     };
 
-    countOrderStatuses = async (restaurantId?: string): Promise<IOrderStatusWithCounts[]> => {
+    countOrderStatuses = async (
+        restaurantId?: string,
+        dateRange?: { start: Date; end: Date },
+    ): Promise<IOrderStatusWithCounts[]> => {
         const statsCounts: IOrderStatusWithCounts[] = await OrderModel.aggregate([
             // Only count paid/fulfillable orders so abandoned checkouts do not skew branch stats
             {
                 $match: {
                     ...(restaurantId ? { restaurantId: new mongoose.Types.ObjectId(restaurantId) } : {}),
                     status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                    ...(dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {}),
                 },
             },
             {
@@ -192,11 +196,12 @@ export class OrderRepository {
     };
 
     // menuItemPrice
-    findAllOrdersPrice = async (): Promise<number> => {
+    findAllOrdersPrice = async (dateRange?: { start: Date; end: Date }): Promise<number> => {
         const total = await OrderModel.aggregate([
             {
                 $match: {
                     status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                    ...(dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {}),
                 },
             },
             {
@@ -211,12 +216,16 @@ export class OrderRepository {
         return total.length ? total[0].totalSellPrice : 0;
     };
 
-    findRestaurantTotalOrdersPrice = async (restaurantId: string): Promise<number> => {
+    findRestaurantTotalOrdersPrice = async (
+        restaurantId: string,
+        dateRange?: { start: Date; end: Date },
+    ): Promise<number> => {
         const total = await OrderModel.aggregate([
             {
                 $match: {
                     restaurantId: new mongoose.Types.ObjectId(restaurantId),
-                    status: OrderStatus.DELIVERED,
+                    status: dateRange ? { $in: PAID_FULFILLABLE_ORDER_STATUSES } : OrderStatus.DELIVERED,
+                    ...(dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {}),
                 },
             },
             {
@@ -238,10 +247,17 @@ export class OrderRepository {
         });
     };
 
-    countRestaurantOrders = async ({ restaurantId }: { restaurantId: string }): Promise<number> => {
+    countRestaurantOrders = async ({
+        restaurantId,
+        dateRange,
+    }: {
+        restaurantId: string;
+        dateRange?: { start: Date; end: Date };
+    }): Promise<number> => {
         return await OrderModel.countDocuments({
             restaurantId,
             status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+            ...(dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {}),
         });
     };
 

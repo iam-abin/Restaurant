@@ -20,12 +20,16 @@ export interface IRestaurantDashboard {
     menusCount: number | null;
     cuisinesCount: number | null;
     ordersCount: number | null;
+    period?: ReportPeriod;
+    rangeLabel?: string;
 }
 
 export interface IAdminDashboardCard {
     restaurantsCount: number;
     usersCount: number;
     totalTurnover: number;
+    period?: ReportPeriod;
+    rangeLabel?: string;
 }
 
 export type RevenueByMonth = {
@@ -35,6 +39,10 @@ export type RevenueByMonth = {
 };
 
 export interface IAdminDashboardGraph {
+    period?: ReportPeriod;
+    rangeLabel?: string;
+    groupBy?: 'hour' | 'day' | 'month';
+    timeline?: IReportTimelinePoint[];
     restaurantsCountByMonth: CountByMonth[];
     profilesCountByMonth: CountByMonth[];
     customersCountByMonth?: CountByMonth[];

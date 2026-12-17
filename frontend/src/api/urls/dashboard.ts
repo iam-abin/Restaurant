@@ -2,21 +2,29 @@ import { IAdminReportQuery } from '../../types/dashboard';
 
 const DASHBOARD_URL = '/dashboard';
 
+const buildPeriodQueryString = (query?: IAdminReportQuery): string => {
+    const resolved: IAdminReportQuery = query ?? {
+        period: 'today',
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+    };
+    const params = new URLSearchParams();
+    params.set('period', resolved.period);
+    if (resolved.year !== undefined) params.set('year', String(resolved.year));
+    if (resolved.startDate) params.set('startDate', resolved.startDate);
+    if (resolved.endDate) params.set('endDate', resolved.endDate);
+    params.set('tzOffsetMinutes', String(resolved.tzOffsetMinutes ?? new Date().getTimezoneOffset()));
+    return params.toString();
+};
+
 const dashboardApiUrls = {
-    getAdminDashboardCardUrl: `${DASHBOARD_URL}/admin/card`,
-    getAdminDashboardGraphUrl: (year: number) => `${DASHBOARD_URL}/admin/graph?year=${year}`,
-    getAdminReportUrl: (query: IAdminReportQuery) => {
-        const params = new URLSearchParams();
-        params.set('period', query.period);
-        if (query.year !== undefined) params.set('year', String(query.year));
-        if (query.startDate) params.set('startDate', query.startDate);
-        if (query.endDate) params.set('endDate', query.endDate);
-        if (query.tzOffsetMinutes !== undefined) {
-            params.set('tzOffsetMinutes', String(query.tzOffsetMinutes));
-        }
-        return `${DASHBOARD_URL}/admin/report?${params.toString()}`;
-    },
-    getRestaurantDashboardUrl: `${DASHBOARD_URL}/restaurant`,
+    getAdminDashboardCardUrl: (query?: IAdminReportQuery) =>
+        `${DASHBOARD_URL}/admin/card?${buildPeriodQueryString(query)}`,
+    getAdminDashboardGraphUrl: (query?: IAdminReportQuery) =>
+        `${DASHBOARD_URL}/admin/graph?${buildPeriodQueryString(query)}`,
+    getAdminReportUrl: (query: IAdminReportQuery) =>
+        `${DASHBOARD_URL}/admin/report?${buildPeriodQueryString(query)}`,
+    getRestaurantDashboardUrl: (query?: IAdminReportQuery) =>
+        `${DASHBOARD_URL}/restaurant?${buildPeriodQueryString(query)}`,
 };
 
 export default dashboardApiUrls;

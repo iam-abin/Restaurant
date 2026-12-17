@@ -18,6 +18,7 @@ import WeeklyTimingEditor, {
     createDefaultWeeklyTimingState,
     validateWeeklyTiming,
 } from './WeeklyTimingEditor';
+import ModernCalendarPicker from './ModernCalendarPicker';
 
 const getTodayIsoDate = (): string => {
     const now = new Date();
@@ -310,13 +311,13 @@ const BranchTimingHolidayPanel: React.FC<IBranchTimingHolidayPanelProps> = ({
                                 Set Today
                             </button>
                         </div>
-                        <input
-                            id={`holiday-date-${restaurantId}`}
-                            type="date"
+                        <ModernCalendarPicker
+                            mode="single"
                             value={holidayDate}
+                            onChange={setHolidayDate}
+                            minDate={todayStr}
                             disabled={isBusy}
-                            onChange={(e) => setHolidayDate(e.target.value)}
-                            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-indigo-500"
+                            placeholder="Select holiday date"
                         />
                     </div>
 

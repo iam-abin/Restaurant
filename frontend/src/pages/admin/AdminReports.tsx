@@ -1,13 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    Button,
-    CircularProgress,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    TextField,
-} from '@mui/material';
+import { Button, CircularProgress, FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
@@ -20,6 +12,7 @@ import { downloadAdminReportCsv, downloadAdminReportPdf } from '../../utils/admi
 import { formatInrCurrency } from '../../components/chip/OrderChip';
 import AdminReportChartsAndTables from '../../components/admin/AdminReportChartsAndTables';
 import ApiErrorState from '../../components/common/ApiErrorState';
+import ModernCalendarPicker from '../../components/common/ModernCalendarPicker';
 import { useThemeMode } from '../../context/themeContext';
 
 const PERIOD_TABS: { key: ReportPeriod; label: string }[] = [
@@ -43,8 +36,11 @@ const AdminReports: React.FC = () => {
     const todayYmd = useMemo(() => toLocalYmd(new Date()), []);
     const monthStartYmd = useMemo(() => {
         const now = new Date();
-        return toLocalYmd(new Date(now.getFullYear(), now.getMonth(), 1));
-    }, []);
+        const firstOfMonth = toLocalYmd(new Date(now.getFullYear(), now.getMonth(), 1));
+        return firstOfMonth < todayYmd
+            ? firstOfMonth
+            : toLocalYmd(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+    }, [todayYmd]);
 
     const [period, setPeriod] = useState<ReportPeriod>('today');
     const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -101,16 +97,16 @@ const AdminReports: React.FC = () => {
         return Array.from({ length: maxY - start + 1 }, (_, idx) => maxY - idx);
     }, [report?.minMaxYears, currentYear]);
 
-    const handleApplyCustomRange = (): void => {
-        if (!customStart || !customEnd) {
+    const handleApplyCustomRange = (startArg = customStart, endArg = customEnd): void => {
+        if (!startArg || !endArg) {
             hotToastMessage('Please select both From and To dates', 'error');
             return;
         }
-        if (customStart > customEnd) {
-            hotToastMessage('From date must be on or before To date', 'error');
+        if (startArg > endArg) {
+            hotToastMessage('End date must be on or after start date', 'error');
             return;
         }
-        setAppliedCustom({ start: customStart, end: customEnd });
+        setAppliedCustom({ start: startArg, end: endArg });
         setPeriod('custom');
     };
 
@@ -151,7 +147,7 @@ const AdminReports: React.FC = () => {
             return;
         }
         if (customStart > customEnd) {
-            hotToastMessage('From date must be on or before To date', 'error');
+            hotToastMessage('End date must be on or after start date', 'error');
             return;
         }
         void runExport(
@@ -377,26 +373,25 @@ const AdminReports: React.FC = () => {
                     {/* Custom date-wise selector & download */}
                     <div className="rounded-xl border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2.5">
-                            <TextField
-                                size="small"
-                                type="date"
-                                label="From"
-                                value={customStart}
-                                onChange={(e) => setCustomStart(e.target.value)}
-                                slotProps={{ inputLabel: { shrink: true } }}
-                            />
-                            <TextField
-                                size="small"
-                                type="date"
-                                label="To"
-                                value={customEnd}
-                                onChange={(e) => setCustomEnd(e.target.value)}
-                                slotProps={{ inputLabel: { shrink: true } }}
+                            <ModernCalendarPicker
+                                mode="range"
+                                startDate={customStart}
+                                endDate={customEnd}
+                                maxDate={todayYmd}
+                                onRangeChange={(start, end) => {
+                                    setCustomStart(start);
+                                    setCustomEnd(end);
+                                }}
+                                onApply={(start, end) => {
+                                    setCustomStart(start);
+                                    setCustomEnd(end);
+                                    handleApplyCustomRange(start, end);
+                                }}
                             />
                             <Button
                                 size="small"
                                 variant="contained"
-                                onClick={handleApplyCustomRange}
+                                onClick={() => handleApplyCustomRange()}
                                 sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600 }}
                             >
                                 Apply

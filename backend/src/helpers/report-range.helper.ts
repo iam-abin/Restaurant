@@ -118,8 +118,8 @@ export const resolveReportRange = (query: IAdminReportQuery, now: Date = new Dat
     const startLocalMs = Date.UTC(startParts.year, startParts.month - 1, startParts.day, 0, 0, 0, 0);
     const endLocalMs = Date.UTC(endParts.year, endParts.month - 1, endParts.day, 23, 59, 59, 999);
 
-    if (startLocalMs > endLocalMs) {
-        throw new BadRequestError('startDate must be before or equal to endDate');
+    if (query.startDate > query.endDate) {
+        throw new BadRequestError('endDate must be on or after startDate');
     }
 
     const spanDays = Math.ceil((endLocalMs - startLocalMs) / (24 * 60 * 60 * 1000));

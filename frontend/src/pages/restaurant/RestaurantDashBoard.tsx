@@ -4,10 +4,11 @@ import DonutLargeOutlinedIcon from '@mui/icons-material/DonutLargeOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Tooltip } from '@mui/material';
 
-import { DashboardCardData, IResponse, IRestaurantDashboard } from '../../types';
+import { DashboardCardData, IAdminReportQuery, IResponse, IRestaurantDashboard } from '../../types';
 import { getRestaurantDashboardApi } from '../../api/apiMethods';
 import PieChartGraph from '../../components/charts/PieChartGraph';
 import DashboardCard from '../../components/cards/DashboardCard';
+import DashboardDateFilter from '../../components/common/DashboardDateFilter';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import {
     cuisineIcon,
@@ -34,6 +35,11 @@ const CARD_ACCENTS = [
 const RestaurantDashBoard: React.FC = () => {
     const [restaurantDashboardData, setRestaurantDashboardData] =
         useState<IRestaurantDashboard>(INITIAL_DASHBOARD_DATA);
+    const [dateQuery, setDateQuery] = useState<IAdminReportQuery>(() => ({
+        period: 'today',
+        year: new Date().getFullYear(),
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+    }));
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +47,7 @@ const RestaurantDashBoard: React.FC = () => {
         setIsLoading(true);
         setError(null);
         try {
-            const response: IResponse = await getRestaurantDashboardApi();
+            const response: IResponse = await getRestaurantDashboardApi(dateQuery);
             setRestaurantDashboardData((response.data as IRestaurantDashboard) ?? INITIAL_DASHBOARD_DATA);
         } catch (err: unknown) {
             setError((err as Error).message || 'Something went wrong');
@@ -49,18 +55,20 @@ const RestaurantDashBoard: React.FC = () => {
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [dateQuery]);
 
     useEffect(() => {
         fetchDashboard();
     }, [fetchDashboard]);
 
+    const activeRangeLabel = restaurantDashboardData?.rangeLabel || 'Today';
+
     const dashboardCardData: DashboardCardData[] = [
         {
-            title: 'Total Revenue',
+            title: 'Revenue',
             number: restaurantDashboardData?.totalRevenue ?? 0,
             icon: totalTurnoverIcon,
-            description: 'Total Revenue amount',
+            description: `Revenue in ${activeRangeLabel}`,
             symbol: <CurrencyRupeeIcon />,
             isLoading,
             error,
@@ -82,10 +90,10 @@ const RestaurantDashBoard: React.FC = () => {
             error,
         },
         {
-            title: 'Total Orders',
+            title: 'Orders',
             number: restaurantDashboardData?.ordersCount ?? 0,
             icon: ordersIcon,
-            description: 'Total orders received',
+            description: `Orders received in ${activeRangeLabel}`,
             isLoading,
             error,
         },
@@ -93,6 +101,15 @@ const RestaurantDashBoard: React.FC = () => {
 
     return (
         <div className="w-full py-4 space-y-6">
+            {/* Date Filter */}
+            <DashboardDateFilter
+                query={dateQuery}
+                onChange={setDateQuery}
+                title="Branch Overview"
+                subtitle="View branch revenue, orders, and status distribution across Today, Week, Month, Year, or Custom dates."
+                rangeLabel={activeRangeLabel}
+            />
+
             {/* Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {dashboardCardData.map((cardData: DashboardCardData, index: number) => (
@@ -130,7 +147,8 @@ const RestaurantDashBoard: React.FC = () => {
                                 </Tooltip>
                             </div>
                             <p className="text-xs text-slate-500">
-                                Real-time share of confirmed, preparing, and delivered orders
+                                Real-time share of confirmed, preparing, and delivered orders (
+                                {activeRangeLabel})
                             </p>
                         </div>
                     </div>

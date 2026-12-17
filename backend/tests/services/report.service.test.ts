@@ -36,7 +36,21 @@ describe('Admin Report Range Helper & DashboardService.getAdminReportData', () =
         expect(custom.end.toISOString()).toBe('2026-12-10T23:59:59.999Z');
     });
 
-    test('resolveReportRange rejects missing or inverted custom dates', () => {
+    test('resolveReportRange allows equal custom dates and rejects missing or inverted custom dates', () => {
+        const refNow = new Date('2026-12-17T12:00:00.000Z');
+        const singleDay = resolveReportRange(
+            {
+                period: 'custom',
+                startDate: '2026-12-10',
+                endDate: '2026-12-10',
+                tzOffsetMinutes: 0,
+            },
+            refNow,
+        );
+        expect(singleDay.groupBy).toBe('hour');
+        expect(singleDay.start.toISOString()).toBe('2026-12-10T00:00:00.000Z');
+        expect(singleDay.end.toISOString()).toBe('2026-12-10T23:59:59.999Z');
+
         expect(() => resolveReportRange({ period: 'custom' })).toThrow(BadRequestError);
         expect(() =>
             resolveReportRange({

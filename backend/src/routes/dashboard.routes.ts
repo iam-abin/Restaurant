@@ -4,7 +4,7 @@ import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlew
 import { DashboardController } from '../controllers';
 import { PERMISSIONS } from '../constants';
 import { UserRole } from '../types';
-import { adminReportQuerySchema, dashboardGraphQuerySchema } from '../validations';
+import { adminReportQuerySchema } from '../validations';
 
 const dashboardController = container.resolve(DashboardController);
 const router: Router = express.Router();
@@ -14,6 +14,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.DASHBOARD_BRANCH_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    validateRequest({ query: adminReportQuerySchema }),
     dashboardController.getRestaurantDashboard,
 );
 
@@ -22,6 +23,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.DASHBOARD_ADMIN_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    validateRequest({ query: adminReportQuerySchema }),
     dashboardController.getAdminDashboardCards,
 );
 
@@ -30,7 +32,7 @@ router.get(
     checkCurrentUser,
     auth(PERMISSIONS.DASHBOARD_ADMIN_READ),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
-    validateRequest({ query: dashboardGraphQuerySchema }),
+    validateRequest({ query: adminReportQuerySchema }),
     dashboardController.getAdminDashboardGraphs,
 );
 

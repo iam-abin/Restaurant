@@ -450,8 +450,10 @@ export class RestaurantRepository {
         return { restaurants, totalCount };
     };
 
-    countRestaurants = async (): Promise<number> => {
-        return RestaurantModel.countDocuments();
+    countRestaurants = async (dateRange?: { start: Date; end: Date }): Promise<number> => {
+        return RestaurantModel.countDocuments(
+            dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {},
+        );
     };
 
     findRestaurantsCountGroupedByMonth = async (year: number): Promise<CountByMonth[]> => {
