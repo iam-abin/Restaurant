@@ -15,7 +15,13 @@ import {
     verifyOtpSchema,
     verifyTokenSchema,
 } from '../validations';
-import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
+import {
+    auth,
+    checkCurrentUser,
+    emailOperationRateLimiter,
+    rateLimiter,
+    validateRequest,
+} from '../middlewares';
 import { PERMISSIONS } from '../constants';
 import { UserRole } from '../types';
 
@@ -24,7 +30,7 @@ const router: Router = express.Router();
 
 router.post(
     '/signin',
-    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
+    ...emailOperationRateLimiter({ actionLabel: 'login attempts' }),
     validateRequest({ body: signinSchema }),
     authController.signin,
 );
@@ -33,7 +39,7 @@ router.post('/refresh', rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }), au
 
 router.post(
     '/signup',
-    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 }),
+    ...emailOperationRateLimiter({ actionLabel: 'signup attempts' }),
     validateRequest({ body: signupSchema }),
     authController.signup,
 );
@@ -61,7 +67,7 @@ router.post(
 
 router.post(
     '/password/forgot',
-    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 }),
+    ...emailOperationRateLimiter({ actionLabel: 'password reset requests' }),
     validateRequest({ body: forgotPasswordSchema }),
     authController.forgotPassword,
 );

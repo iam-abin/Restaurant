@@ -146,11 +146,23 @@ export class RedisRateLimitStore implements Store {
     }
 }
 
+export type RateLimitKeyStrategy = 'auto' | 'ip' | 'email' | 'ip+email';
+
 export interface RateLimiterOptions {
     windowMs?: number;
     limit?: number;
     perRoute?: boolean;
+    keyBy?: RateLimitKeyStrategy;
     message?: string;
+    client?: Redis;
+}
+
+export interface EmailOperationRateLimiterOptions {
+    windowMs?: number;
+    ipLimit?: number;
+    emailLimit?: number;
+    ipEmailLimit?: number;
+    actionLabel?: string;
     client?: Redis;
 }
 
@@ -161,17 +173,48 @@ const getRouteKey = (req: Request): string => {
     return `${method}:${fullRoute}`;
 };
 
+const normalizeEmailForRateLimit = (req: Request): string | null => {
+    const body = req.body as Record<string, unknown> | undefined;
+    const rawEmail = body && typeof body === 'object' ? body.email : undefined;
+    if (typeof rawEmail !== 'string') return null;
+    const normalized = rawEmail
+        .trim()
+        .toLowerCase()
+        .replace(/[\r\n\s]/g, '')
+        .slice(0, 254);
+    return normalized || null;
+};
+
+const buildRateLimitIdentity = (req: Request, keyBy: RateLimitKeyStrategy): string => {
+    if (keyBy !== 'ip' && req.currentUser?.userId) {
+        return `user:${req.currentUser.userId}`;
+    }
+
+    const ip = req.ip || 'unknown';
+    if (keyBy === 'email') {
+        const email = normalizeEmailForRateLimit(req);
+        return email ? `email:${email}` : `email:_missing:ip:${ip}`;
+    }
+    if (keyBy === 'ip+email') {
+        const email = normalizeEmailForRateLimit(req);
+        return `ip:${ip}:email:${email ?? '_missing'}`;
+    }
+
+    return `ip:${ip}`;
+};
+
 /**
  * Configurable rate limiter middleware factory.
- * - Key format in Redis: <REDIS_APP_PREFIX>:rl:<METHOD>:<route>:<user|ip> (or :rl:global:<ip> when perRoute is false).
- * - Authenticated requests (post-login) are rate-limited per userId.
- * - Unauthenticated requests (pre-login) are rate-limited per IP.
+ * - Key format in Redis: <REDIS_APP_PREFIX>:rl:<METHOD>:<route>:<identity> (or :rl:global:<identity> when perRoute is false).
+ * - Authenticated requests (post-login) are rate-limited per userId (unless keyBy is 'ip').
+ * - Unauthenticated requests (pre-login) are rate-limited per IP, normalized email, or IP + normalized email.
  * - Falls back to MemoryStore automatically if Redis is down.
  */
 export const rateLimiter = (options: RateLimiterOptions = {}): RateLimitRequestHandler => {
     const windowMs = options.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
     const limit = options.limit ?? DEFAULT_RATE_LIMIT_MAX_REQUESTS;
     const perRoute = options.perRoute ?? true;
+    const keyBy: RateLimitKeyStrategy = options.keyBy ?? 'auto';
     const prefix = perRoute ? `${REDIS_RATE_LIMIT_PREFIX}:` : `${REDIS_RATE_LIMIT_PREFIX}:global:`;
     const client = options.client ?? redisClient;
     const message = options.message ?? 'Too many requests, please try again after 15 minutes';
@@ -183,9 +226,7 @@ export const rateLimiter = (options: RateLimiterOptions = {}): RateLimitRequestH
         legacyHeaders: false,
         store: new RedisRateLimitStore(client, prefix),
         keyGenerator: (req: Request): string => {
-            const identity = req.currentUser?.userId
-                ? `user:${req.currentUser.userId}`
-                : `ip:${req.ip || 'unknown'}`;
+            const identity = buildRateLimitIdentity(req, keyBy);
             return perRoute ? `${getRouteKey(req)}:${identity}` : identity;
         },
         message: {
@@ -194,4 +235,41 @@ export const rateLimiter = (options: RateLimiterOptions = {}): RateLimitRequestH
             errors: [{ message }],
         },
     });
+};
+
+/**
+ * Layered pre-login limiter stack for operations carrying an email (login, signup, forgot password, contact):
+ * - IP-based ceiling (default 20 / 15 min)
+ * - Email-based ceiling across all IPs (default 5 / 15 min)
+ * - Tight IP + Email ceiling (default 3 / 15 min)
+ */
+export const emailOperationRateLimiter = (
+    options: EmailOperationRateLimiterOptions = {},
+): RateLimitRequestHandler[] => {
+    const windowMs = options.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
+    const actionLabel = options.actionLabel ?? 'requests';
+
+    return [
+        rateLimiter({
+            windowMs,
+            limit: options.ipLimit ?? 20,
+            keyBy: 'auto',
+            client: options.client,
+            message: `Too many ${actionLabel} from this IP, please try again after 15 minutes`,
+        }),
+        rateLimiter({
+            windowMs,
+            limit: options.emailLimit ?? 5,
+            keyBy: 'email',
+            client: options.client,
+            message: `Too many ${actionLabel} for this email, please try again after 15 minutes`,
+        }),
+        rateLimiter({
+            windowMs,
+            limit: options.ipEmailLimit ?? 3,
+            keyBy: 'ip+email',
+            client: options.client,
+            message: `Too many ${actionLabel} for this IP and email, please try again after 15 minutes`,
+        }),
+    ];
 };

@@ -3,7 +3,13 @@ import { container } from 'tsyringe';
 import { PERMISSIONS } from '../constants';
 import { SupportController } from '../controllers';
 import { ForbiddenError, NotAuthorizedError } from '../errors';
-import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
+import {
+    auth,
+    checkCurrentUser,
+    emailOperationRateLimiter,
+    rateLimiter,
+    validateRequest,
+} from '../middlewares';
 import { UserRole } from '../types';
 import {
     adminListSupportQuerySchema,
@@ -31,7 +37,7 @@ const requireCustomer = (req: Request, _res: Response, next: NextFunction): void
 router.post(
     '/contact',
     checkCurrentUser,
-    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 }),
+    ...emailOperationRateLimiter({ actionLabel: 'contact requests' }),
     validateRequest({ body: createContactUsSchema }),
     supportController.submitContactUs,
 );
