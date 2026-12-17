@@ -6,7 +6,7 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import TicketDetailsModal from '../../components/modal/TicketDetailsModal';
 
-import { getMyTicketsApi, raiseTicketApi } from '../../api/apiMethods';
+import { getMyTicketsApi, getPublicPlatformFeaturesApi, raiseTicketApi } from '../../api/apiMethods';
 import { useAppSelector } from '../../redux/hooks';
 import { RaiseTicketFormSchema, raiseTicketSchema, validateWithSchema } from '../../schema';
 import {
@@ -65,6 +65,21 @@ const RaiseTicket: React.FC = () => {
     const [totalPages, setTotalPages] = useState<number>(1);
     const [isLoadingTickets, setIsLoadingTickets] = useState<boolean>(true);
     const [ticketsError, setTicketsError] = useState<string | null>(null);
+    const [supportTicketsEnabled, setSupportTicketsEnabled] = useState<boolean>(true);
+
+    useEffect(() => {
+        let mounted = true;
+        void getPublicPlatformFeaturesApi()
+            .then((res) => {
+                if (mounted && res.data) {
+                    setSupportTicketsEnabled(res.data.supportTicketsEnabled);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, []);
 
     const fetchTickets = useCallback(async () => {
         setIsLoadingTickets(true);
@@ -144,6 +159,13 @@ const RaiseTicket: React.FC = () => {
                                 Describe your issue so we can assist you quickly.
                             </p>
                         </div>
+
+                        {!supportTicketsEnabled && (
+                            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
+                                Creating new support tickets is currently paused by the platform
+                                administrator.
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
@@ -255,8 +277,8 @@ const RaiseTicket: React.FC = () => {
 
                         <button
                             type="submit"
-                            disabled={isSubmitting}
-                            className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-orange-600 text-white shadow-sm disabled:opacity-60 transition-colors"
+                            disabled={isSubmitting || !supportTicketsEnabled}
+                            className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-orange-600 text-white shadow-sm disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                         >
                             {isSubmitting ? (
                                 <CircularProgress size={14} color="inherit" />

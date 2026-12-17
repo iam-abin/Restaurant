@@ -137,7 +137,7 @@ const ProductBranchesDrawer: React.FC<IProductBranchesDrawerProps> = ({
             PaperProps={{
                 sx: {
                     width: { xs: '100%', sm: 660, lg: 800 },
-                    backgroundColor: '#f8fafc',
+                    backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                 },
             }}
         >

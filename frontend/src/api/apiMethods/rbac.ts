@@ -38,6 +38,10 @@ export const removeRolePermissionApi = async (data: {
     return makeApiCall<string[]>('delete', rbacApiUrls.rolePermissionsUrl, data);
 };
 
+export const resetRolePermissionsApi = async (data: { roleName: string }): Promise<IResponse<string[]>> => {
+    return makeApiCall<string[]>('post', rbacApiUrls.resetRolePermissionsUrl, data);
+};
+
 export const getRbacUsersApi = async (
     search?: string,
     role?: string,
@@ -79,4 +83,11 @@ export const createCompanyUserApi = async (
     data: ICreateCompanyUserPayload,
 ): Promise<IResponse<ICompanyUserSummary>> => {
     return makeApiCall<ICompanyUserSummary>('post', rbacApiUrls.companyUsersUrl(), data);
+};
+
+export const updateCompanyUserPasswordApi = async (
+    userId: string,
+    data: { password: string },
+): Promise<IResponse<ICompanyUserSummary>> => {
+    return makeApiCall<ICompanyUserSummary>('patch', rbacApiUrls.companyUserPasswordUrl(userId), data);
 };

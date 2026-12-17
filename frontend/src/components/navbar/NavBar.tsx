@@ -1,9 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavigateFunction, useLocation, useNavigate } from 'react-router';
-import Avatar from '@mui/material/Avatar';
-import Tooltip from '@mui/material/Tooltip';
-import LogoutIcon from '@mui/icons-material/Logout';
-import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import LocalMallOutlinedIcon from '@mui/icons-material/LocalMallOutlined';
@@ -11,6 +7,7 @@ import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
@@ -19,11 +16,13 @@ import { checkRole, isActiveLink } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
 import ThemeToggle from '../common/ThemeToggle';
 import ActiveSessionsModal from '../modal/ActiveSessionsModal';
+import ProfileMenuDropdown, { IProfileQuickLink } from '../common/ProfileMenuDropdown';
 import { INavItems } from '../../types/navbar';
 import { clearProfile } from '../../redux/slice/profileSlice';
 import { clearMenus } from '../../redux/slice/menusSlice';
 import { clearCart } from '../../redux/slice/cartSlice';
 import { clearOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
+import { getPublicPlatformFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { logoutUser } from '../../redux/thunk/authThunk';
 
 interface INavBarProps {
@@ -32,6 +31,23 @@ interface INavBarProps {
 
 const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
     const [sessionsOpen, setSessionsOpen] = useState<boolean>(false);
+    const [blogsEnabled, setBlogsEnabled] = useState<boolean>(true);
+    const [supportTicketsEnabled, setSupportTicketsEnabled] = useState<boolean>(true);
+
+    useEffect(() => {
+        let mounted = true;
+        void getPublicPlatformFeaturesApi()
+            .then((res) => {
+                if (mounted && res.data) {
+                    setBlogsEnabled(res.data.blogsEnabled);
+                    setSupportTicketsEnabled(res.data.supportTicketsEnabled);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, []);
     const { showConfirmation } = useConfirmationContext();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const location = useLocation();
@@ -59,16 +75,23 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
 
     const navItems: INavItems[] = [
         { name: 'Home', to: '/', value: 'Home', icon: <HomeOutlinedIcon /> },
+        ...(blogsEnabled
+            ? [{ name: 'Blog', to: '/blogs', value: 'Blog', icon: <ArticleOutlinedIcon /> }]
+            : []),
         ...(isUser
             ? [
                   { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
                   { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
-                  {
-                      name: 'Raise a Ticket',
-                      to: '/raise-ticket',
-                      value: 'Raise a Ticket',
-                      icon: <ConfirmationNumberOutlinedIcon />,
-                  },
+                  ...(supportTicketsEnabled
+                      ? [
+                            {
+                                name: 'Raise a Ticket',
+                                to: '/raise-ticket',
+                                value: 'Raise a Ticket',
+                                icon: <ConfirmationNumberOutlinedIcon />,
+                            },
+                        ]
+                      : []),
               ]
             : [
                   {
@@ -98,6 +121,44 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
               : '/restaurant'
           : null;
     const showConsoleShortcut = Boolean(currentUser && !isUser && consoleRoute);
+
+    const roleLabel = currentUser?.role
+        ? currentUser.role
+              .replace(/_/g, ' ')
+              .toLowerCase()
+              .replace(/\b\w/g, (char) => char.toUpperCase())
+        : 'User';
+
+    const profileQuickLinks: IProfileQuickLink[] = isUser
+        ? [
+              {
+                  label: 'My Profile',
+                  to: '/profile',
+                  icon: <AccountCircleOutlinedIcon fontSize="small" className="text-amber-500" />,
+              },
+          ]
+        : showConsoleShortcut && consoleRoute
+          ? [
+                {
+                    label: 'Go to Console',
+                    to: consoleRoute,
+                    icon: <DashboardOutlinedIcon fontSize="small" className="text-indigo-400" />,
+                },
+            ]
+          : [];
+
+    const profileMenuProps = currentUser
+        ? {
+              userName: currentUser.name,
+              userEmail: currentUser.email,
+              avatarUrl: isUser ? myProfile?.imageUrl : undefined,
+              roleLabel,
+              variant: 'navbar' as const,
+              quickLinks: profileQuickLinks,
+              onOpenSessions: () => setSessionsOpen(true),
+              onLogout: handleLogoutButton,
+          }
+        : null;
 
     const mobileNavItems: INavItems[] =
         showConsoleShortcut && consoleRoute
@@ -139,10 +200,9 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                             </Link>
                         ))}
 
-                        <ThemeToggle variant="navbar" />
-
                         {!currentUser ? (
                             <div className="flex items-center gap-3">
+                                <ThemeToggle variant="navbar" />
                                 <Link
                                     to="/auth"
                                     className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-orange-500/20 transition-all"
@@ -151,7 +211,7 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                                 </Link>
                             </div>
                         ) : (
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-3">
                                 {showConsoleShortcut && consoleRoute && (
                                     <Link
                                         to={consoleRoute}
@@ -160,66 +220,32 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                                         Go to Console
                                     </Link>
                                 )}
-                                <Avatar
-                                    src={isUser ? myProfile?.imageUrl : undefined}
-                                    sx={{
-                                        width: 34,
-                                        height: 34,
-                                        bgcolor: '#f59e0b',
-                                        color: '#0f172a',
-                                        fontWeight: 700,
-                                    }}
-                                >
-                                    {(currentUser.name?.[0] || 'U').toUpperCase()}
-                                </Avatar>
-                                <Tooltip title="Active device sessions">
-                                    <button
-                                        type="button"
-                                        onClick={() => setSessionsOpen(true)}
-                                        className="text-slate-300 hover:text-amber-400 transition-colors"
-                                        aria-label="Manage active sessions"
-                                    >
-                                        <DevicesOutlinedIcon fontSize="small" />
-                                    </button>
-                                </Tooltip>
-                                <button
-                                    type="button"
-                                    onClick={handleLogoutButton}
-                                    className="text-slate-300 hover:text-rose-400 transition-colors"
-                                    aria-label="Logout"
-                                >
-                                    <LogoutIcon fontSize="small" />
-                                </button>
+                                {profileMenuProps && <ProfileMenuDropdown {...profileMenuProps} />}
                             </div>
                         )}
                     </div>
 
                     {/* Mobile Menu */}
                     <div className="md:hidden flex items-center gap-2">
-                        <ThemeToggle variant="navbar" />
-                        {currentUser && (
-                            <button
-                                type="button"
-                                onClick={() => setSessionsOpen(true)}
-                                className="p-1.5 text-slate-300 hover:text-amber-400 transition-colors"
-                                aria-label="Manage active sessions"
-                            >
-                                <DevicesOutlinedIcon fontSize="small" />
-                            </button>
-                        )}
                         {!currentUser ? (
-                            <Link
-                                to="/auth"
-                                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
-                            >
-                                Sign In
-                            </Link>
+                            <>
+                                <ThemeToggle variant="navbar" />
+                                <Link
+                                    to="/auth"
+                                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
+                                >
+                                    Sign In
+                                </Link>
+                            </>
                         ) : (
-                            <MobileDrawer
-                                anchor="right"
-                                navItems={mobileNavItems}
-                                handleLogoutButton={handleLogoutButton}
-                            />
+                            <>
+                                {profileMenuProps && <ProfileMenuDropdown {...profileMenuProps} />}
+                                <MobileDrawer
+                                    anchor="right"
+                                    navItems={mobileNavItems}
+                                    handleLogoutButton={handleLogoutButton}
+                                />
+                            </>
                         )}
                     </div>
                 </div>

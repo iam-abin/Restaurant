@@ -2,15 +2,16 @@ import { z } from 'zod';
 import { OrderStatus } from '../types';
 import { enumSchema, mongoIdSchema } from './common.validation';
 
-const ALLOWED_ORDER_STATUSES = [
-    OrderStatus.PREPARING,
-    OrderStatus.OUT_FOR_DELIVERY,
-    OrderStatus.DELIVERED,
-] as const;
+const ALLOWED_ORDER_STATUSES = [OrderStatus.PREPARING, OrderStatus.DELIVERED] as const;
 
 export const checkoutOrderSchema = z
     .object({
         restaurantId: mongoIdSchema('restaurantId'),
+        paymentMethod: enumSchema(
+            ['stripe', 'cod'] as const,
+            'Payment method is required',
+            'Payment method must be stripe or cod',
+        ).optional(),
     })
     .strict();
 

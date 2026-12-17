@@ -123,7 +123,11 @@ const ConfirmationDialogue: React.FC<IConfirmationDialogueProps> = ({
                         aria-label="Close dialog"
                         sx={{
                             color: '#64748b',
-                            '&:hover': { backgroundColor: '#f1f5f9', color: '#0f172a' },
+                            '&:hover': {
+                                backgroundColor: (theme) =>
+                                    theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.14)' : '#f1f5f9',
+                                color: (theme) => (theme.palette.mode === 'dark' ? '#f1f5f9' : '#0f172a'),
+                            },
                             mt: -0.5,
                             mr: -0.5,
                         }}

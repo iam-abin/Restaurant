@@ -17,6 +17,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
+import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined';
 import { blockUnblockUserApi, createCompanyUserApi, getCompanyUsersApi } from '../../api/apiMethods';
 import {
     CompanyStaffRole,
@@ -26,11 +27,14 @@ import {
     IUser,
     UserRole,
 } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { checkRole, hotToastMessage } from '../../utils';
 import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
+import { useAppSelector } from '../../redux/hooks';
+import { RootState } from '../../redux/store';
 import ApiErrorState from '../common/ApiErrorState';
 import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 import ActiveSessionsModal from '../modal/ActiveSessionsModal';
+import UpdateCompanyPasswordModal from './UpdateCompanyPasswordModal';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -57,6 +61,8 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     onInspectUserPermissions,
 }) => {
     const { showConfirmation } = useConfirmationContext();
+    const currentUser = useAppSelector((store: RootState) => store.authReducer.authData);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
     const [companyUsers, setCompanyUsers] = useState<ICompanyUserSummary[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -70,6 +76,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
 
     const [modalOpen, setModalOpen] = useState<boolean>(false);
     const [sessionTargetUser, setSessionTargetUser] = useState<IAdminSessionTargetUser | null>(null);
+    const [passwordTargetUser, setPasswordTargetUser] = useState<ICompanyUserSummary | null>(null);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [form, setForm] = useState<ICreateCompanyUserPayload>(INITIAL_FORM);
     const [formErrors, setFormErrors] = useState<Partial<Record<keyof CreateCompanyUserFormSchema, string>>>(
@@ -167,6 +174,11 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                 }
             },
         });
+    };
+
+    const handleFormChange = (field: keyof CreateCompanyUserFormSchema, value: string): void => {
+        setForm((prev) => ({ ...prev, [field]: value }));
+        if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
     };
 
     const startItem = totalCount === 0 ? 0 : (page - 1) * limit + 1;
@@ -319,6 +331,19 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                                                 >
                                                     Sessions
                                                 </Button>
+                                                {isSuperAdmin && staff.role !== UserRole.SUPER_ADMIN && (
+                                                    <Button
+                                                        size="small"
+                                                        variant="outlined"
+                                                        startIcon={
+                                                            <LockResetOutlinedIcon sx={{ fontSize: 16 }} />
+                                                        }
+                                                        onClick={() => setPasswordTargetUser(staff)}
+                                                        sx={{ textTransform: 'none', borderRadius: '8px' }}
+                                                    >
+                                                        Password
+                                                    </Button>
+                                                )}
                                                 {staff.role !== UserRole.SUPER_ADMIN && (
                                                     <Button
                                                         size="small"
@@ -375,10 +400,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             value={form.name}
                             error={!!formErrors.name}
                             helperText={formErrors.name}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, name: e.target.value }));
-                                if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
-                            }}
+                            onChange={(e) => handleFormChange('name', e.target.value)}
                         />
                         <TextField
                             fullWidth
@@ -390,11 +412,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             value={form.email}
                             error={!!formErrors.email}
                             helperText={formErrors.email}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, email: e.target.value }));
-                                if (formErrors.email)
-                                    setFormErrors((prev) => ({ ...prev, email: undefined }));
-                            }}
+                            onChange={(e) => handleFormChange('email', e.target.value)}
                         />
                         <TextField
                             fullWidth
@@ -406,11 +424,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             value={form.password}
                             error={!!formErrors.password}
                             helperText={formErrors.password}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, password: e.target.value }));
-                                if (formErrors.password)
-                                    setFormErrors((prev) => ({ ...prev, password: undefined }));
-                            }}
+                            onChange={(e) => handleFormChange('password', e.target.value)}
                         />
                         <TextField
                             fullWidth
@@ -420,11 +434,7 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                             value={form.phone ?? ''}
                             error={!!formErrors.phone}
                             helperText={formErrors.phone}
-                            onChange={(e) => {
-                                setForm((prev) => ({ ...prev, phone: e.target.value }));
-                                if (formErrors.phone)
-                                    setFormErrors((prev) => ({ ...prev, phone: undefined }));
-                            }}
+                            onChange={(e) => handleFormChange('phone', e.target.value)}
                         />
                         <FormControl fullWidth size="small" margin="dense">
                             <InputLabel id="new-staff-role-label">Assigned Role</InputLabel>
@@ -473,6 +483,10 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                 isOpen={Boolean(sessionTargetUser)}
                 targetUser={sessionTargetUser}
                 onClose={() => setSessionTargetUser(null)}
+            />
+            <UpdateCompanyPasswordModal
+                targetUser={passwordTargetUser}
+                onClose={() => setPasswordTargetUser(null)}
             />
         </div>
     );

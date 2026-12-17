@@ -4,6 +4,7 @@ import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlin
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { IAdminSessionTargetUser, ICustomerAdminItem, UserRole } from '../../types';
+import { indigoAvatarSx } from '../../utils/muiThemeSx';
 
 interface ICustomerTableRowProps {
     customer: ICustomerAdminItem;
@@ -24,17 +25,7 @@ const CustomerTableRow: React.FC<ICustomerTableRowProps> = ({
         <tr className="hover:bg-slate-50/70 transition-colors">
             <td className="py-3.5 px-5">
                 <div className="flex items-center gap-3">
-                    <Avatar
-                        src={customer.imageUrl || undefined}
-                        sx={{
-                            width: 40,
-                            height: 40,
-                            bgcolor: '#eef2ff',
-                            color: '#4338ca',
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                        }}
-                    >
+                    <Avatar src={customer.imageUrl || undefined} sx={indigoAvatarSx(40, undefined, '0.9rem')}>
                         {customer.name?.[0]?.toUpperCase() || 'C'}
                     </Avatar>
                     <div className="min-w-0">

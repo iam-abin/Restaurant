@@ -17,7 +17,8 @@ import {
     removeCartItem,
     removeCartItems,
 } from '../../redux/thunk/cartThunk';
-import { IAddress, ICart, IUser, UserRole } from '../../types';
+import { getPublicBranchFeaturesApi } from '../../api/apiMethods/featureSettings';
+import { IAddress, IBranchFeatureSettings, ICart, IUser, UserRole } from '../../types';
 import CheckoutReviewModal from '../../components/modal/CheckoutReviewModal';
 import PaginationButtons from '../../components/pagination/PaginationButtons';
 import ApiErrorState from '../../components/common/ApiErrorState';
@@ -37,6 +38,7 @@ const Cart: React.FC = () => {
 
     const [numberOfPages, setNumberOfPages] = useState<number>(1);
     const [currentPage, setCurrentPage] = useState<number>(1);
+    const [branchFeatures, setBranchFeatures] = useState<IBranchFeatureSettings | null>(null);
 
     const fetchAllCartItems = async (pageToFetch: number): Promise<void> => {
         if (checkRole(UserRole.USER, authData?.role) && restaurantId) {
@@ -54,6 +56,21 @@ const Cart: React.FC = () => {
     useEffect(() => {
         fetchAllCartItems(currentPage);
     }, [currentPage, restaurantId]);
+
+    useEffect(() => {
+        if (!restaurantId) return;
+        let mounted = true;
+        void getPublicBranchFeaturesApi(restaurantId)
+            .then((res) => {
+                if (mounted && res.data) {
+                    setBranchFeatures(res.data.effectiveFeatures);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            mounted = false;
+        };
+    }, [restaurantId]);
 
     const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number): void => {
         setCurrentPage(page);
@@ -112,7 +129,12 @@ const Cart: React.FC = () => {
     );
     const totals = cartSummary ?? pageTotals;
     const totalSavings = Math.max(totals.mrpTotal - totals.payableTotal, 0);
-    const isBelowMinOnlineOrder = totals.payableTotal < 0.5;
+    const isCheckoutDisabled = branchFeatures
+        ? !branchFeatures.checkoutEnabled ||
+          (!branchFeatures.paymentMethods.stripe && !branchFeatures.paymentMethods.cod)
+        : false;
+    const isStripeOnlyMinBlocked =
+        totals.payableTotal < 0.5 && Boolean(branchFeatures ? !branchFeatures.paymentMethods.cod : true);
 
     const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
     const formattedAddress = [savedAddress?.address, savedAddress?.city, savedAddress?.country]
@@ -392,7 +414,15 @@ const Cart: React.FC = () => {
                                 </p>
                             </div>
 
-                            {isBelowMinOnlineOrder && (
+                            {isCheckoutDisabled && (
+                                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
+                                    {branchFeatures && !branchFeatures.checkoutEnabled
+                                        ? 'Checkout is currently paused for this branch.'
+                                        : 'No payment methods are currently enabled for this branch.'}
+                                </div>
+                            )}
+
+                            {isStripeOnlyMinBlocked && (
                                 <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
                                     Minimum order total for online payment is &#8377;0.50.
                                 </div>
@@ -401,8 +431,8 @@ const Cart: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setModalOpen(true)}
-                                disabled={isBelowMinOnlineOrder}
-                                className="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                                disabled={isCheckoutDisabled || isStripeOnlyMinBlocked}
+                                className="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-orange-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                             >
                                 <span>Proceed to Checkout</span>
                                 <ArrowForwardIcon sx={{ fontSize: 17 }} />
@@ -410,7 +440,9 @@ const Cart: React.FC = () => {
 
                             <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                                 <VerifiedUserOutlinedIcon sx={{ fontSize: 14 }} />
-                                Encrypted payment powered by Stripe
+                                {branchFeatures?.paymentMethods.cod
+                                    ? 'Online (Stripe) or Cash on Delivery'
+                                    : 'Encrypted payment powered by Stripe'}
                             </p>
                         </div>
                     </div>
@@ -418,7 +450,11 @@ const Cart: React.FC = () => {
             </div>
 
             {isModalOpen && (
-                <CheckoutReviewModal isOpen={isModalOpen} handleClose={() => setModalOpen(false)} />
+                <CheckoutReviewModal
+                    isOpen={isModalOpen}
+                    handleClose={() => setModalOpen(false)}
+                    effectiveFeatures={branchFeatures}
+                />
             )}
         </div>
     );

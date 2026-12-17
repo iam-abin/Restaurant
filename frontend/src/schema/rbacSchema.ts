@@ -18,4 +18,15 @@ export const createCompanyUserSchema = z.object({
     }),
 });
 
+export const updateCompanyUserPasswordSchema = z
+    .object({
+        password: passwordFieldSchema(4, 50, 'New password'),
+        confirmPassword: z.string({ required_error: 'Confirm password is required' }).trim(),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+        message: 'Passwords must match',
+        path: ['confirmPassword'],
+    });
+
 export type CreateCompanyUserFormSchema = z.infer<typeof createCompanyUserSchema>;
+export type UpdateCompanyUserPasswordFormSchema = z.infer<typeof updateCompanyUserPasswordSchema>;

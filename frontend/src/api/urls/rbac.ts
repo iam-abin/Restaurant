@@ -5,6 +5,7 @@ const rbacApiUrls = {
     rolesUrl: `${RBAC_URL}/roles`,
     permissionsUrl: `${RBAC_URL}/permissions`,
     rolePermissionsUrl: `${RBAC_URL}/role-permissions`,
+    resetRolePermissionsUrl: `${RBAC_URL}/role-permissions/reset`,
     usersUrl: (search?: string, role?: string) => {
         const params = new URLSearchParams();
         if (search) params.set('search', search);
@@ -29,6 +30,7 @@ const rbacApiUrls = {
         const queryString = params.toString();
         return `${RBAC_URL}/company-users${queryString ? `?${queryString}` : ''}`;
     },
+    companyUserPasswordUrl: (userId: string) => `${RBAC_URL}/company-users/${userId}/password`,
 };
 
 export default rbacApiUrls;

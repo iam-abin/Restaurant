@@ -1,5 +1,41 @@
 import mongoose from 'mongoose';
 import { IRestaurantCuisineDocument, IRestaurantDocument } from '../database/models';
+import { IBranchFeatureSettings } from './feature-settings';
+
+export const DAYS_OF_WEEK = [
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+] as const;
+
+export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
+
+export interface IDayTiming {
+    day: DayOfWeek;
+    isOpen: boolean;
+    openTime: string;
+    closeTime: string;
+}
+
+export interface IBranchHoliday {
+    date: string;
+    reason: string;
+    createdBy?: string;
+    createdAt?: Date;
+}
+
+export interface IBranchTimingInfo {
+    usesDefaultTiming: boolean;
+    weeklyTiming: IDayTiming[];
+    holidays: IBranchHoliday[];
+    todayHoliday: IBranchHoliday | null;
+    todayTiming: IDayTiming | null;
+    isOpenToday: boolean;
+}
 
 export interface IRestaurant {
     ownerId?: string;
@@ -13,6 +49,11 @@ export interface IRestaurant {
     imageUrl?: string;
     cuisines: string;
     isBlocked?: boolean;
+    usesDefaultTiming?: boolean;
+    weeklyTiming?: IDayTiming[];
+    holidays?: IBranchHoliday[];
+    usesDefaultFeatures?: boolean;
+    featureSettings?: IBranchFeatureSettings;
 }
 
 export interface IBranchCreateInput {
@@ -65,6 +106,12 @@ export interface IBranchListItem {
         country: string;
     } | null;
     staffCounts: IBranchStaffCounts;
+    usesDefaultTiming?: boolean;
+    weeklyTiming?: IDayTiming[];
+    holidays?: IBranchHoliday[];
+    usesDefaultFeatures?: boolean;
+    featureSettings?: IBranchFeatureSettings;
+    timing?: IBranchTimingInfo;
 }
 
 export interface IBranchesPaginatedData {
@@ -99,6 +146,7 @@ export interface IRestaurantResult {
     restaurantRatingsCount: number;
     myRating: number;
     cartItemsCount: number;
+    timing?: IBranchTimingInfo;
 }
 
 export interface IRestaurantResponse {
@@ -153,6 +201,7 @@ export interface IRestaurantWithCuisines {
     cuisines: IRestaurantCuisineDocument[];
     restaurantRating: number;
     restaurantRatingsCount: number;
+    timing?: IBranchTimingInfo;
 }
 
 export type RestaurantId = {

@@ -6,13 +6,17 @@ import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined';
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
+import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
+import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
-import { CountByMonth, DashboardCardData, UserRole } from '../../types';
-import LineGraph from '../../components/charts/LineGraph';
+import { CountByMonth, DashboardCardData, RevenueByMonth, UserRole } from '../../types';
+import RevenueLineGraph from '../../components/charts/RevenueLineGraph';
+import CustomerBarGraph from '../../components/charts/CustomerBarGraph';
 import DashboardCard from '../../components/cards/DashboardCard';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import { LineGraphSkeleton } from '../../components/shimmer';
+import { months } from '../../constants';
 import { restaurantIcon, totalTurnoverIcon, userIcon } from '../../components/icons/dashboardCard/SvgIcons';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchAdminDashboardCard, fetchAdminDashboardGraph } from '../../redux/thunk/dashboardThunk';
@@ -38,6 +42,7 @@ const AdminDashboard: React.FC = () => {
 
     const currentYear = new Date().getFullYear();
     const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+    const [showBranchesComparison, setShowBranchesComparison] = useState<boolean>(false);
     const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, authData?.role);
 
     useEffect(() => {
@@ -101,6 +106,30 @@ const AdminDashboard: React.FC = () => {
 
         return monthArray;
     };
+
+    const customerSource =
+        adminDashboardGraphData?.customersCountByMonth ?? adminDashboardGraphData?.profilesCountByMonth ?? [];
+    const monthlyCustomers = mapCountToMonthIndex(customerSource);
+    const monthlyRestaurants = mapCountToMonthIndex(adminDashboardGraphData?.restaurantsCountByMonth);
+
+    const monthlyRevenue = new Array<number>(12).fill(0);
+    const monthlyOrdersCount = new Array<number>(12).fill(0);
+    (adminDashboardGraphData?.revenueByMonth ?? ([] as RevenueByMonth[])).forEach((entry) => {
+        if (entry && entry.month >= 1 && entry.month <= 12) {
+            monthlyRevenue[entry.month - 1] = entry.revenue;
+            monthlyOrdersCount[entry.month - 1] = entry.ordersCount;
+        }
+    });
+
+    const totalYearRevenue = monthlyRevenue.reduce((sum, val) => sum + val, 0);
+    const totalYearOrders = monthlyOrdersCount.reduce((sum, val) => sum + val, 0);
+    const maxRevenueVal = Math.max(...monthlyRevenue, 0);
+    const peakRevenueMonth = maxRevenueVal > 0 ? months[monthlyRevenue.indexOf(maxRevenueVal)] : '—';
+
+    const totalNewCustomers = monthlyCustomers.reduce((sum, val) => sum + val, 0);
+    const avgCustomersPerMonth = (totalNewCustomers / 12).toFixed(1);
+    const maxCustomerVal = Math.max(...monthlyCustomers, 0);
+    const peakCustomerMonth = maxCustomerVal > 0 ? months[monthlyCustomers.indexOf(maxCustomerVal)] : '—';
 
     const handleYearChange = (event: SelectChangeEvent<number>): void => {
         const year: number = parseInt(event.target.value as unknown as string, 10);
@@ -169,58 +198,157 @@ const AdminDashboard: React.FC = () => {
                 ))}
             </div>
 
-            {/* Analytics Chart Card */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900">Registration Growth</h3>
-                            <p className="text-xs text-slate-500">
-                                Monthly customer & restaurant onboarding trend for {selectedYear}
-                            </p>
+            {/* Analytics Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                        Platform Growth &amp; Revenue Analytics
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                        Monthly revenue performance and new customer registrations for {selectedYear}
+                    </p>
+                </div>
+
+                <FormControl variant="outlined" size="small" className="w-36">
+                    <InputLabel id="year-select-label">Year</InputLabel>
+                    <Select
+                        labelId="year-select-label"
+                        value={selectedYear}
+                        onChange={handleYearChange}
+                        label="Year"
+                    >
+                        {availableYears.map((year) => (
+                            <MenuItem key={year} value={year}>
+                                {year}
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            </div>
+
+            {/* Dual Analytics Charts Grid */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {/* Revenue Area Line Chart */}
+                <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col">
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                                <TrendingUpOutlinedIcon fontSize="small" />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-1.5">
+                                    <h4 className="text-base font-bold text-slate-900">Revenue Trend</h4>
+                                    <Tooltip
+                                        title="Monthly gross turnover from paid orders across all branches"
+                                        arrow
+                                    >
+                                        <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 16 }} />
+                                    </Tooltip>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                    Monthly paid order revenue ({selectedYear})
+                                </p>
+                            </div>
                         </div>
-                        <Tooltip title="Number of registered customers and restaurants by month" arrow>
-                            <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 18 }} />
-                        </Tooltip>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tabular-nums">
+                                ₹{totalYearRevenue.toLocaleString('en-IN')}
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                                {totalYearOrders} orders
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                                Peak: {peakRevenueMonth}
+                            </span>
+                        </div>
                     </div>
 
-                    <FormControl variant="outlined" size="small" className="w-36">
-                        <InputLabel id="year-select-label">Year</InputLabel>
-                        <Select
-                            labelId="year-select-label"
-                            value={selectedYear}
-                            onChange={handleYearChange}
-                            label="Year"
-                        >
-                            {availableYears.map((year) => (
-                                <MenuItem key={year} value={year}>
-                                    {year}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                </div>
+                    <div className="pt-4 w-full overflow-x-auto">
+                        {graphStatus === 'failed' ? (
+                            <ApiErrorState
+                                message={graphError || 'Unable to load revenue analytics.'}
+                                onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
+                                className="h-[340px] px-4"
+                            />
+                        ) : adminDashboardGraphData ? (
+                            <RevenueLineGraph
+                                monthlyRevenue={monthlyRevenue}
+                                monthlyOrdersCount={monthlyOrdersCount}
+                            />
+                        ) : (
+                            <LineGraphSkeleton />
+                        )}
+                    </div>
+                </section>
 
-                <div className="pt-4 w-full overflow-x-auto">
-                    {graphStatus === 'failed' ? (
-                        <ApiErrorState
-                            message={graphError || 'Unable to load registration growth analytics.'}
-                            onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
-                            className="h-[360px] px-4"
-                        />
-                    ) : adminDashboardGraphData ? (
-                        <LineGraph
-                            countRestaurantsByMonthArray={mapCountToMonthIndex(
-                                adminDashboardGraphData.restaurantsCountByMonth,
-                            )}
-                            countProfilesByMonthArray={mapCountToMonthIndex(
-                                adminDashboardGraphData.profilesCountByMonth,
-                            )}
-                        />
-                    ) : (
-                        <LineGraphSkeleton />
-                    )}
-                </div>
+                {/* New Customer Registration Bar Chart */}
+                <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col">
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/80 flex items-center justify-center shrink-0">
+                                <PersonAddAlt1OutlinedIcon fontSize="small" />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-1.5">
+                                    <h4 className="text-base font-bold text-slate-900">
+                                        New Customer Registrations
+                                    </h4>
+                                    <Tooltip
+                                        title="Monthly count of newly registered customer accounts"
+                                        arrow
+                                    >
+                                        <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 16 }} />
+                                    </Tooltip>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                    Monthly customer signups ({selectedYear})
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold tabular-nums">
+                                {totalNewCustomers} signups
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                                Avg {avgCustomersPerMonth}/mo
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                                Peak: {peakCustomerMonth}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setShowBranchesComparison((prev) => !prev)}
+                                className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors ${
+                                    showBranchesComparison
+                                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                                {showBranchesComparison ? 'Hide Branches' : '+ Branches'}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="pt-4 w-full overflow-x-auto">
+                        {graphStatus === 'failed' ? (
+                            <ApiErrorState
+                                message={graphError || 'Unable to load customer registration analytics.'}
+                                onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
+                                className="h-[340px] px-4"
+                            />
+                        ) : adminDashboardGraphData ? (
+                            <CustomerBarGraph
+                                monthlyCustomers={monthlyCustomers}
+                                monthlyRestaurants={monthlyRestaurants}
+                                showBranchesComparison={showBranchesComparison}
+                            />
+                        ) : (
+                            <LineGraphSkeleton />
+                        )}
+                    </div>
+                </section>
             </div>
         </div>
     );

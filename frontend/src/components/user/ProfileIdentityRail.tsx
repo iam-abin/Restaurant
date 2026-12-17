@@ -1,12 +1,12 @@
-import { ChangeEvent, RefObject, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '@mui/material';
-import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import { ProfileFormSchema } from '../../schema';
 import ActiveSessionsModal from '../modal/ActiveSessionsModal';
+import ImageDropzone from '../common/ImageDropzone';
 
 export interface ReadinessFieldItem {
     label: string;
@@ -17,8 +17,9 @@ interface ProfileIdentityRailProps {
     profileData: ProfileFormSchema;
     email?: string;
     imageError?: string;
-    imageRef: RefObject<HTMLInputElement>;
-    onFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
+    selectedFileName?: string;
+    onImageSelect: (file: File) => void;
+    onImageClear?: () => void;
     readinessFields: ReadinessFieldItem[];
     completedCount: number;
     isProfileIncomplete: boolean;
@@ -30,8 +31,9 @@ const ProfileIdentityRail: React.FC<ProfileIdentityRailProps> = ({
     profileData,
     email,
     imageError,
-    imageRef,
-    onFileChange,
+    selectedFileName,
+    onImageSelect,
+    onImageClear,
     readinessFields,
     completedCount,
     isProfileIncomplete,
@@ -71,32 +73,28 @@ const ProfileIdentityRail: React.FC<ProfileIdentityRailProps> = ({
                         >
                             {displayInitial}
                         </Avatar>
-
-                        <input
-                            type="file"
-                            ref={imageRef}
-                            accept="image/*"
-                            onChange={onFileChange}
-                            className="hidden"
-                        />
-                        <button
-                            type="button"
-                            onClick={() => imageRef.current?.click()}
-                            title="Change profile photo"
-                            aria-label="Change profile photo"
-                            className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-slate-900 hover:bg-orange-600 text-white border-2 border-white flex items-center justify-center shadow transition-colors"
-                        >
-                            <PhotoCameraOutlinedIcon sx={{ fontSize: 16 }} />
-                        </button>
                     </div>
-
-                    {imageError && <p className="text-xs text-rose-600 mt-2">{imageError}</p>}
 
                     <div className="mt-4">
                         <h2 className="text-lg font-bold text-slate-900 truncate">
                             {profileData.name || 'Add your name'}
                         </h2>
                         <p className="text-xs text-slate-500 truncate mt-0.5">{email}</p>
+                    </div>
+
+                    <div className="mt-4">
+                        <ImageDropzone
+                            compact
+                            label="Profile Photo"
+                            previewShape="circle"
+                            previewUrl={profileData.image || null}
+                            fileName={selectedFileName || null}
+                            error={imageError}
+                            previewAlt={profileData.name || 'Customer Avatar'}
+                            uploadButtonLabel={profileData.image ? 'Change Photo' : 'Upload Photo'}
+                            onFileSelect={onImageSelect}
+                            onClear={onImageClear}
+                        />
                     </div>
 
                     <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5 text-xs">

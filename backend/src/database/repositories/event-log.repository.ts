@@ -1,5 +1,10 @@
 import { FilterQuery } from 'mongoose';
-import { EventLogModel, IEventLogDocument } from '../models';
+import {
+    EVENT_LOG_RETENTION_DAYS,
+    EVENT_LOG_RETENTION_SECONDS,
+    EventLogModel,
+    IEventLogDocument,
+} from '../models';
 import {
     ICompanyEventLog,
     ICreateEventLogDto,
@@ -8,9 +13,25 @@ import {
 } from '../../types';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../../utils';
 
+const getRetentionCutoffDate = (): Date => new Date(Date.now() - EVENT_LOG_RETENTION_SECONDS * 1000);
+
 export class EventLogRepository {
     public ensureCollection = async (): Promise<void> => {
         await EventLogModel.createCollection().catch(() => undefined);
+        await EventLogModel.syncIndexes().catch(() => undefined);
+        await this.pruneExpiredEventLogs().catch(() => 0);
+        setInterval(
+            () => {
+                void this.pruneExpiredEventLogs().catch(() => 0);
+            },
+            6 * 60 * 60 * 1000,
+        ).unref();
+    };
+
+    public pruneExpiredEventLogs = async (days = EVENT_LOG_RETENTION_DAYS): Promise<number> => {
+        const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const result = await EventLogModel.deleteMany({ createdAt: { $lt: cutoff } });
+        return result.deletedCount ?? 0;
     };
 
     public createEventLog = async (data: ICreateEventLogDto): Promise<IEventLogDocument> => {
@@ -19,7 +40,9 @@ export class EventLogRepository {
 
     public findEventLogs = async (query: IEventLogsQuery): Promise<IEventLogsPaginatedResult> => {
         const { page, limit, search, userId, userRole, actionType, resource, outcome } = query;
-        const filter: FilterQuery<IEventLogDocument> = {};
+        const filter: FilterQuery<IEventLogDocument> = {
+            createdAt: { $gte: getRetentionCutoffDate() },
+        };
 
         if (userId) filter.userId = userId;
         if (userRole) filter.userRole = userRole;

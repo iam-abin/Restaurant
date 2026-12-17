@@ -2,8 +2,9 @@ import { randomBytes } from 'crypto';
 import { injectable } from 'tsyringe';
 import { ISupportRequestDocument } from '../database/models';
 import { SupportAdminSummary, SupportRequestRepository, UserRepository } from '../database/repositories';
-import { NotFoundError } from '../errors';
+import { BadRequestError, NotFoundError } from '../errors';
 import { enqueueSupportEmail } from '../queues';
+import { FeatureSettingsService } from './feature-settings.service';
 import {
     ICreateContactUsDto,
     ICreateSupportTicketDto,
@@ -23,6 +24,7 @@ export class SupportService {
     constructor(
         private readonly supportRequestRepository: SupportRequestRepository,
         private readonly userRepository: UserRepository,
+        private readonly featureSettingsService?: FeatureSettingsService,
     ) {}
 
     public submitContactUs = async (dto: ICreateContactUsDto): Promise<ISupportRequestDocument> => {
@@ -53,6 +55,12 @@ export class SupportService {
         userId: string,
         dto: ICreateSupportTicketDto,
     ): Promise<ISupportRequestDocument> => {
+        if (this.featureSettingsService) {
+            const platformFeatures = await this.featureSettingsService.getPlatformFeatures();
+            if (!platformFeatures.supportTicketsEnabled) {
+                throw new BadRequestError('Customer support tickets are currently disabled');
+            }
+        }
         const user = await this.userRepository.findUserById(userId);
         if (!user) {
             throw new NotFoundError('Customer account not found');

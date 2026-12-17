@@ -43,7 +43,6 @@ const getOrderStatusColor = (
     const normalized = status.toLowerCase();
     if (normalized === 'delivered') return 'success';
     if (normalized === 'preparing' || normalized === 'confirmed') return 'info';
-    if (normalized === 'out for delivery' || normalized === 'out_for_delivery') return 'warning';
     return 'default';
 };
 
@@ -144,7 +143,7 @@ const CustomerManageDrawer: React.FC<ICustomerManageDrawerProps> = ({
                 PaperProps={{
                     sx: {
                         width: { xs: '100%', sm: 660, lg: 780 },
-                        backgroundColor: '#f8fafc',
+                        backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                     },
                 }}
             >

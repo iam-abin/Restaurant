@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CircularProgress } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -12,7 +12,7 @@ import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchUserProfile, updateUserProfile } from '../../redux/thunk/profileThunk';
 import { IProfile, IUser } from '../../types';
 import { useConfirmationContext } from '../../context/confirmationContext';
-import { checkFileType, hotToastMessage, IDetectedLocation } from '../../utils';
+import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { ProfileFormSchema, profileFromSchema, validateWithSchema } from '../../schema';
 import DetectLocationButton from '../../components/common/DetectLocationButton';
 import ProfileIdentityRail from '../../components/user/ProfileIdentityRail';
@@ -36,8 +36,8 @@ const Profile: React.FC = () => {
     const { authData } = useAppSelector((state) => state.authReducer);
     const { myProfile, status } = useAppSelector((state) => state.profileReducer);
 
-    const imageRef = useRef<HTMLInputElement | null>(null);
     const [selectedProfilePicture, setSelectedProfilePicture] = useState<string>('');
+    const [selectedFileName, setSelectedFileName] = useState<string>('');
     const [errors, setErrors] = useState<Partial<Record<keyof ProfileFormSchema, string>>>({});
     const [profileData, setProfileData] = useState<ProfileFormSchema>(() =>
         getInitialProfileState(myProfile, authData),
@@ -78,23 +78,23 @@ const Profile: React.FC = () => {
     const completedCount = readinessFields.filter((f) => f.done).length;
     const isProfileIncomplete = completedCount < readinessFields.length;
 
-    const fileChangeHandler = (e: ChangeEvent<HTMLInputElement>): void => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        if (!checkFileType(file, 'image')) {
-            hotToastMessage('Please select a valid image file.', 'error');
-            return;
-        }
-
+    const handleImageSelect = (file: File): void => {
         const reader = new FileReader();
         reader.onloadend = () => {
             const result = reader.result as string;
             setSelectedProfilePicture(result);
+            setSelectedFileName(file.name);
             setProfileData((prev) => ({ ...prev, image: result }));
             setErrors((prev) => ({ ...prev, image: undefined }));
         };
         reader.readAsDataURL(file);
+    };
+
+    const handleClearImage = (): void => {
+        setSelectedProfilePicture('');
+        setSelectedFileName('');
+        setProfileData((prev) => ({ ...prev, image: baselineData.image || '' }));
+        setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
     const changeHandler = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -107,6 +107,7 @@ const Profile: React.FC = () => {
 
     const handleDiscard = (): void => {
         setSelectedProfilePicture('');
+        setSelectedFileName('');
         setProfileData(baselineData);
         setErrors({});
     };
@@ -234,8 +235,9 @@ const Profile: React.FC = () => {
                     profileData={profileData}
                     email={authData?.email}
                     imageError={errors.image}
-                    imageRef={imageRef}
-                    onFileChange={fileChangeHandler}
+                    selectedFileName={selectedFileName || undefined}
+                    onImageSelect={handleImageSelect}
+                    onImageClear={selectedProfilePicture ? handleClearImage : undefined}
                     readinessFields={readinessFields}
                     completedCount={completedCount}
                     isProfileIncomplete={isProfileIncomplete}

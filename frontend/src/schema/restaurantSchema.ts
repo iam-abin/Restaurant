@@ -52,6 +52,13 @@ export const updateBranchStaffSchema = z.object({
         required_error: 'Role is required',
         invalid_type_error: 'Role must be branchAdmin or branchExecutive',
     }),
+    password: z
+        .string()
+        .trim()
+        .optional()
+        .refine((val) => !val || (val.length >= 4 && val.length <= 50), {
+            message: 'New password must be between 4 and 50 characters',
+        }),
 });
 
 export type RestaurantFormSchema = z.infer<typeof restaurantFromSchema>;

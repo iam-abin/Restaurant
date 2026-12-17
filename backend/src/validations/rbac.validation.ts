@@ -25,6 +25,12 @@ export const rolePermissionSchema = z
     })
     .strict();
 
+export const resetRolePermissionsSchema = z
+    .object({
+        roleName: trimmedString('roleName', 1, 60),
+    })
+    .strict();
+
 export const setUserPermissionSchema = z
     .object({
         permissionName: permissionNameSchema,
@@ -46,6 +52,12 @@ export const createCompanyUserSchema = z
         phone: optionalPhone10DigitSchema,
         role: enumSchema(ASSIGNABLE_COMPANY_ROLES, 'Role is required', 'Invalid company user role'),
         branchId: optionalMongoIdSchema('branchId'),
+    })
+    .strict();
+
+export const updateCompanyUserPasswordSchema = z
+    .object({
+        password: passwordSchema(4, 50, 'New password'),
     })
     .strict();
 

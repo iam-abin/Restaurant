@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { DAYS_OF_WEEK } from '../types';
 import {
     coercedNumberInRange,
     emailSchema,
     emptyToUndefined,
     enumSchema,
+    mongoIdSchema,
     optionalCoercedNumberInRange,
     optionalPhone10DigitSchema,
     optionalTrimmedString,
@@ -14,6 +16,62 @@ import {
 } from './common.validation';
 
 const STAFF_ROLES = ['branchAdmin', 'branchExecutive'] as const;
+const TIME_24H_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const dayTimingSchema = z
+    .object({
+        day: enumSchema(DAYS_OF_WEEK, 'Day is required', 'Invalid day of week'),
+        isOpen: z.boolean({ error: 'isOpen must be a boolean' }),
+        openTime: z
+            .string({ error: 'Opening time is required' })
+            .trim()
+            .regex(TIME_24H_REGEX, 'Use HH:mm format'),
+        closeTime: z
+            .string({ error: 'Closing time is required' })
+            .trim()
+            .regex(TIME_24H_REGEX, 'Use HH:mm format'),
+    })
+    .strict()
+    .refine((val) => !val.isOpen || val.openTime < val.closeTime, {
+        message: 'Closing time must be later than opening time when open',
+        path: ['closeTime'],
+    });
+
+export const weeklyTimingBodySchema = z
+    .object({
+        weeklyTiming: z
+            .array(dayTimingSchema, { error: 'weeklyTiming must be an array' })
+            .length(7, 'Timing must include all 7 days of the week')
+            .refine((items) => new Set(items.map((item) => item.day)).size === 7, {
+                message: 'Each day of the week must appear exactly once',
+            }),
+    })
+    .strict();
+
+const validIsoDateSchema = z
+    .string({ error: 'Date is required' })
+    .trim()
+    .regex(ISO_DATE_REGEX, 'Date must be in YYYY-MM-DD format')
+    .refine((val) => {
+        const [y, m, d] = val.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }, 'Invalid calendar date');
+
+export const markBranchHolidaySchema = z
+    .object({
+        date: validIsoDateSchema,
+        reason: trimmedString('Holiday reason', 2, 200),
+    })
+    .strict();
+
+export const branchHolidayParamsSchema = z
+    .object({
+        restaurantId: mongoIdSchema('restaurantId'),
+        date: validIsoDateSchema,
+    })
+    .strict();
 
 export const restaurantUpdateSchema = z
     .object({
@@ -94,5 +152,6 @@ export const updateBranchStaffSchema = z
         name: optionalTrimmedString('Staff name', 50, 1),
         phone: optionalPhone10DigitSchema,
         role: emptyToUndefined(z.enum(STAFF_ROLES).optional()),
+        password: emptyToUndefined(passwordSchema(4, 50, 'New password').optional()),
     })
     .strict();

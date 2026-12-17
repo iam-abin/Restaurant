@@ -146,7 +146,7 @@ const BranchStaffDrawer: React.FC<IBranchStaffDrawerProps> = ({ open, branch, on
                 PaperProps={{
                     sx: {
                         width: { xs: '100%', sm: 680, lg: 820 },
-                        backgroundColor: '#f8fafc',
+                        backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                     },
                 }}
             >

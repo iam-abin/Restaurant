@@ -1,25 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import {
     Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     FormControl,
+    IconButton,
+    InputAdornment,
     InputLabel,
     MenuItem,
     Select,
     TextField,
 } from '@mui/material';
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { createBranchStaffApi, updateBranchStaffApi } from '../../api/apiMethods/restaurant';
 import { BranchStaffRole, IBranchStaffItem, UserRole } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { checkRole, hotToastMessage } from '../../utils';
+import { useAppSelector } from '../../redux/hooks';
+import { RootState } from '../../redux/store';
 import {
     CreateBranchStaffFormSchema,
     createBranchStaffSchema,
     updateBranchStaffSchema,
     validateWithSchema,
 } from '../../schema';
+import AppDialog from '../common/AppDialog';
 
 interface IBranchStaffModalProps {
     open: boolean;
@@ -58,13 +62,18 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
     onClose,
     onSuccess,
 }) => {
+    const currentUser = useAppSelector((store: RootState) => store.authReducer.authData);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
+
     const [form, setForm] = useState<IStaffFormState>(INITIAL_STAFF_FORM);
+    const [showPassword, setShowPassword] = useState<boolean>(false);
     const [errors, setErrors] = useState<Partial<Record<keyof CreateBranchStaffFormSchema, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
         if (!open) return;
         setErrors({});
+        setShowPassword(false);
         if (editingStaff) {
             setForm({
                 name: editingStaff.name,
@@ -90,10 +99,12 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
         const effectiveRole = lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role;
 
         if (editingStaff) {
+            const trimmedPassword = form.password.trim();
             const validation = validateWithSchema(updateBranchStaffSchema, {
                 name: form.name,
                 phone: form.phone,
                 role: effectiveRole,
+                ...(isSuperAdmin && trimmedPassword ? { password: trimmedPassword } : {}),
             });
             if (!validation.success) {
                 setErrors(validation.errors as Partial<Record<keyof CreateBranchStaffFormSchema, string>>);
@@ -105,6 +116,9 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                     name: validation.data.name,
                     role: validation.data.role,
                     ...(validation.data.phone ? { phone: validation.data.phone } : {}),
+                    ...(isSuperAdmin && validation.data.password
+                        ? { password: validation.data.password }
+                        : {}),
                 });
                 hotToastMessage(res.message || 'Staff updated successfully', 'success');
                 onClose();
@@ -149,103 +163,27 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
     };
 
     return (
-        <Dialog
+        <AppDialog
             open={open}
-            onClose={() => !isSubmitting && onClose()}
-            fullWidth
+            onClose={onClose}
+            disableClose={isSubmitting}
             maxWidth="xs"
-            PaperProps={{ sx: { borderRadius: '16px' } }}
-        >
-            <form noValidate onSubmit={handleSubmit}>
-                <DialogTitle sx={{ fontWeight: 700 }}>
-                    {editingStaff ? 'Edit Branch Staff' : `Add Staff to ${branchName}`}
-                </DialogTitle>
-                <DialogContent className="space-y-3 pt-2">
-                    <TextField
-                        fullWidth
-                        required
-                        margin="dense"
-                        size="small"
-                        label="Full Name"
-                        value={form.name}
-                        error={!!errors.name}
-                        helperText={errors.name}
-                        onChange={(e) => {
-                            setForm((prev) => ({ ...prev, name: e.target.value }));
-                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
-                        }}
-                    />
-                    {!editingStaff && (
-                        <>
-                            <TextField
-                                fullWidth
-                                required
-                                margin="dense"
-                                size="small"
-                                type="email"
-                                label="Work Email"
-                                value={form.email}
-                                error={!!errors.email}
-                                helperText={errors.email}
-                                onChange={(e) => {
-                                    setForm((prev) => ({ ...prev, email: e.target.value }));
-                                    if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-                                }}
-                            />
-                            <TextField
-                                fullWidth
-                                required
-                                margin="dense"
-                                size="small"
-                                type="password"
-                                label="Initial Password"
-                                value={form.password}
-                                error={!!errors.password}
-                                helperText={errors.password}
-                                onChange={(e) => {
-                                    setForm((prev) => ({ ...prev, password: e.target.value }));
-                                    if (errors.password)
-                                        setErrors((prev) => ({ ...prev, password: undefined }));
-                                }}
-                            />
-                        </>
-                    )}
-                    <TextField
-                        fullWidth
-                        margin="dense"
-                        size="small"
-                        label="Phone (10 digits, optional)"
-                        value={form.phone}
-                        error={!!errors.phone}
-                        helperText={errors.phone}
-                        onChange={(e) => {
-                            setForm((prev) => ({ ...prev, phone: e.target.value }));
-                            if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
-                        }}
-                    />
-                    <FormControl fullWidth size="small" margin="dense">
-                        <InputLabel id="branch-staff-role-select-label">Branch Role</InputLabel>
-                        <Select
-                            labelId="branch-staff-role-select-label"
-                            value={lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role}
-                            label="Branch Role"
-                            disabled={lockRoleToExecutive}
-                            onChange={(e) =>
-                                setForm((prev) => ({
-                                    ...prev,
-                                    role: e.target.value as BranchStaffRole,
-                                }))
-                            }
-                        >
-                            {!lockRoleToExecutive && (
-                                <MenuItem value={UserRole.BRANCH_ADMIN}>Branch Admin (Manager)</MenuItem>
-                            )}
-                            <MenuItem value={UserRole.BRANCH_EXECUTIVE}>Branch Executive (Staff)</MenuItem>
-                        </Select>
-                    </FormControl>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                    <Button onClick={onClose} disabled={isSubmitting} sx={{ textTransform: 'none' }}>
+            accent="indigo"
+            icon={<BadgeOutlinedIcon fontSize="small" />}
+            title={editingStaff ? 'Edit Branch Staff' : `Add Staff to ${branchName}`}
+            subtitle={
+                editingStaff
+                    ? 'Update member name, phone, or branch access role'
+                    : 'Provision credentials for branch admin or executive staff'
+            }
+            onSubmit={handleSubmit}
+            actions={
+                <>
+                    <Button
+                        onClick={onClose}
+                        disabled={isSubmitting}
+                        sx={{ textTransform: 'none', color: 'text.secondary', fontWeight: 600 }}
+                    >
                         Cancel
                     </Button>
                     <Button
@@ -257,14 +195,138 @@ const BranchStaffModal: React.FC<IBranchStaffModalProps> = ({
                             '&:hover': { backgroundColor: '#4338ca' },
                             textTransform: 'none',
                             fontWeight: 600,
-                            borderRadius: '8px',
+                            borderRadius: '10px',
+                            px: 2.5,
                         }}
                     >
                         {isSubmitting ? 'Saving...' : editingStaff ? 'Save Changes' : 'Create Staff'}
                     </Button>
-                </DialogActions>
-            </form>
-        </Dialog>
+                </>
+            }
+        >
+            <div className="space-y-3">
+                <TextField
+                    fullWidth
+                    required
+                    margin="dense"
+                    size="small"
+                    label="Full Name"
+                    value={form.name}
+                    error={!!errors.name}
+                    helperText={errors.name}
+                    onChange={(e) => {
+                        setForm((prev) => ({ ...prev, name: e.target.value }));
+                        if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                    }}
+                />
+                {!editingStaff && (
+                    <>
+                        <TextField
+                            fullWidth
+                            required
+                            margin="dense"
+                            size="small"
+                            type="email"
+                            label="Work Email"
+                            value={form.email}
+                            error={!!errors.email}
+                            helperText={errors.email}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, email: e.target.value }));
+                                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                            }}
+                        />
+                        <TextField
+                            fullWidth
+                            required
+                            margin="dense"
+                            size="small"
+                            type="password"
+                            label="Initial Password"
+                            value={form.password}
+                            error={!!errors.password}
+                            helperText={errors.password}
+                            onChange={(e) => {
+                                setForm((prev) => ({ ...prev, password: e.target.value }));
+                                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                            }}
+                        />
+                    </>
+                )}
+                <TextField
+                    fullWidth
+                    margin="dense"
+                    size="small"
+                    label="Phone (10 digits, optional)"
+                    value={form.phone}
+                    error={!!errors.phone}
+                    helperText={errors.phone}
+                    onChange={(e) => {
+                        setForm((prev) => ({ ...prev, phone: e.target.value }));
+                        if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
+                />
+                {editingStaff && isSuperAdmin && (
+                    <TextField
+                        fullWidth
+                        margin="dense"
+                        size="small"
+                        type={showPassword ? 'text' : 'password'}
+                        label="New Password (optional)"
+                        value={form.password}
+                        error={!!errors.password}
+                        helperText={
+                            errors.password ||
+                            'Leave blank to keep current password (active sessions will be signed out on change)'
+                        }
+                        slotProps={{
+                            input: {
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <IconButton
+                                            size="small"
+                                            onClick={() => setShowPassword((prev) => !prev)}
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            edge="end"
+                                        >
+                                            {showPassword ? (
+                                                <VisibilityOffOutlinedIcon fontSize="small" />
+                                            ) : (
+                                                <VisibilityOutlinedIcon fontSize="small" />
+                                            )}
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                        onChange={(e) => {
+                            setForm((prev) => ({ ...prev, password: e.target.value }));
+                            if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                        }}
+                    />
+                )}
+                <FormControl fullWidth size="small" margin="dense">
+                    <InputLabel id="branch-staff-role-select-label">Branch Role</InputLabel>
+                    <Select
+                        labelId="branch-staff-role-select-label"
+                        value={lockRoleToExecutive ? UserRole.BRANCH_EXECUTIVE : form.role}
+                        label="Branch Role"
+                        disabled={lockRoleToExecutive}
+                        onChange={(e) =>
+                            setForm((prev) => ({
+                                ...prev,
+                                role: e.target.value as BranchStaffRole,
+                            }))
+                        }
+                    >
+                        {!lockRoleToExecutive && (
+                            <MenuItem value={UserRole.BRANCH_ADMIN}>Branch Admin (Manager)</MenuItem>
+                        )}
+                        <MenuItem value={UserRole.BRANCH_EXECUTIVE}>Branch Executive (Staff)</MenuItem>
+                    </Select>
+                </FormControl>
+            </div>
+        </AppDialog>
     );
 };
 

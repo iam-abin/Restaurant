@@ -12,8 +12,10 @@ import {
     getUserPermissionsDetailApi,
     removeRolePermissionApi,
     removeUserPermissionApi,
+    resetRolePermissionsApi,
     setUserPermissionApi,
 } from '../../api/apiMethods';
+import { useConfirmationContext } from '../../context/confirmationContext';
 import {
     IPermissionItem,
     IRbacUserSummary,
@@ -30,6 +32,7 @@ import ApiErrorState from '../../components/common/ApiErrorState';
 import { RbacPageSkeleton } from '../../components/shimmer';
 
 const RolesPermissions: React.FC = () => {
+    const { showConfirmation } = useConfirmationContext();
     const [activeTab, setActiveTab] = useState<number>(0);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -180,6 +183,44 @@ const RolesPermissions: React.FC = () => {
         setActiveTab(1);
     };
 
+    const handleResetRolePermissions = (roleName: string, defaultCount?: number): void => {
+        showConfirmation({
+            title: `Reset "${roleName}" to default permissions?`,
+            description:
+                defaultCount !== undefined
+                    ? `This will restore "${roleName}" back to its ${defaultCount} default system permissions and remove any custom role-level additions or removals.`
+                    : `This will restore "${roleName}" back to its default system permissions.`,
+            okayText: 'Reset to Default',
+            closeText: 'Cancel',
+            onAgree: async () => {
+                setUpdatingKey(`role:reset:${roleName}`);
+                try {
+                    const res = await resetRolePermissionsApi({ roleName });
+                    const updatedPermissions = res.data ?? [];
+                    setRolesData((prev) =>
+                        prev.map((entry) =>
+                            entry.role.name === roleName
+                                ? { ...entry, permissions: updatedPermissions }
+                                : entry,
+                        ),
+                    );
+                    hotToastMessage(res.message, 'success');
+                    if (userDetail && userDetail.user.role === roleName) {
+                        const refreshed = await getUserPermissionsDetailApi(userDetail.user._id);
+                        setUserDetail(refreshed.data ?? null);
+                    }
+                } catch (error: unknown) {
+                    hotToastMessage(
+                        (error as Error).message || 'Failed to reset role permissions to default',
+                        'error',
+                    );
+                } finally {
+                    setUpdatingKey(null);
+                }
+            },
+        });
+    };
+
     if (isLoading) {
         return <RbacPageSkeleton />;
     }
@@ -263,6 +304,7 @@ const RolesPermissions: React.FC = () => {
                         onSelectRole={setSelectedRoleName}
                         updatingKey={updatingKey}
                         onTogglePermission={handleRolePermissionToggle}
+                        onResetRoleToDefault={handleResetRolePermissions}
                     />
                 ))}
 

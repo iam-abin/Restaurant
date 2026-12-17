@@ -154,12 +154,15 @@ export class ProfileRepository {
     };
 
     findProfilesCountGroupedByMonth = async (year: number): Promise<CountByMonth[]> => {
+        const startOfYear = new Date(Date.UTC(year, 0, 1));
+        const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));
+
         const pipeline: PipelineStage[] = [
             {
                 $match: {
                     createdAt: {
-                        $gte: new Date(`${year}-01-01`),
-                        $lte: new Date(`${year}-12-31`),
+                        $gte: startOfYear,
+                        $lt: startOfNextYear,
                     },
                 },
             },

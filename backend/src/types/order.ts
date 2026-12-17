@@ -1,11 +1,11 @@
 import { IOrderDocument } from '../database/models';
+import { PaymentMethodType } from './feature-settings';
 import { Pagination } from './pagination';
 
 export enum OrderStatus {
     PENDING = 'pending',
     CONFIRMED = 'confirmed',
     PREPARING = 'preparing',
-    OUT_FOR_DELIVERY = 'outfordelivery',
     DELIVERED = 'delivered',
     FAILED = 'failed',
     CANCELLED = 'cancelled',
@@ -35,6 +35,7 @@ export interface IOrder {
     addressId: string;
     totalAmount: number;
     status: OrderStatus;
+    paymentMethod?: PaymentMethodType;
     paymentStatus?: PaymentStatus;
     stripeSessionId?: string;
     stripePaymentIntentId?: string;

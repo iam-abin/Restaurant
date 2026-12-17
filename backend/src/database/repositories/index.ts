@@ -1,4 +1,5 @@
 export * from './address.repository';
+export * from './blog.repository';
 export * from './branch-menu-override.repository';
 export * from './cart.repository';
 export * from './category.repository';
@@ -10,6 +11,8 @@ export * from './order.repository';
 export * from './ordered-item.repository';
 export * from './otp.repository';
 export * from './permission.repository';
+export * from './platform-settings.repository';
+export * from './platform-timing.repository';
 export * from './profile.repository';
 export * from './rating.repository';
 export * from './restaurant-cuisine.repository';

@@ -2,7 +2,12 @@ import makeApiCall from '../apiCall';
 import { IResponse } from '../../types/api';
 import orderApiUrls from '../urls/order';
 
-export const checkoutOrderApi = async (orderData: { restaurantId: string }): Promise<IResponse> => {
+import { PaymentMethodType } from '../../types';
+
+export const checkoutOrderApi = async (orderData: {
+    restaurantId: string;
+    paymentMethod?: PaymentMethodType;
+}): Promise<IResponse> => {
     return await makeApiCall('post', orderApiUrls.checkoutOrderUrl, orderData);
 };
 

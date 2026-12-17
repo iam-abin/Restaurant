@@ -10,10 +10,12 @@ import { NotFoundError } from './errors';
 import { errorHandler, eventLogger, rateLimiter } from './middlewares';
 import {
     authRoutes,
+    blogRoutes,
     cartRoutes,
     cuisineRoutes,
     dashboardRoutes,
     eventLogRoutes,
+    featureSettingsRoutes,
     menuRoutes,
     orderRoutes,
     profileRoutes,
@@ -65,6 +67,7 @@ app.use(eventLogger);
 
 // Other routes
 app.use(`${appConfig.API_PREFIX}/auth`, authRoutes);
+app.use(`${appConfig.API_PREFIX}/blogs`, blogRoutes);
 app.use(`${appConfig.API_PREFIX}/cart`, cartRoutes);
 app.use(`${appConfig.API_PREFIX}/cuisine`, cuisineRoutes);
 app.use(`${appConfig.API_PREFIX}/dashboard`, dashboardRoutes);
@@ -75,6 +78,7 @@ app.use(`${appConfig.API_PREFIX}/profile`, profileRoutes);
 app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
 app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
+app.use(`${appConfig.API_PREFIX}/settings`, featureSettingsRoutes);
 app.use(`${appConfig.API_PREFIX}/support`, supportRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

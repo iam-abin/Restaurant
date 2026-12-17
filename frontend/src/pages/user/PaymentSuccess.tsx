@@ -9,22 +9,32 @@ import { useAppDispatch } from '../../redux/hooks';
 import { clearCart } from '../../redux/slice/cartSlice';
 import { IVerifyPaymentResponse } from '../../types';
 
-type VerificationPhase = 'verifying' | 'paid' | 'unpaid' | 'error' | 'missing_session';
+type VerificationPhase = 'verifying' | 'paid' | 'cod_confirmed' | 'unpaid' | 'error' | 'missing_session';
 const MAX_AUTO_VERIFY_RETRIES = 2;
 const AUTO_VERIFY_RETRY_DELAY_MS = 2000;
 
 const PaymentSuccess: React.FC = () => {
     const [searchParams] = useSearchParams();
     const sessionId = searchParams.get('session_id')?.trim() || '';
+    const paymentMethod = searchParams.get('paymentMethod')?.trim() || '';
+    const codOrderId = searchParams.get('orderId')?.trim() || '';
+    const isCodOrder = paymentMethod === 'cod' && Boolean(codOrderId);
     const dispatch = useAppDispatch();
 
-    const [phase, setPhase] = useState<VerificationPhase>(sessionId ? 'verifying' : 'missing_session');
+    const [phase, setPhase] = useState<VerificationPhase>(
+        isCodOrder ? 'cod_confirmed' : sessionId ? 'verifying' : 'missing_session',
+    );
     const [verification, setVerification] = useState<IVerifyPaymentResponse | null>(null);
     const [errorMessage, setErrorMessage] = useState<string>('');
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const runVerification = useCallback(
         async (attempt: number = 0): Promise<void> => {
+            if (isCodOrder) {
+                dispatch(clearCart());
+                setPhase('cod_confirmed');
+                return;
+            }
             if (!sessionId) {
                 setPhase('missing_session');
                 return;
@@ -61,7 +71,7 @@ const PaymentSuccess: React.FC = () => {
                 setPhase('error');
             }
         },
-        [dispatch, sessionId],
+        [dispatch, sessionId, isCodOrder],
     );
 
     useEffect(() => {
@@ -87,6 +97,41 @@ const PaymentSuccess: React.FC = () => {
                         <p className="text-sm text-slate-600 dark:text-slate-400">
                             Please wait a moment while we verify your transaction with Stripe.
                         </p>
+                    </>
+                )}
+
+                {phase === 'cod_confirmed' && (
+                    <>
+                        <img src={CheckmarkSvg} alt="Order confirmed" className="w-20 h-20 mx-auto" />
+                        <div className="space-y-2">
+                            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                                Order Confirmed (Cash on Delivery)
+                            </h1>
+                            <p className="text-sm text-slate-600 dark:text-slate-400">
+                                Your order has been sent to the kitchen. Please pay cash when it arrives.
+                            </p>
+                        </div>
+
+                        {codOrderId && (
+                            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 text-xs flex justify-between">
+                                <span className="text-slate-500 dark:text-slate-400">Order Reference</span>
+                                <span className="font-bold text-slate-900 dark:text-white font-mono">
+                                    #{codOrderId.slice(-8).toUpperCase()}
+                                </span>
+                            </div>
+                        )}
+
+                        <div className="flex flex-wrap justify-center gap-3 pt-2">
+                            <Link to="/orders">
+                                <CustomButton>VIEW MY ORDERS</CustomButton>
+                            </Link>
+                            <Link
+                                to="/"
+                                className="inline-flex items-center px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                                GO TO HOME
+                            </Link>
+                        </div>
                     </>
                 )}
 

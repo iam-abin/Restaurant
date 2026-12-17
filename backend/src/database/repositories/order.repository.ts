@@ -1,16 +1,13 @@
 import mongoose, { ClientSession } from 'mongoose';
 import { singleton } from 'tsyringe';
-import { IOrder, IOrderStatusWithCounts, OrderStatus } from '../../types';
+import { IOrder, IOrderStatusWithCounts, MinMaxYears, OrderStatus, RevenueByMonth } from '../../types';
 import { IOrderDocument, OrderModel } from '../models';
-
-const PAID_FULFILLABLE_ORDER_STATUSES: OrderStatus[] = [
-    OrderStatus.CONFIRMED,
-    OrderStatus.PREPARING,
-    OrderStatus.OUT_FOR_DELIVERY,
-    OrderStatus.DELIVERED,
-];
-
-const USER_VISIBLE_ORDER_STATUSES: OrderStatus[] = [...PAID_FULFILLABLE_ORDER_STATUSES, OrderStatus.FAILED];
+import {
+    buildRestaurantOrdersPipeline,
+    buildUserOrdersPipeline,
+    PAID_FULFILLABLE_ORDER_STATUSES,
+    USER_VISIBLE_ORDER_STATUSES,
+} from './order-aggregation.helper';
 
 @singleton()
 export class OrderRepository {
@@ -39,147 +36,7 @@ export class OrderRepository {
         skip: number = 0,
         limit: number = 0,
     ): Promise<IOrderDocument[]> => {
-        const userOrders = await OrderModel.aggregate([
-            // Match visible paid/failed orders for the specific user (excludes abandoned pending checkouts)
-            {
-                $match: {
-                    userId: new mongoose.Types.ObjectId(userId),
-                    status: { $in: USER_VISIBLE_ORDER_STATUSES },
-                },
-            },
-
-            // Lookup to populate user details
-            {
-                $lookup: {
-                    from: 'users',
-                    localField: 'userId',
-                    foreignField: '_id',
-                    as: 'userDetails',
-                },
-            },
-            { $unwind: { path: '$userDetails', preserveNullAndEmptyArrays: true } },
-
-            // Lookup for restaurant details
-            {
-                $lookup: {
-                    from: 'restaurants',
-                    localField: 'restaurantId',
-                    foreignField: '_id',
-                    as: 'restaurantDetails',
-                },
-            },
-            { $unwind: { path: '$restaurantDetails', preserveNullAndEmptyArrays: true } },
-
-            // Optional lookup for branch manager/owner contact details (without overwriting restaurantDetails)
-            {
-                $lookup: {
-                    from: 'company_users',
-                    localField: 'restaurantDetails.ownerId',
-                    foreignField: '_id',
-                    as: 'ownerDetails',
-                },
-            },
-            { $unwind: { path: '$ownerDetails', preserveNullAndEmptyArrays: true } },
-
-            // Lookup for ordered items related to this order
-            {
-                $lookup: {
-                    from: 'ordereditems',
-                    localField: '_id',
-                    foreignField: 'orderId',
-                    as: 'orderedItems',
-                },
-            },
-            { $unwind: { path: '$orderedItems', preserveNullAndEmptyArrays: true } },
-
-            // Lookup menu details
-            {
-                $lookup: {
-                    from: 'menus',
-                    localField: 'orderedItems.menuItemId',
-                    foreignField: '_id',
-                    as: 'menuItemDetails',
-                },
-            },
-            { $unwind: { path: '$menuItemDetails', preserveNullAndEmptyArrays: true } },
-
-            // Lookup to join with the Address collection
-            {
-                $lookup: {
-                    from: 'addresses',
-                    localField: 'addressId',
-                    foreignField: '_id',
-                    as: 'address',
-                },
-            },
-            {
-                $unwind: {
-                    path: '$address',
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-
-            // Group by Order ID to aggregate ordered items into arrays
-            {
-                $group: {
-                    _id: '$_id',
-                    restaurantDetails: { $first: '$restaurantDetails' },
-                    ownerDetails: { $first: '$ownerDetails' },
-                    userDetails: { $first: '$userDetails' },
-                    status: { $first: '$status' },
-                    totalAmount: { $first: '$totalAmount' },
-                    address: { $first: '$address' },
-                    orderedItems: {
-                        $push: {
-                            $cond: [
-                                { $ifNull: ['$orderedItems._id', false] },
-                                {
-                                    name: { $ifNull: ['$menuItemDetails.name', 'Menu Item'] },
-                                    imageUrl: { $ifNull: ['$menuItemDetails.imageUrl', ''] },
-                                    quantity: '$orderedItems.quantity',
-                                    price: '$orderedItems.menuItemPrice',
-                                },
-                                '$$REMOVE',
-                            ],
-                        },
-                    },
-                    createdAt: { $first: '$createdAt' },
-                },
-            },
-
-            {
-                $project: {
-                    _id: 1,
-                    restaurantDetails: {
-                        name: { $ifNull: ['$restaurantDetails.name', '$ownerDetails.name'] },
-                        email: '$ownerDetails.email',
-                        phone: { $ifNull: ['$restaurantDetails.phone', '$ownerDetails.phone'] },
-                    },
-                    userDetails: {
-                        name: '$userDetails.name',
-                        email: '$userDetails.email',
-                        phone: '$userDetails.phone',
-                    },
-                    status: 1,
-                    totalAmount: 1,
-                    address: {
-                        _id: 1,
-                        userId: 1,
-                        address: 1,
-                        city: 1,
-                        country: 1,
-                    },
-                    orderedItems: 1,
-                    createdAt: 1,
-                },
-            },
-
-            { $sort: { createdAt: -1 } },
-            { $skip: skip },
-            { $limit: limit },
-        ]);
-
-        return userOrders;
+        return await OrderModel.aggregate(buildUserOrdersPipeline(userId, skip, limit));
     };
 
     findRestaurantOrders = async (
@@ -187,117 +44,7 @@ export class OrderRepository {
         skip: number = 0,
         limit: number = 0,
     ): Promise<IOrderDocument[]> => {
-        const restaurantOrders = await OrderModel.aggregate([
-            // Match paid/active orders for this branch (excludes unpaid pending/failed/cancelled checkouts)
-            {
-                $match: {
-                    restaurantId: new mongoose.Types.ObjectId(restaurantId),
-                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
-                },
-            },
-
-            // Lookup to populate user details
-            {
-                $lookup: {
-                    from: 'users',
-                    localField: 'userId',
-                    foreignField: '_id',
-                    as: 'userDetails',
-                },
-            },
-            { $unwind: { path: '$userDetails', preserveNullAndEmptyArrays: true } },
-
-            // Lookup to populate ordered items
-            {
-                $lookup: {
-                    from: 'ordereditems',
-                    localField: '_id',
-                    foreignField: 'orderId',
-                    as: 'orderedItems',
-                },
-            },
-            { $unwind: { path: '$orderedItems', preserveNullAndEmptyArrays: true } },
-
-            // Lookup to populate menu items in orderedItems
-            {
-                $lookup: {
-                    from: 'menus',
-                    localField: 'orderedItems.menuItemId',
-                    foreignField: '_id',
-                    as: 'menuItemDetails',
-                },
-            },
-            { $unwind: { path: '$menuItemDetails', preserveNullAndEmptyArrays: true } },
-
-            // Lookup to join with the Address collection
-            {
-                $lookup: {
-                    from: 'addresses',
-                    localField: 'addressId',
-                    foreignField: '_id',
-                    as: 'address',
-                },
-            },
-            {
-                $unwind: {
-                    path: '$address',
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-
-            // Group ordered items by orderId
-            {
-                $group: {
-                    _id: '$_id',
-                    userDetails: { $first: '$userDetails' },
-                    status: { $first: '$status' },
-                    totalAmount: { $first: '$totalAmount' },
-                    address: { $first: '$address' },
-                    orderedItems: {
-                        $push: {
-                            $cond: [
-                                { $ifNull: ['$orderedItems._id', false] },
-                                {
-                                    name: { $ifNull: ['$menuItemDetails.name', 'Menu Item'] },
-                                    imageUrl: { $ifNull: ['$menuItemDetails.imageUrl', ''] },
-                                    quantity: '$orderedItems.quantity',
-                                    price: '$orderedItems.menuItemPrice',
-                                },
-                                '$$REMOVE',
-                            ],
-                        },
-                    },
-                    createdAt: { $first: '$createdAt' },
-                },
-            },
-
-            {
-                $project: {
-                    _id: 1,
-                    userDetails: {
-                        name: '$userDetails.name',
-                        email: '$userDetails.email',
-                        phone: '$userDetails.phone',
-                    },
-                    status: 1,
-                    totalAmount: 1,
-                    address: {
-                        _id: 1,
-                        userId: 1,
-                        address: 1,
-                        city: 1,
-                        country: 1,
-                    },
-                    orderedItems: 1,
-                    createdAt: 1,
-                },
-            },
-
-            { $sort: { createdAt: -1 } },
-            { $skip: skip },
-            { $limit: limit },
-        ]);
-        return restaurantOrders;
+        return await OrderModel.aggregate(buildRestaurantOrdersPipeline(restaurantId, skip, limit));
     };
 
     findOrderById = async (
@@ -453,5 +200,64 @@ export class OrderRepository {
             restaurantId,
             status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
         });
+    };
+
+    findMonthlyRevenueGroupedByMonth = async (year: number): Promise<RevenueByMonth[]> => {
+        const startOfYear = new Date(Date.UTC(year, 0, 1));
+        const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));
+
+        return await OrderModel.aggregate<RevenueByMonth>([
+            {
+                $match: {
+                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                    createdAt: {
+                        $gte: startOfYear,
+                        $lt: startOfNextYear,
+                    },
+                },
+            },
+            {
+                $group: {
+                    _id: { month: { $month: '$createdAt' } },
+                    revenue: { $sum: '$totalAmount' },
+                    ordersCount: { $sum: 1 },
+                },
+            },
+            {
+                $project: {
+                    _id: 0,
+                    month: '$_id.month',
+                    revenue: { $round: ['$revenue', 2] },
+                    ordersCount: 1,
+                },
+            },
+            { $sort: { month: 1 } },
+        ]);
+    };
+
+    findOrderMinMaxYears = async (): Promise<MinMaxYears> => {
+        const result = await OrderModel.aggregate<MinMaxYears>([
+            {
+                $match: {
+                    status: { $in: PAID_FULFILLABLE_ORDER_STATUSES },
+                },
+            },
+            {
+                $group: {
+                    _id: null,
+                    minYear: { $min: { $year: '$createdAt' } },
+                    maxYear: { $max: { $year: '$createdAt' } },
+                },
+            },
+            {
+                $project: {
+                    _id: 0,
+                    minYear: 1,
+                    maxYear: 1,
+                },
+            },
+        ]);
+
+        return result.length > 0 ? result[0] : { minYear: null, maxYear: null };
     };
 }

@@ -5,7 +5,9 @@ import {
     IBranchListItem,
     IBranchStaffItem,
     IBranchStaffPaginatedResponse,
+    IBranchTimingInfo,
     ICreateBranchStaffPayload,
+    IDayTiming,
     IResponse,
     IUpdateBranchStaffPayload,
 } from '../../types';
@@ -121,5 +123,51 @@ export const toggleBranchStaffBlockApi = async (
     return makeApiCall<IBranchStaffItem>(
         'patch',
         restaurantApiUrls.branchStaffBlockUrl(restaurantId, userId),
+    );
+};
+
+export const getDefaultBranchTimingApi = async (): Promise<IResponse<{ weeklyTiming: IDayTiming[] }>> => {
+    return makeApiCall<{ weeklyTiming: IDayTiming[] }>('get', restaurantApiUrls.defaultTimingUrl);
+};
+
+export const updateDefaultBranchTimingApi = async (
+    weeklyTiming: IDayTiming[],
+): Promise<IResponse<{ weeklyTiming: IDayTiming[] }>> => {
+    return makeApiCall<{ weeklyTiming: IDayTiming[] }>('put', restaurantApiUrls.defaultTimingUrl, {
+        weeklyTiming,
+    });
+};
+
+export const getBranchTimingApi = async (restaurantId: string): Promise<IResponse<IBranchTimingInfo>> => {
+    return makeApiCall<IBranchTimingInfo>('get', restaurantApiUrls.branchTimingUrl(restaurantId));
+};
+
+export const updateBranchTimingApi = async (
+    restaurantId: string,
+    weeklyTiming: IDayTiming[],
+): Promise<IResponse<IBranchTimingInfo>> => {
+    return makeApiCall<IBranchTimingInfo>('put', restaurantApiUrls.branchTimingUrl(restaurantId), {
+        weeklyTiming,
+    });
+};
+
+export const resetBranchTimingApi = async (restaurantId: string): Promise<IResponse<IBranchTimingInfo>> => {
+    return makeApiCall<IBranchTimingInfo>('post', restaurantApiUrls.branchTimingResetUrl(restaurantId));
+};
+
+export const markBranchHolidayApi = async (
+    restaurantId: string,
+    payload: { date: string; reason: string },
+): Promise<IResponse<IBranchTimingInfo>> => {
+    return makeApiCall<IBranchTimingInfo>('post', restaurantApiUrls.branchHolidaysUrl(restaurantId), payload);
+};
+
+export const removeBranchHolidayApi = async (
+    restaurantId: string,
+    date: string,
+): Promise<IResponse<IBranchTimingInfo>> => {
+    return makeApiCall<IBranchTimingInfo>(
+        'delete',
+        restaurantApiUrls.branchHolidayDateUrl(restaurantId, date),
     );
 };

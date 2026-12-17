@@ -8,7 +8,7 @@ import {
     IEventLogsQuery,
 } from '../types';
 import { winstonLogError } from '../utils';
-import { resolveCompanyActionDetails, sanitizeEventMetadata } from './event-log.helper';
+import { resolveCompanyActionDetails, sanitizeEventMetadata } from '../helpers/event-log.helper';
 
 export { resolveCompanyActionDetails, sanitizeEventMetadata };
 

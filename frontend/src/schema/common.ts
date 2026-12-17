@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateImageFile } from '../utils/validateFile';
 
 export const MONGO_OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 export const TEN_DIGIT_PHONE_REGEX = /^\d{10}$/;
@@ -112,7 +113,15 @@ export const optionalCoercedNumberInRange = (label: string, min: number, max: nu
 
 export const optionalImageFileSchema = z
     .instanceof(File)
-    .refine((file) => file.size > 0, { message: 'Image file cannot be empty' })
+    .superRefine((file, ctx) => {
+        const result = validateImageFile(file);
+        if (!result.valid) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: result.message,
+            });
+        }
+    })
     .optional();
 
 export const extractZodFieldErrors = <K extends string = string>(
