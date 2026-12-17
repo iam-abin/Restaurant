@@ -1,0 +1,117 @@
+import { autoInjectable } from 'tsyringe';
+import { MenuModel } from '../database/models';
+import { PlatformSettingsRepository } from '../database/repositories';
+import { BadRequestError, ForbiddenError } from '../errors';
+import {
+    hydrateSpotlightProductsByIds,
+    normalizeBannerImageUrls,
+    normalizeUniqueObjectIds,
+} from '../helpers/landing-showcase.helper';
+import {
+    ILandingShowcaseResponse,
+    LandingBannerSlotInput,
+    MAX_LANDING_BANNER_IMAGES,
+    MAX_LANDING_SPOTLIGHT_DISHES,
+    UserRole,
+} from '../types';
+import { uploadImageOnCloudinary } from '../utils';
+import { ISettingsActor } from './feature-settings.service';
+
+@autoInjectable()
+export class LandingShowcaseService {
+    constructor(private readonly platformSettingsRepository: PlatformSettingsRepository) {}
+
+    public getLandingShowcase = async (): Promise<ILandingShowcaseResponse> => {
+        const doc = await this.platformSettingsRepository.getSettings();
+        const stored = doc?.landingShowcase;
+        const bannerImages = normalizeBannerImageUrls(stored?.bannerImages ?? []);
+        const rawIds = (stored?.spotlightProductIds ?? []).map((id) => id.toString());
+        const spotlightProducts = await hydrateSpotlightProductsByIds(rawIds);
+
+        return {
+            bannerImages,
+            spotlightProductIds: spotlightProducts.map((product) => product._id),
+            spotlightProducts,
+        };
+    };
+
+    public updateLandingShowcase = async (
+        input: {
+            bannerSlots: LandingBannerSlotInput[];
+            spotlightProductIds: string[];
+        },
+        files: Express.Multer.File[],
+        actor: ISettingsActor,
+    ): Promise<ILandingShowcaseResponse> => {
+        if (actor.role !== UserRole.SUPER_ADMIN) {
+            throw new ForbiddenError('Only superAdmin can modify landing page banner and spotlight dishes');
+        }
+
+        if (input.bannerSlots.length > MAX_LANDING_BANNER_IMAGES) {
+            throw new BadRequestError(`Maximum ${MAX_LANDING_BANNER_IMAGES} banner images are allowed`);
+        }
+
+        const uniqueSpotlightIds = normalizeUniqueObjectIds(input.spotlightProductIds);
+        if (input.spotlightProductIds.length > MAX_LANDING_SPOTLIGHT_DISHES) {
+            throw new BadRequestError(
+                `Maximum ${MAX_LANDING_SPOTLIGHT_DISHES} spotlight dishes can be selected`,
+            );
+        }
+
+        if (uniqueSpotlightIds.length > 0) {
+            const validCount = await MenuModel.countDocuments({
+                _id: { $in: uniqueSpotlightIds },
+                isGlobal: true,
+                isClosed: { $ne: true },
+            });
+            if (validCount !== uniqueSpotlightIds.length) {
+                throw new BadRequestError(
+                    'One or more selected spotlight dishes are invalid or no longer active globally',
+                );
+            }
+        }
+
+        const uploadedUrlByIndex = new Map<number, string>();
+        const newFileIndices = Array.from(
+            new Set(
+                input.bannerSlots
+                    .filter((slot): slot is { kind: 'new'; fileIndex: number } => slot.kind === 'new')
+                    .map((slot) => slot.fileIndex),
+            ),
+        );
+
+        await Promise.all(
+            newFileIndices.map(async (fileIndex) => {
+                const file = files[fileIndex];
+                if (!file) {
+                    throw new BadRequestError(`Missing uploaded image file for banner slot ${fileIndex + 1}`);
+                }
+                const uploadedUrl = await uploadImageOnCloudinary(file);
+                if (!uploadedUrl) {
+                    throw new BadRequestError('Failed to upload banner image to storage');
+                }
+                uploadedUrlByIndex.set(fileIndex, uploadedUrl);
+            }),
+        );
+
+        const resolvedBannerImages = normalizeBannerImageUrls(
+            input.bannerSlots.map((slot) => {
+                return slot.kind === 'existing' ? slot.url : (uploadedUrlByIndex.get(slot.fileIndex) ?? '');
+            }),
+        );
+
+        await this.platformSettingsRepository.upsertLandingShowcase(
+            resolvedBannerImages,
+            uniqueSpotlightIds,
+            actor.userId,
+        );
+
+        const spotlightProducts = await hydrateSpotlightProductsByIds(uniqueSpotlightIds);
+
+        return {
+            bannerImages: resolvedBannerImages,
+            spotlightProductIds: spotlightProducts.map((product) => product._id),
+            spotlightProducts,
+        };
+    };
+}

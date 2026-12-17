@@ -8,6 +8,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 
 import { getPublicCatalogShowcaseApi } from '../../api/apiMethods/menu';
+import { getPublicLandingShowcaseApi } from '../../api/apiMethods';
 import { useAppSelector } from '../../redux/hooks';
 import { ICategoryTreeItem, IPublicShowcaseBranch, IPublicShowcaseProduct, UserRole } from '../../types';
 import LandingHero from '../../components/landing/LandingHero';
@@ -36,6 +37,23 @@ const Landing: React.FC = () => {
     const [featuredOnly, setFeaturedOnly] = useState<boolean>(false);
     const [page, setPage] = useState<number>(1);
     const [selectedProduct, setSelectedProduct] = useState<IPublicShowcaseProduct | null>(null);
+    const [heroBannerImages, setHeroBannerImages] = useState<string[]>([]);
+    const [heroSpotlightProducts, setHeroSpotlightProducts] = useState<IPublicShowcaseProduct[]>([]);
+
+    useEffect(() => {
+        const loadHeroShowcase = async () => {
+            try {
+                const res = await getPublicLandingShowcaseApi();
+                if (res.data) {
+                    setHeroBannerImages(res.data.bannerImages ?? []);
+                    setHeroSpotlightProducts(res.data.spotlightProducts ?? []);
+                }
+            } catch {
+                // Keep default hero artwork & spotlight dish fallback if unavailable
+            }
+        };
+        void loadHeroShowcase();
+    }, []);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -107,7 +125,8 @@ const Landing: React.FC = () => {
                 totalBranchesCount={totalBranchesCount}
                 totalProductsCount={totalCount}
                 totalCategoriesCount={categories.length}
-                spotlightProduct={products[0] ?? null}
+                bannerImages={heroBannerImages}
+                spotlightProducts={heroSpotlightProducts}
                 onSelectProduct={setSelectedProduct}
             />
 

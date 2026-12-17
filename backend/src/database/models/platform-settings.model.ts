@@ -2,10 +2,16 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import { IBranchFeatureSettings, IPaymentMethodFlags, IPlatformFeatureSettings } from '../../types';
 import { omitDocFields } from '../../utils';
 
+export interface ILandingShowcaseSubdoc {
+    bannerImages: string[];
+    spotlightProductIds: Types.ObjectId[];
+}
+
 export interface IPlatformSettingsDocument extends Document {
     _id: Types.ObjectId;
     key: 'default';
     features: IPlatformFeatureSettings;
+    landingShowcase?: ILandingShowcaseSubdoc;
     updatedBy?: Types.ObjectId;
 }
 
@@ -47,6 +53,20 @@ const platformFeaturesSubSchema = new Schema<IPlatformFeatureSettings>(
     { _id: false },
 );
 
+const landingShowcaseSubSchema = new Schema<ILandingShowcaseSubdoc>(
+    {
+        bannerImages: {
+            type: [{ type: String, trim: true }],
+            default: [],
+        },
+        spotlightProductIds: {
+            type: [{ type: Schema.Types.ObjectId, ref: 'Menu' }],
+            default: [],
+        },
+    },
+    { _id: false },
+);
+
 const platformSettingsSchema = new Schema<IPlatformSettingsDocument>(
     {
         key: {
@@ -65,6 +85,14 @@ const platformSettingsSchema = new Schema<IPlatformSettingsDocument>(
                 ratingsEnabled: true,
                 blogsEnabled: true,
                 supportTicketsEnabled: true,
+            }),
+        },
+        landingShowcase: {
+            type: landingShowcaseSubSchema,
+            required: false,
+            default: () => ({
+                bannerImages: [],
+                spotlightProductIds: [],
             }),
         },
         updatedBy: {

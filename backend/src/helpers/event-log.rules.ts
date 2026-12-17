@@ -180,6 +180,14 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
     },
     {
         method: 'PUT',
+        pattern: /^\/settings\/platform\/landing-showcase$/,
+        actionType: 'PLATFORM_LANDING_SHOWCASE_UPDATED',
+        resource: 'feature_settings',
+        verb: 'Updated',
+        noun: 'landing page banner and spotlight dishes',
+    },
+    {
+        method: 'PUT',
         pattern: /^\/settings\/branches\/([^/]+)$/,
         actionType: 'BRANCH_SETTINGS_UPDATED',
         resource: 'feature_settings',

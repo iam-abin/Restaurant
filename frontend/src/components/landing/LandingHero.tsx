@@ -1,12 +1,12 @@
-import { ChangeEvent } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepartmentOutlined';
 import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
 import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 
-import PizzaImage from '../../assets/landing/hero_pizza.png';
 import { IPublicShowcaseProduct } from '../../types';
 import { IDetectedLocation } from '../../utils';
 import DetectLocationButton from '../common/DetectLocationButton';
@@ -18,7 +18,8 @@ interface LandingHeroProps {
     totalBranchesCount: number;
     totalProductsCount: number;
     totalCategoriesCount: number;
-    spotlightProduct: IPublicShowcaseProduct | null;
+    bannerImages?: string[];
+    spotlightProducts?: IPublicShowcaseProduct[];
     onSelectProduct: (product: IPublicShowcaseProduct) => void;
 }
 
@@ -29,9 +30,24 @@ const LandingHero: React.FC<LandingHeroProps> = ({
     totalBranchesCount,
     totalProductsCount,
     totalCategoriesCount,
-    spotlightProduct,
+    bannerImages = [],
+    spotlightProducts = [],
     onSelectProduct,
 }) => {
+    const [rotationTick, setRotationTick] = useState<number>(0);
+
+    useEffect(() => {
+        if (bannerImages.length <= 1 && spotlightProducts.length <= 1) return;
+        const timer = window.setInterval(() => {
+            setRotationTick((prev) => prev + 1);
+        }, 4000);
+        return () => window.clearInterval(timer);
+    }, [bannerImages.length, spotlightProducts.length]);
+
+    const hasCustomBanners = bannerImages.length > 0;
+    const activeBannerImage = hasCustomBanners ? bannerImages[rotationTick % bannerImages.length] : null;
+    const activeSpotlightProduct =
+        spotlightProducts.length > 0 ? spotlightProducts[rotationTick % spotlightProducts.length] : null;
     return (
         <>
             {/* Hero Section */}
@@ -117,22 +133,29 @@ const LandingHero: React.FC<LandingHeroProps> = ({
                     <div className="lg:col-span-5 relative flex justify-center">
                         <div className="relative w-full max-w-md">
                             <div className="rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700/70 p-4 shadow-2xl">
-                                <img
-                                    src={PizzaImage}
-                                    alt="Featured Restro Culinary Dish"
-                                    className="w-full h-[360px] object-contain rounded-2xl"
-                                />
+                                {activeBannerImage ? (
+                                    <img
+                                        src={activeBannerImage}
+                                        alt="Featured Restro Culinary Dish"
+                                        className="w-full h-[360px] object-cover rounded-2xl"
+                                    />
+                                ) : (
+                                    <div className="w-full h-[360px] rounded-2xl bg-slate-900/70 border border-dashed border-slate-700/80 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+                                        <PhotoLibraryOutlinedIcon sx={{ fontSize: 32 }} />
+                                        <span>No banner image configured</span>
+                                    </div>
+                                )}
                             </div>
 
-                            {spotlightProduct && (
+                            {activeSpotlightProduct && (
                                 <button
                                     type="button"
-                                    onClick={() => onSelectProduct(spotlightProduct)}
+                                    onClick={() => onSelectProduct(activeSpotlightProduct)}
                                     className="hidden sm:flex items-center gap-3 text-left absolute -bottom-5 -left-6 bg-white text-slate-900 p-3.5 rounded-2xl shadow-2xl border border-slate-200 hover:scale-[1.02] transition-transform max-w-[270px]"
                                 >
                                     <img
-                                        src={spotlightProduct.imageUrl}
-                                        alt={spotlightProduct.name}
+                                        src={activeSpotlightProduct.imageUrl}
+                                        alt={activeSpotlightProduct.name}
                                         className="w-12 h-12 rounded-xl object-cover shrink-0"
                                     />
                                     <div className="min-w-0">
@@ -140,12 +163,12 @@ const LandingHero: React.FC<LandingHeroProps> = ({
                                             Spotlight Dish
                                         </span>
                                         <p className="text-xs font-extrabold truncate">
-                                            {spotlightProduct.name}
+                                            {activeSpotlightProduct.name}
                                         </p>
                                         <p className="text-xs font-bold text-emerald-700 mt-0.5">
-                                            &#8377;{spotlightProduct.salePrice}
-                                            {spotlightProduct.categoryName
-                                                ? ` • ${spotlightProduct.categoryName}`
+                                            &#8377;{activeSpotlightProduct.salePrice}
+                                            {activeSpotlightProduct.categoryName
+                                                ? ` • ${activeSpotlightProduct.categoryName}`
                                                 : ''}
                                         </p>
                                     </div>

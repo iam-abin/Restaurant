@@ -2,11 +2,12 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { FeatureSettingsController } from '../controllers';
 import { PERMISSIONS } from '../constants';
-import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
+import { auth, checkCurrentUser, multerUpload, rateLimiter, validateRequest } from '../middlewares';
 import { UserRole } from '../types';
 import {
     mongoIdParamsSchema,
     updateBranchFeatureSettingsSchema,
+    updateLandingShowcaseSchema,
     updatePlatformFeatureSettingsSchema,
 } from '../validations';
 
@@ -24,6 +25,30 @@ router.get(
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 200 }),
     validateRequest({ params: mongoIdParamsSchema('restaurantId') }),
     featureSettingsController.getPublicBranchFeatures,
+);
+
+router.get(
+    '/public/landing-showcase',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 200 }),
+    featureSettingsController.getPublicLandingShowcase,
+);
+
+router.get(
+    '/platform/landing-showcase',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_READ, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
+    featureSettingsController.getPlatformLandingShowcase,
+);
+
+router.put(
+    '/platform/landing-showcase',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
+    multerUpload.array('bannerImages', 4),
+    validateRequest({ body: updateLandingShowcaseSchema }),
+    featureSettingsController.updatePlatformLandingShowcase,
 );
 
 router.get(

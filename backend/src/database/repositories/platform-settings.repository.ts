@@ -29,6 +29,26 @@ export class PlatformSettingsRepository {
         );
     };
 
+    upsertLandingShowcase = async (
+        bannerImages: string[],
+        spotlightProductIds: string[],
+        updatedBy?: string,
+    ): Promise<IPlatformSettingsDocument> => {
+        return PlatformSettingsModel.findOneAndUpdate(
+            { key: 'default' },
+            {
+                $set: {
+                    landingShowcase: {
+                        bannerImages,
+                        spotlightProductIds,
+                    },
+                    ...(updatedBy ? { updatedBy } : {}),
+                },
+            },
+            { new: true, upsert: true },
+        );
+    };
+
     updateBranchFeatureSettings = async (
         restaurantId: string,
         featureSettings: IBranchFeatureSettings,

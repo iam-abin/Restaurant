@@ -6,6 +6,7 @@ import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
+import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import { getPlatformFeaturesApi, updatePlatformFeaturesApi } from '../../api/apiMethods';
 import { IPlatformFeatureSettings } from '../../types';
 import { hotToastMessage } from '../../utils';
@@ -13,14 +14,21 @@ import ApiErrorState from '../../components/common/ApiErrorState';
 import FeatureTogglesPanel from '../../components/common/FeatureTogglesPanel';
 import SettingsSubTabs, { ISettingsSubTabItem } from '../../components/settings/SettingsSubTabs';
 import AppearanceSettingsPanel from '../../components/settings/AppearanceSettingsPanel';
+import LandingShowcaseSettingsPanel from '../../components/settings/LandingShowcaseSettingsPanel';
 
-type PlatformSettingsTab = 'features' | 'appearance';
+type PlatformSettingsTab = 'features' | 'appearance' | 'landing';
+
+const resolveTabFromParam = (tabParam: string | null): PlatformSettingsTab => {
+    if (tabParam === 'appearance') return 'appearance';
+    if (tabParam === 'landing') return 'landing';
+    return 'features';
+};
 
 const PlatformSettings: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab: PlatformSettingsTab =
-        searchParams.get('tab') === 'appearance' ? 'appearance' : 'features';
-    const [activeTab, setActiveTab] = useState<PlatformSettingsTab>(initialTab);
+    const [activeTab, setActiveTab] = useState<PlatformSettingsTab>(() =>
+        resolveTabFromParam(searchParams.get('tab')),
+    );
     const [loading, setLoading] = useState<boolean>(true);
     const [saving, setSaving] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
@@ -29,7 +37,7 @@ const PlatformSettings: React.FC = () => {
 
     const handleTabChange = (nextTab: PlatformSettingsTab): void => {
         setActiveTab(nextTab);
-        setSearchParams(nextTab === 'appearance' ? { tab: 'appearance' } : {}, { replace: true });
+        setSearchParams(nextTab === 'features' ? {} : { tab: nextTab }, { replace: true });
     };
 
     const loadPlatformSettings = useCallback(async () => {
@@ -84,6 +92,11 @@ const PlatformSettings: React.FC = () => {
             id: 'appearance',
             label: 'Appearance & Themes',
             icon: <PaletteOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
+        {
+            id: 'landing',
+            label: 'Landing Banner & Spotlight',
+            icon: <PhotoLibraryOutlinedIcon sx={{ fontSize: 17 }} />,
         },
     ];
 
@@ -174,6 +187,8 @@ const PlatformSettings: React.FC = () => {
 
             {activeTab === 'appearance' ? (
                 <AppearanceSettingsPanel accentColor="indigo" />
+            ) : activeTab === 'landing' ? (
+                <LandingShowcaseSettingsPanel />
             ) : (
                 renderFeatureControlsTab()
             )}

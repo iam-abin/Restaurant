@@ -3,6 +3,7 @@ import featureSettingsApiUrls from '../urls/featureSettings';
 import {
     IBranchFeatureSettings,
     IBranchFeatureSettingsResponse,
+    ILandingShowcaseResponse,
     IPlatformFeatureSettings,
     IResponse,
 } from '../../types';
@@ -53,5 +54,24 @@ export const resetBranchFeaturesApi = async (
     return makeApiCall<IBranchFeatureSettingsResponse>(
         'post',
         featureSettingsApiUrls.resetBranchUrl(restaurantId),
+    );
+};
+
+export const getPublicLandingShowcaseApi = async (): Promise<IResponse<ILandingShowcaseResponse>> => {
+    return makeApiCall<ILandingShowcaseResponse>('get', featureSettingsApiUrls.publicLandingShowcaseUrl);
+};
+
+export const getPlatformLandingShowcaseApi = async (): Promise<IResponse<ILandingShowcaseResponse>> => {
+    return makeApiCall<ILandingShowcaseResponse>('get', featureSettingsApiUrls.platformLandingShowcaseUrl);
+};
+
+export const updatePlatformLandingShowcaseApi = async (
+    formData: FormData,
+): Promise<IResponse<ILandingShowcaseResponse>> => {
+    return makeApiCall<ILandingShowcaseResponse>(
+        'put',
+        featureSettingsApiUrls.platformLandingShowcaseUrl,
+        formData,
+        true,
     );
 };

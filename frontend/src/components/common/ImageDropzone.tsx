@@ -74,7 +74,11 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
         e.target.value = '';
     };
 
+    const isFileTransfer = (e: React.DragEvent<HTMLDivElement>): boolean =>
+        Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
     const handleDragEnter = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!isFileTransfer(e)) return;
         e.preventDefault();
         e.stopPropagation();
         if (disabled) return;
@@ -83,6 +87,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
     };
 
     const handleDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!isFileTransfer(e)) return;
         e.preventDefault();
         e.stopPropagation();
         if (disabled) return;
@@ -91,6 +96,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
     };
 
     const handleDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!isFileTransfer(e)) return;
         e.preventDefault();
         e.stopPropagation();
         dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
@@ -100,6 +106,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
     };
 
     const handleDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+        if (!isFileTransfer(e)) return;
         e.preventDefault();
         e.stopPropagation();
         dragDepthRef.current = 0;
@@ -182,6 +189,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
                             <img
                                 src={previewUrl || ''}
                                 alt={previewAlt}
+                                draggable={false}
                                 className="w-full h-full object-cover"
                             />
                             <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition-colors flex items-center justify-center">
