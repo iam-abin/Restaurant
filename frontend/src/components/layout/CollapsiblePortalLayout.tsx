@@ -10,6 +10,7 @@ import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import PageTransition from '../framer-motion/PageTransition';
 import ProfileMenuDropdown from '../common/ProfileMenuDropdown';
+import PortalLiveClock from '../common/PortalLiveClock';
 import { RouteContentSkeleton } from '../shimmer';
 
 export interface IPortalNavItem {
@@ -421,7 +422,9 @@ const CollapsiblePortalLayout: React.FC<CollapsiblePortalLayoutProps> = ({
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                            <PortalLiveClock accent={accent} />
+
                             <div className="hidden sm:flex items-center">
                                 <span className={roleChipClassName}>
                                     {roleChipIcon}
