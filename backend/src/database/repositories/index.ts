@@ -24,3 +24,4 @@ export * from './session.repository';
 export * from './support-request.repository';
 export * from './user-permission.repository';
 export * from './user.repository';
+export * from './webhook-event.repository';

@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
+import { checkCurrentUser, auth, validateRequest, rateLimiter, idempotencyMiddleware } from '../middlewares';
 import {
     checkoutOrderSchema,
     collectCashPaymentSchema,
@@ -36,6 +36,7 @@ router.post(
     auth(PERMISSIONS.ORDER_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     validateRequest({ body: checkoutOrderSchema }),
+    idempotencyMiddleware(),
     orderController.addOrder,
 );
 
@@ -111,6 +112,7 @@ router.post(
         params: mongoIdParamsSchema('restaurantId'),
         body: createCashOrderSchema,
     }),
+    idempotencyMiddleware(),
     orderController.createCashOrder,
 );
 

@@ -10,12 +10,21 @@ import {
     PaymentMethodType,
 } from '../../types';
 
-export const checkoutOrderApi = async (orderData: {
-    restaurantId: string;
-    paymentMethod?: PaymentMethodType;
-    orderType?: OrderType;
-}): Promise<IResponse> => {
-    return await makeApiCall('post', orderApiUrls.checkoutOrderUrl, orderData);
+export const checkoutOrderApi = async (
+    orderData: {
+        restaurantId: string;
+        paymentMethod?: PaymentMethodType;
+        orderType?: OrderType;
+    },
+    idempotencyKey?: string,
+): Promise<IResponse> => {
+    return await makeApiCall(
+        'post',
+        orderApiUrls.checkoutOrderUrl,
+        orderData,
+        false,
+        idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    );
 };
 
 export const verifyPaymentSessionApi = async (sessionId: string): Promise<IResponse> => {
@@ -59,10 +68,13 @@ export const collectCashPaymentApi = async (orderId: string, customerContact: st
 export const createCashOrderApi = async (
     restaurantId: string,
     payload: ICreateCashOrderPayload,
+    idempotencyKey?: string,
 ): Promise<IResponse<IRestaurantOrder>> => {
     return await makeApiCall<IRestaurantOrder>(
         'post',
         orderApiUrls.createCashOrderUrl(restaurantId),
         payload,
+        false,
+        idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     );
 };

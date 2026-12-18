@@ -2,6 +2,7 @@ export * from './addCase';
 export * from './date';
 export * from './geolocation';
 export * from './hotToast';
+export * from './idempotency';
 export * from './maths';
 export * from './otp';
 export * from './pathUtils';

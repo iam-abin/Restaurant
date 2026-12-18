@@ -108,13 +108,13 @@ const orderSchema = new Schema<IOrderDocument>(
         stripeSessionId: {
             type: String,
             required: false,
-            index: true,
+            unique: true,
             sparse: true,
         },
         stripePaymentIntentId: {
             type: String,
             required: false,
-            index: true,
+            unique: true,
             sparse: true,
         },
         paidAt: {
@@ -144,6 +144,19 @@ const orderSchema = new Schema<IOrderDocument>(
         timestamps: true,
         toJSON: {
             transform: omitDocFields,
+        },
+    },
+);
+
+orderSchema.index(
+    { userId: 1, restaurantId: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            userId: { $exists: true },
+            status: OrderStatus.PENDING,
+            paymentMethod: 'stripe',
+            paymentStatus: 'pending',
         },
     },
 );

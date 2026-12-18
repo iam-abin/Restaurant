@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CircularProgress, Dialog } from '@mui/material';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
@@ -13,7 +13,7 @@ import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 
 import { createCashOrderApi, getMenuApi } from '../../api/apiMethods';
 import { IMenu, IRestaurantOrder, Menu, OrderType } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { generateIdempotencyKey, hotToastMessage } from '../../utils';
 import { formatInrCurrency } from '../chip/OrderChip';
 
 interface CreateCashOrderModalProps {
@@ -43,6 +43,11 @@ const CreateCashOrderModal: React.FC<CreateCashOrderModalProps> = ({
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [loadingMenu, setLoadingMenu] = useState<boolean>(false);
     const [submitting, setSubmitting] = useState<boolean>(false);
+    const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
+
+    useEffect(() => {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+    }, [isOpen, restaurantId, customerName, customerEmail, customerPhone, orderType, quantities]);
 
     useEffect(() => {
         if (!isOpen || !restaurantId) return;
@@ -144,13 +149,17 @@ const CreateCashOrderModal: React.FC<CreateCashOrderModalProps> = ({
 
         setSubmitting(true);
         try {
-            const res = await createCashOrderApi(restaurantId, {
-                customerName: trimmedName,
-                ...(trimmedEmail ? { customerEmail: trimmedEmail } : {}),
-                ...(trimmedPhone ? { customerPhone: trimmedPhone } : {}),
-                orderType,
-                items: selectedSummary.selectedItems,
-            });
+            const res = await createCashOrderApi(
+                restaurantId,
+                {
+                    customerName: trimmedName,
+                    ...(trimmedEmail ? { customerEmail: trimmedEmail } : {}),
+                    ...(trimmedPhone ? { customerPhone: trimmedPhone } : {}),
+                    orderType,
+                    items: selectedSummary.selectedItems,
+                },
+                idempotencyKeyRef.current,
+            );
             hotToastMessage(res.message || 'Cash order created successfully', 'success');
             if (res.data) {
                 onOrderCreated(res.data);

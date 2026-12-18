@@ -1,4 +1,5 @@
 export * from './badrequest.error';
+export * from './conflict.error';
 export * from './custom.error';
 export * from './database.connection.error';
 export * from './forbidden.error';

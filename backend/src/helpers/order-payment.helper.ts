@@ -7,6 +7,7 @@ import {
     OrderedItemRepository,
     OrderRepository,
     RestaurantRepository,
+    WebhookEventRepository,
 } from '../database/repositories';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { stripeInstance } from '../config/stripe';
@@ -441,4 +442,37 @@ export const reuseOrExpirePendingStripeOrder = async (params: {
         .catch(() => undefined);
 
     return null;
+};
+
+export const handleStripeWebhookEventIdempotently = async (params: {
+    event: Stripe.Event;
+    webhookEventRepository?: WebhookEventRepository;
+    orderRepository: OrderRepository;
+    processEvent: () => Promise<IOrderDocument | null>;
+}): Promise<IOrderDocument | null> => {
+    const eventId = params.event?.id;
+    if (!params.webhookEventRepository || !eventId) {
+        return await params.processEvent();
+    }
+
+    const claim = await params.webhookEventRepository.claimEvent(eventId, params.event.type);
+    if (!claim.claimed) {
+        if (claim.orderId) {
+            return await params.orderRepository.findOrderById(claim.orderId);
+        }
+        const sessionObj = params.event.data?.object as Stripe.Checkout.Session | undefined;
+        const fallbackOrderId = sessionObj?.metadata?.orderId || sessionObj?.client_reference_id;
+        return fallbackOrderId ? await params.orderRepository.findOrderById(fallbackOrderId) : null;
+    }
+
+    try {
+        const result = await params.processEvent();
+        await params.webhookEventRepository
+            .markProcessed(eventId, result?._id?.toString())
+            .catch(() => undefined);
+        return result;
+    } catch (error) {
+        await params.webhookEventRepository.releaseClaim(eventId).catch(() => undefined);
+        throw error;
+    }
 };

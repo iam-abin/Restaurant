@@ -10,9 +10,14 @@ const makeApiCall = async <T>(
     url: string,
     data?: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
     isFileUpload: boolean = false,
+    customHeaders?: Record<string, string>,
 ): Promise<IResponse<T>> => {
     try {
-        const config = isFileUpload ? { headers: { 'Content-Type': 'multipart/form-data' } } : {};
+        const headers: Record<string, string> = {
+            ...(isFileUpload ? { 'Content-Type': 'multipart/form-data' } : {}),
+            ...(customHeaders ?? {}),
+        };
+        const config = Object.keys(headers).length > 0 ? { headers } : {};
         const response =
             method === 'get'
                 ? await axiosInstance.get(url, { ...config, params: data })

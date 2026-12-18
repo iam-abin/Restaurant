@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CircularProgress, Dialog, Fade, IconButton } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
@@ -14,7 +14,7 @@ import { checkoutOrderApi } from '../../api/apiMethods/order';
 import { getPublicBranchFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { clearCart } from '../../redux/slice/cartSlice';
 import { IBranchFeatureSettings, ICart, ICheckoutResponse, OrderType, PaymentMethodType } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { generateIdempotencyKey, hotToastMessage } from '../../utils';
 
 const Transition = React.forwardRef(function Transition(
     props: TransitionProps & { children: React.ReactElement },
@@ -40,11 +40,16 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
     const [features, setFeatures] = useState<IBranchFeatureSettings | null>(passedFeatures ?? null);
     const [orderType, setOrderType] = useState<OrderType>('take_home');
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('stripe');
+    const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
 
     const { authData } = useAppSelector((store) => store.authReducer);
     const { cartData } = useAppSelector((store) => store.cartReducer);
 
     const restaurantId = cartData?.[0]?.restaurantId;
+
+    useEffect(() => {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+    }, [isOpen, restaurantId, orderType, paymentMethod, cartData]);
 
     useEffect(() => {
         if (passedFeatures) {
@@ -92,11 +97,14 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
         setIsLoading(true);
 
         try {
-            const response = await checkoutOrderApi({
-                restaurantId: cartItem.restaurantId,
-                orderType,
-                paymentMethod,
-            });
+            const response = await checkoutOrderApi(
+                {
+                    restaurantId: cartItem.restaurantId,
+                    orderType,
+                    paymentMethod,
+                },
+                idempotencyKeyRef.current,
+            );
             const payload = response.data as ICheckoutResponse;
 
             if (paymentMethod === 'cod' || payload?.paymentMethod === 'cod') {

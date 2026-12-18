@@ -389,4 +389,51 @@ describe('Order, Cart & Stripe Webhook Routes (Supertest)', () => {
             validPayload,
         );
     });
+
+    test('POST /api/v1/order/payment/checkout enforces Idempotency-Key replay and conflict on mismatch', async () => {
+        const token = createJwtAccessToken({
+            userId: customerId,
+            role: UserRole.USER,
+            userType: 'customer',
+            sessionId: 'sess-u',
+        });
+        mockUserRepo.findUserById.mockResolvedValue({
+            _id: customerId,
+            name: 'Cust',
+            email: 'cust@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([PERMISSIONS.ORDER_CREATE]);
+
+        mockOrderService.createOrder.mockResolvedValueOnce({
+            orderId,
+            paymentMethod: 'stripe',
+            stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_idem_1',
+        });
+
+        const firstRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+            .set('Idempotency-Key', 'route-idem-key-1234')
+            .send({ restaurantId, paymentMethod: 'stripe' });
+        expect(firstRes.status).toBe(201);
+
+        const replayRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+            .set('Idempotency-Key', 'route-idem-key-1234')
+            .send({ paymentMethod: 'stripe', restaurantId });
+        expect(replayRes.status).toBe(201);
+        expect(replayRes.headers['idempotency-replayed']).toBe('true');
+        expect(replayRes.body).toEqual(firstRes.body);
+        expect(mockOrderService.createOrder).toHaveBeenCalledTimes(1);
+
+        const conflictRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+            .set('Idempotency-Key', 'route-idem-key-1234')
+            .send({ restaurantId, paymentMethod: 'cod' });
+        expect(conflictRes.status).toBe(409);
+    });
 });
