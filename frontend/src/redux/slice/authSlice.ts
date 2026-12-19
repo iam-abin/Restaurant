@@ -1,6 +1,12 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { addAsyncThunkCases } from '../../utils';
-import { signinUser, logoutUser, googleAuthThunk } from '../thunk/authThunk';
+import {
+    signinUser,
+    logoutUser,
+    googleAuthThunk,
+    impersonateCompanyUserThunk,
+    stopImpersonationThunk,
+} from '../thunk/authThunk';
 import { IUser } from '../../types';
 
 interface IAuthSlice {
@@ -33,6 +39,14 @@ const authSlice = createSlice({
         });
 
         addAsyncThunkCases(builder, googleAuthThunk, (state, action) => {
+            state.authData = action.payload;
+        });
+
+        addAsyncThunkCases(builder, impersonateCompanyUserThunk, (state, action) => {
+            state.authData = action.payload;
+        });
+
+        addAsyncThunkCases(builder, stopImpersonationThunk, (state, action) => {
             state.authData = action.payload;
         });
 

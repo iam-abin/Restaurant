@@ -1,5 +1,13 @@
 import { AuthSubjectType, UserRole } from './roles';
 
+export interface IImpersonationContext {
+    userId: string;
+    role: UserRole;
+    sessionId: string;
+    userName?: string;
+    userEmail?: string;
+}
+
 export interface IJwtPayload {
     userId: string;
     role: UserRole;
@@ -9,6 +17,7 @@ export interface IJwtPayload {
     userName?: string;
     userEmail?: string;
     branchId?: string;
+    impersonatedBy?: IImpersonationContext;
 }
 
 // Enum for token types

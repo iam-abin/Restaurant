@@ -3,7 +3,8 @@ import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { CompanyUserRepository } from '../database/repositories';
-import { createSuccessResponse } from '../utils';
+import { createSuccessResponse, verifyJwtAccessToken } from '../utils';
+import { recordImpersonationAuditEvent } from '../helpers/impersonation.helper';
 import { EventLogService, OtpService, SessionService, UserService } from '../services';
 import {
     COMPANY_USER_ROLES,
@@ -422,5 +423,80 @@ export class AuthController {
                 revokedCurrentSession,
             }),
         );
+    };
+
+    public impersonateCompanyUser = async (req: Request, res: Response): Promise<void> => {
+        if (!req.currentUser) throw new NotAuthorizedError('Cannot access protected route');
+        const { userId } = req.params;
+        const { user, jwtAccessToken, jwtRefreshToken } = await this.userService.impersonateCompanyUser(
+            req.currentUser,
+            userId,
+        );
+
+        this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
+        this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
+        recordImpersonationAuditEvent({
+            eventLogService: this.eventLogService,
+            req,
+            actor: {
+                userId: req.currentUser.userId,
+                userName: req.currentUser.userName || req.currentUser.role,
+                userEmail: req.currentUser.userEmail,
+                userRole: req.currentUser.role as CompanyRole,
+                branchId: req.currentUser.branchId,
+            },
+            actionType: 'COMPANY_IMPERSONATION_STARTED',
+            targetId: String(user._id),
+            description: `Super Admin started impersonating ${user.name} (${user.role})`,
+            metadata: {
+                targetUserId: String(user._id),
+                targetName: user.name,
+                targetEmail: user.email,
+                targetRole: user.role,
+            },
+            defaultPath: `/api/v1/auth/admin/impersonate/${userId}`,
+        });
+
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse(`Now impersonating ${user.name}`, user));
+    };
+
+    public stopImpersonation = async (req: Request, res: Response): Promise<void> => {
+        const accessToken = req.cookies?.[TokenType.JwtAccessToken] as string | undefined;
+        if (!accessToken) throw new NotAuthorizedError('Cannot access protected route');
+        let payload: IJwtPayload;
+        try {
+            payload = verifyJwtAccessToken(accessToken);
+        } catch (err: unknown) {
+            if (err instanceof TokenExpiredError) throw new NotAuthorizedError('Token has expired');
+            throw new NotAuthorizedError('Invalid token');
+        }
+
+        const { user, jwtAccessToken, jwtRefreshToken, impersonatedTarget } =
+            await this.userService.stopImpersonation(payload);
+
+        this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
+        this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
+        recordImpersonationAuditEvent({
+            eventLogService: this.eventLogService,
+            req,
+            actor: {
+                userId: String(user._id),
+                userName: user.name,
+                userEmail: user.email,
+                userRole: user.role as CompanyRole,
+            },
+            actionType: 'COMPANY_IMPERSONATION_ENDED',
+            targetId: impersonatedTarget.userId,
+            description: `Super Admin switched back from impersonating ${impersonatedTarget.name} (${impersonatedTarget.role})`,
+            metadata: {
+                impersonatedUserId: impersonatedTarget.userId,
+                impersonatedUserName: impersonatedTarget.name,
+                impersonatedUserEmail: impersonatedTarget.email,
+                impersonatedUserRole: impersonatedTarget.role,
+            },
+            defaultPath: '/api/v1/auth/impersonation/stop',
+        });
+
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Switched back to Super Admin', user));
     };
 }

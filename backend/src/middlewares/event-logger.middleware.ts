@@ -8,6 +8,8 @@ const CONTROLLER_LOGGED_ON_SUCCESS_PATTERNS: Array<{ method: string; pattern: Re
     { method: 'POST', pattern: /^\/auth\/logout-all$/ },
     { method: 'POST', pattern: /^\/auth\/admin\/sessions\/[^/]+\/logout-all$/ },
     { method: 'DELETE', pattern: /^\/auth\/admin\/sessions\/[^/]+\/[^/]+$/ },
+    { method: 'POST', pattern: /^\/auth\/admin\/impersonate\/[^/]+$/ },
+    { method: 'POST', pattern: /^\/auth\/impersonation\/stop$/ },
     { method: 'PATCH', pattern: /^\/support\/admin\/[^/]+$/ },
 ];
 
@@ -67,6 +69,7 @@ export const createEventLoggerMiddleware = (eventLogService: EventLogService) =>
                 responseBody,
                 ipAddress: req.ip,
                 userAgent: req.get('user-agent'),
+                impersonatedBy: currentUser.impersonatedBy,
             });
         });
 

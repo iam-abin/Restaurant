@@ -93,6 +93,28 @@ export class SessionRepository {
         ).exec();
     };
 
+    public updateSessionRefreshToken = async (
+        sessionId: string,
+        nextRefreshTokenHash: string,
+        nextExpiresAt: Date,
+    ): Promise<ISessionDocument | null> => {
+        return SessionModel.findOneAndUpdate(
+            {
+                sessionId,
+                isActive: true,
+                expiresAt: { $gt: new Date() },
+            },
+            {
+                $set: {
+                    refreshTokenHash: nextRefreshTokenHash,
+                    expiresAt: nextExpiresAt,
+                    lastActiveAt: new Date(),
+                },
+            },
+            { new: true },
+        ).exec();
+    };
+
     public revokeBySessionId = async (sessionId: string): Promise<boolean> => {
         const result = await SessionModel.updateOne(
             { sessionId, isActive: true },

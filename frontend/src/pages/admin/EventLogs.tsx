@@ -199,6 +199,18 @@ const EventLogs: React.FC = () => {
                             <tbody className="divide-y divide-slate-100 text-xs">
                                 {logs.map((log) => {
                                     const isExpanded = expandedId === log._id;
+                                    const impersonatedActor =
+                                        log.metadata &&
+                                        typeof log.metadata === 'object' &&
+                                        'impersonatedBy' in log.metadata &&
+                                        log.metadata.impersonatedBy &&
+                                        typeof log.metadata.impersonatedBy === 'object'
+                                            ? (log.metadata.impersonatedBy as {
+                                                  userName?: string;
+                                                  userEmail?: string;
+                                                  userId?: string;
+                                              })
+                                            : null;
                                     return (
                                         <React.Fragment key={log._id}>
                                             <tr className="hover:bg-slate-50/70">
@@ -220,6 +232,14 @@ const EventLogs: React.FC = () => {
                                                     >
                                                         {log.userRole}
                                                     </span>
+                                                    {impersonatedActor && (
+                                                        <span className="inline-block mt-1 ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                            Impersonated by{' '}
+                                                            {impersonatedActor.userName ||
+                                                                impersonatedActor.userEmail ||
+                                                                impersonatedActor.userId}
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <span className="font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">

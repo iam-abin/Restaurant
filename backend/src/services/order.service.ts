@@ -272,6 +272,7 @@ export class OrderService {
             stripeSignature,
             appConfig.STRIPE_WEBHOOK_ENDPOINT_SECRET,
         );
+        const sessionObj = event.data.object as Stripe.Checkout.Session;
 
         return await handleStripeWebhookEventIdempotently({
             event,
@@ -282,12 +283,12 @@ export class OrderService {
                     event.type === 'checkout.session.completed' ||
                     event.type === 'checkout.session.async_payment_succeeded'
                 ) {
-                    return await this.fulfillPaidOrder(event.data.object as Stripe.Checkout.Session, status);
+                    return await this.fulfillPaidOrder(sessionObj, status);
                 }
                 if (event.type === 'checkout.session.expired') {
                     return await markPendingOrderTerminalInDb(
                         this.orderRepository,
-                        event.data.object as Stripe.Checkout.Session,
+                        sessionObj,
                         OrderStatus.CANCELLED,
                         'expired',
                     );
@@ -295,7 +296,7 @@ export class OrderService {
                 if (event.type === 'checkout.session.async_payment_failed') {
                     return await markPendingOrderTerminalInDb(
                         this.orderRepository,
-                        event.data.object as Stripe.Checkout.Session,
+                        sessionObj,
                         OrderStatus.FAILED,
                         'failed',
                     );

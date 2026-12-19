@@ -18,6 +18,8 @@ const authApiUrls = {
     adminRevokeUserSessionUrl: (userId: string, sessionId: string) =>
         `${AUTH_URL}/admin/sessions/${userId}/${sessionId}`,
     adminLogoutAllUserSessionsUrl: (userId: string) => `${AUTH_URL}/admin/sessions/${userId}/logout-all`,
+    adminImpersonateUserUrl: (userId: string) => `${AUTH_URL}/admin/impersonate/${userId}`,
+    stopImpersonationUrl: `${AUTH_URL}/impersonation/stop`,
 };
 
 export default authApiUrls;

@@ -1,14 +1,23 @@
 import { IOtpResponse } from './otp';
 import { UserRole } from './roles';
 
+export interface IImpersonationSummary {
+    userId: string;
+    name: string;
+    email: string;
+    role: UserRole;
+}
+
 export interface IUser {
     _id: string;
     name: string;
     email: string;
     phone: string;
     role: UserRole;
+    branchId?: string;
     isBlocked: boolean;
     isVerified: boolean;
+    impersonatedBy?: IImpersonationSummary;
 }
 
 export interface ISignup extends Omit<IUser, '_id' | 'isBlocked' | 'isVerified'> {

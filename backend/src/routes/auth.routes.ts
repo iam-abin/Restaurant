@@ -146,4 +146,19 @@ router.delete(
     authController.revokeAdminUserSession,
 );
 
+router.post(
+    '/admin/impersonate/:userId',
+    checkCurrentUser,
+    auth(PERMISSIONS.RBAC_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({ params: mongoIdParamsSchema('userId') }),
+    authController.impersonateCompanyUser,
+);
+
+router.post(
+    '/impersonation/stop',
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    authController.stopImpersonation,
+);
+
 export { router as authRoutes };

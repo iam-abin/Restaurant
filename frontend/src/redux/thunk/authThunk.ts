@@ -1,5 +1,11 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import { signinApi, logoutApi, googleAuthApi } from '../../api/apiMethods/auth';
+import {
+    signinApi,
+    logoutApi,
+    googleAuthApi,
+    impersonateCompanyUserApi,
+    stopImpersonationApi,
+} from '../../api/apiMethods/auth';
 import { IGoogleAuth, ISignin, IUser } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { IResponse } from '../../types/api';
@@ -44,6 +50,34 @@ export const logoutUser = createAsyncThunk<void, void, { rejectValue: string }>(
             // Return void instead of null
             return;
         } catch (error: unknown) {
+            return rejectWithValue((error as Error).message);
+        }
+    },
+);
+
+export const impersonateCompanyUserThunk = createAsyncThunk<IUser, string, { rejectValue: string }>(
+    'auth/impersonateCompanyUser',
+    async (userId: string, { rejectWithValue }) => {
+        try {
+            const result: IResponse = await impersonateCompanyUserApi(userId);
+            hotToastMessage(result.message, 'success');
+            return result.data as IUser;
+        } catch (error: unknown) {
+            hotToastMessage((error as Error).message, 'error');
+            return rejectWithValue((error as Error).message);
+        }
+    },
+);
+
+export const stopImpersonationThunk = createAsyncThunk<IUser, void, { rejectValue: string }>(
+    'auth/stopImpersonation',
+    async (_, { rejectWithValue }) => {
+        try {
+            const result: IResponse = await stopImpersonationApi();
+            hotToastMessage(result.message, 'success');
+            return result.data as IUser;
+        } catch (error: unknown) {
+            hotToastMessage((error as Error).message, 'error');
             return rejectWithValue((error as Error).message);
         }
     },

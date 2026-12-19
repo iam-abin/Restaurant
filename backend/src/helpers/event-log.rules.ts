@@ -75,6 +75,22 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
         noun: 'device session for user',
     },
     {
+        method: 'POST',
+        pattern: /^\/auth\/admin\/impersonate\/([^/]+)$/,
+        actionType: 'COMPANY_IMPERSONATION_STARTED',
+        resource: 'impersonation',
+        verb: 'Started impersonating',
+        noun: 'company user',
+    },
+    {
+        method: 'POST',
+        pattern: /^\/auth\/impersonation\/stop$/,
+        actionType: 'COMPANY_IMPERSONATION_ENDED',
+        resource: 'impersonation',
+        verb: 'Switched back from impersonating',
+        noun: 'company user',
+    },
+    {
         method: 'PATCH',
         pattern: /^\/order\/restaurant\/([^/]+)\/collect-cash$/,
         actionType: 'CASH_PAYMENT_COLLECTED',
