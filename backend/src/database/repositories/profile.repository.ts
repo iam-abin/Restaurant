@@ -149,8 +149,10 @@ export class ProfileRepository {
         ]);
     };
 
-    countProfiles = async (): Promise<number> => {
-        return await ProfileModel.countDocuments();
+    countProfiles = async (dateRange?: { start: Date; end: Date }): Promise<number> => {
+        return await ProfileModel.countDocuments(
+            dateRange ? { createdAt: { $gte: dateRange.start, $lte: dateRange.end } } : {},
+        );
     };
 
     findProfilesCountGroupedByMonth = async (year: number): Promise<CountByMonth[]> => {

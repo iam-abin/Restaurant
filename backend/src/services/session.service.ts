@@ -228,6 +228,32 @@ export class SessionService {
         await this.sessionRepository.touchSession(sessionId).catch(() => undefined);
     };
 
+    public issueSessionRefreshTokenUpdate = async (
+        sessionId: string,
+        buildRefreshToken: (sid: string) => string,
+    ): Promise<{ refreshToken: string; expiresAt: Date }> => {
+        const dbSession = await this.sessionRepository.findActiveBySessionId(sessionId);
+        if (!dbSession) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
+        const nextRefreshToken = buildRefreshToken(sessionId);
+        const nextHash = hashToken(nextRefreshToken);
+        const nextExpiresAt = new Date(Date.now() + appConfig.COOKIE_JWT_REFRESH_EXPIRY_TIME);
+
+        const updated = await this.sessionRepository.updateSessionRefreshToken(
+            sessionId,
+            nextHash,
+            nextExpiresAt,
+        );
+        if (!updated) {
+            throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
+        }
+
+        await this.cacheSession(sessionId, nextExpiresAt);
+        return { refreshToken: nextRefreshToken, expiresAt: nextExpiresAt };
+    };
+
     public listUserSessions = async (
         userId: string,
         userType: AuthSubjectType,

@@ -22,6 +22,7 @@ jest.mock('../../src/config/stripe', () => ({
 
 jest.mock('../../src/config/app-config', () => ({
     appConfig: {
+        NODE_ENVIRONMENT: 'test',
         FRONTEND_URLS: ['http://localhost:5000'],
         PAYMENT_SUCCESS_URL: 'http://localhost:5000/order/success?session_id={CHECKOUT_SESSION_ID}',
         PAYMENT_CANCEL_URL: 'http://localhost:5000/cart',
@@ -81,6 +82,13 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
                 },
             }),
         };
+        const userRepository = {
+            findUserById: jest.fn().mockResolvedValue({
+                _id: 'user-1',
+                name: 'Abin Varghese',
+                email: 'abin@example.com',
+            }),
+        };
 
         const service = new OrderService(
             orderRepository as never,
@@ -91,6 +99,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
             branchMenuOverrideRepository as never,
             platformTimingRepository as never,
             featureSettingsService as never,
+            userRepository as never,
         );
 
         return {
@@ -162,6 +171,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_open_1',
             orderId: 'order-existing',
             paymentMethod: 'stripe',
+            orderType: 'take_home',
         });
         expect(orderRepository.createOrder).not.toHaveBeenCalled();
 

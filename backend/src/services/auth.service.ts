@@ -47,6 +47,7 @@ import {
     IUser,
 } from '../types';
 import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import { executeCompanyImpersonation, executeStopImpersonation } from '../helpers/impersonation.helper';
 import { enqueueSignupSuccessEmail } from '../queues';
 import { SessionService } from './session.service';
 
@@ -279,7 +280,8 @@ export class UserService {
 
     public jwtRefresh = async (jwtRefreshToken: string | undefined): Promise<Tokens> => {
         if (!jwtRefreshToken) throw new BadRequestError('Token refresh failed, signin again!');
-        const { userId, role, userType, sessionId }: IJwtPayload = verifyJwtRefreshToken(jwtRefreshToken);
+        const { userId, role, userType, sessionId, impersonatedBy }: IJwtPayload =
+            verifyJwtRefreshToken(jwtRefreshToken);
         if (!sessionId) {
             throw new NotAuthorizedError('Session has expired or been logged out. Please sign in again.');
         }
@@ -291,8 +293,25 @@ export class UserService {
             : await this.userRepository.findUserById(userId);
         if (!user) throw new NotFoundError('This user does not exist');
         if (user.isBlocked) {
-            await this.sessionService.revokeAllUserSessions(userId, resolvedUserType);
+            if (!impersonatedBy) {
+                await this.sessionService.revokeAllUserSessions(userId, resolvedUserType);
+            }
             throw new ForbiddenError('You are a blocked user');
+        }
+
+        let resolvedImpersonatedBy = impersonatedBy;
+        if (impersonatedBy) {
+            const actor = await this.companyUserRepository.findById(impersonatedBy.userId);
+            if (!actor || !actor.isVerified || actor.isBlocked || actor.role !== UserRole.SUPER_ADMIN) {
+                await this.sessionService.revokeSessionById(sessionId);
+                throw new NotAuthorizedError('Impersonation session is no longer valid');
+            }
+            resolvedImpersonatedBy = {
+                ...impersonatedBy,
+                role: actor.role,
+                userName: actor.name,
+                userEmail: actor.email,
+            };
         }
 
         const rotated = await this.sessionService.rotateSessionRefreshToken({
@@ -305,6 +324,7 @@ export class UserService {
                     userType: resolvedUserType,
                     sessionId: sid,
                     jti: randomUUID(),
+                    ...(resolvedImpersonatedBy ? { impersonatedBy: resolvedImpersonatedBy } : {}),
                 }),
         });
 
@@ -313,8 +333,29 @@ export class UserService {
             role: user.role,
             userType: resolvedUserType,
             sessionId,
+            ...(resolvedImpersonatedBy ? { impersonatedBy: resolvedImpersonatedBy } : {}),
         });
         return { jwtAccessToken, jwtRefreshToken: rotated.refreshToken };
+    };
+
+    public impersonateCompanyUser = async (
+        actor: IJwtPayload,
+        targetUserId: string,
+    ): Promise<ISigninData> => {
+        return executeCompanyImpersonation({
+            actor,
+            targetUserId,
+            companyUserRepository: this.companyUserRepository,
+            sessionService: this.sessionService,
+        });
+    };
+
+    public stopImpersonation = async (actor: IJwtPayload) => {
+        return executeStopImpersonation({
+            actor,
+            companyUserRepository: this.companyUserRepository,
+            sessionService: this.sessionService,
+        });
     };
 
     public updateBlockStatus = async (

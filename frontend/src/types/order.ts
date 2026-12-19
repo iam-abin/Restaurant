@@ -5,10 +5,13 @@ import { IUser } from './user';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'delivered' | 'failed' | 'cancelled';
 
+export type OrderType = 'take_home' | 'dine_in';
+
 export interface IOrder {
     userId: string;
     restaurantId: string;
-    addressId: string;
+    addressId?: string;
+    orderType?: OrderType;
     totalAmount: number;
     status: OrderStatus;
 }
@@ -23,6 +26,7 @@ export interface IOrderedItem {
 export interface ICheckoutResponse {
     stripePaymentUrl?: string;
     paymentMethod?: PaymentMethodType;
+    orderType?: OrderType;
     orderId?: string;
 }
 
@@ -52,12 +56,40 @@ export interface IRestaurantOrder {
     _id: string;
     userDetails: Pick<IUser, 'name' | 'email' | 'phone'>;
     restaurantDetails: Pick<IUser, 'name' | 'email' | 'phone'>;
-    address: IAddress;
+    address?: IAddress;
     status: OrderStatus;
+    orderType?: OrderType;
     paymentMethod?: PaymentMethodType;
+    paymentStatus?: 'pending' | 'paid' | 'failed' | 'expired';
+    paidAt?: string;
+    cashPayerContact?: string;
     createdAt: string;
     orderedItems: OrderItem[];
     totalAmount: number;
+}
+
+export interface IPendingCashOrder {
+    _id: string;
+    orderType: OrderType;
+    totalAmount: number;
+    status: OrderStatus;
+    paymentMethod: PaymentMethodType;
+    paymentStatus: 'pending' | 'paid' | 'failed' | 'expired';
+    createdAt: string;
+    items: { name: string; menuItemPrice: number; quantity: number }[];
+    customer: {
+        name: string;
+        email: string;
+        phone: string;
+    };
+}
+
+export interface ICreateCashOrderPayload {
+    customerName: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    orderType?: OrderType;
+    items: { menuItemId: string; quantity: number }[];
 }
 
 export type Orders = {

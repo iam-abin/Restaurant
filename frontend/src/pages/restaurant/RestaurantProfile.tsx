@@ -1,8 +1,10 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { CircularProgress } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
@@ -17,6 +19,10 @@ import { BranchSettingsSkeleton } from '../../components/shimmer';
 import BranchIdentityRail from '../../components/restaurant/BranchIdentityRail';
 import BranchTimingHolidayPanel from '../../components/common/BranchTimingHolidayPanel';
 import BranchFeatureSettingsCard from '../../components/common/BranchFeatureSettingsCard';
+import SettingsSubTabs, { ISettingsSubTabItem } from '../../components/settings/SettingsSubTabs';
+import AppearanceSettingsPanel from '../../components/settings/AppearanceSettingsPanel';
+
+type BranchSettingsTab = 'general' | 'appearance';
 
 const getInitialBranchForm = (restaurant: IRestaurant | null): RestaurantFormSchema => ({
     name: restaurant?.name || restaurant?.ownerId?.name || '',
@@ -37,6 +43,14 @@ const inputFieldClass =
 const RestaurantProfile: React.FC = () => {
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialTab: BranchSettingsTab = searchParams.get('tab') === 'appearance' ? 'appearance' : 'general';
+    const [activeTab, setActiveTab] = useState<BranchSettingsTab>(initialTab);
+
+    const handleTabChange = (nextTab: BranchSettingsTab): void => {
+        setActiveTab(nextTab);
+        setSearchParams(nextTab === 'appearance' ? { tab: 'appearance' } : {}, { replace: true });
+    };
 
     const {
         restaurantData,
@@ -183,249 +197,296 @@ const RestaurantProfile: React.FC = () => {
         });
     };
 
-    if (!restaurantData && restaurantStatus === 'loading') {
-        return <BranchSettingsSkeleton />;
-    }
+    const branchTabs: ISettingsSubTabItem<BranchSettingsTab>[] = [
+        {
+            id: 'general',
+            label: 'Branch Profile & Controls',
+            icon: <StorefrontOutlinedIcon sx={{ fontSize: 17 }} />,
+            ...(hasUnsavedChanges ? { badge: 'Unsaved' } : {}),
+        },
+        {
+            id: 'appearance',
+            label: 'Appearance & Themes',
+            icon: <PaletteOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
+    ];
 
-    if (!restaurantData && restaurantStatus === 'failed') {
-        return (
-            <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
-                <ApiErrorState
-                    message={restaurantError || 'Unable to load branch settings.'}
-                    onRetry={() => dispatch(fetchMyRestaurant())}
-                />
-            </div>
-        );
-    }
+    const renderGeneralTab = () => {
+        if (!restaurantData && restaurantStatus === 'loading') {
+            return <BranchSettingsSkeleton />;
+        }
 
-    const locationLine = [input.city, input.country].filter(Boolean).join(', ');
-
-    return (
-        <div className="py-2 space-y-5">
-            {isProfileIncomplete && (
-                <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-950">
-                    <WarningAmberOutlinedIcon className="text-amber-600 shrink-0 mt-0.5" fontSize="small" />
-                    <div className="text-xs sm:text-sm">
-                        <p className="font-bold">Complete your branch profile to appear in search</p>
-                        <p className="text-amber-800 mt-0.5">
-                            Fill in branch name, phone, city, country, and estimated delivery time so
-                            customers can browse and place orders.
-                        </p>
-                    </div>
+        if (!restaurantData && restaurantStatus === 'failed') {
+            return (
+                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
+                    <ApiErrorState
+                        message={restaurantError || 'Unable to load branch settings.'}
+                        onRetry={() => dispatch(fetchMyRestaurant())}
+                    />
                 </div>
-            )}
+            );
+        }
 
-            <form
-                noValidate
-                onSubmit={handleSubmitForm}
-                className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
-            >
-                {/* Left Column: Branch Cover Preview & Listing Readiness */}
-                <BranchIdentityRail
-                    name={input.name}
-                    locationLine={locationLine}
-                    deliveryTime={Number(input.deliveryTime)}
-                    previewUrl={previewUrl}
-                    selectedFileName={selectedFile?.name}
-                    imageError={errors.image}
-                    onImageSelect={handleImageSelect}
-                    onImageClear={selectedFile ? handleClearImage : undefined}
-                    readinessFields={readinessFields}
-                    completedCount={completedCount}
-                    isProfileIncomplete={isProfileIncomplete}
-                    cuisines={cuisines}
-                />
+        const locationLine = [input.city, input.country].filter(Boolean).join(', ');
 
-                {/* Right Column: Editable Branch Configuration Cards */}
-                <div className="lg:col-span-8 space-y-6">
-                    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5">
-                        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-                            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
-                                <StorefrontOutlinedIcon fontSize="small" />
-                            </div>
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900">
-                                    Branch Identity &amp; Operations
-                                </h2>
-                                <p className="text-xs text-slate-500">
-                                    Displayed to customers on branch pages and order confirmations.
-                                </p>
-                            </div>
+        return (
+            <div className="space-y-5">
+                {isProfileIncomplete && (
+                    <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-950">
+                        <WarningAmberOutlinedIcon
+                            className="text-amber-600 shrink-0 mt-0.5"
+                            fontSize="small"
+                        />
+                        <div className="text-xs sm:text-sm">
+                            <p className="font-bold">Complete your branch profile to appear in search</p>
+                            <p className="text-amber-800 mt-0.5">
+                                Fill in branch name, phone, city, country, and estimated delivery time so
+                                customers can browse and place orders.
+                            </p>
                         </div>
+                    </div>
+                )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div className="sm:col-span-2">
-                                <label
-                                    htmlFor="branch-name"
-                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                                >
-                                    Branch Name
-                                </label>
-                                <input
-                                    id="branch-name"
-                                    type="text"
-                                    name="name"
-                                    value={input.name}
-                                    onChange={handleFieldChange}
-                                    placeholder="e.g. Restro Indiranagar"
-                                    className={inputFieldClass}
-                                />
-                                {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name}</p>}
-                            </div>
+                <form
+                    noValidate
+                    onSubmit={handleSubmitForm}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+                >
+                    {/* Left Column: Branch Cover Preview & Listing Readiness */}
+                    <BranchIdentityRail
+                        name={input.name}
+                        locationLine={locationLine}
+                        deliveryTime={Number(input.deliveryTime)}
+                        previewUrl={previewUrl}
+                        selectedFileName={selectedFile?.name}
+                        imageError={errors.image}
+                        onImageSelect={handleImageSelect}
+                        onImageClear={selectedFile ? handleClearImage : undefined}
+                        readinessFields={readinessFields}
+                        completedCount={completedCount}
+                        isProfileIncomplete={isProfileIncomplete}
+                        cuisines={cuisines}
+                    />
 
-                            <div>
-                                <label
-                                    htmlFor="branch-phone"
-                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                                >
-                                    Contact Phone
-                                </label>
-                                <input
-                                    id="branch-phone"
-                                    type="tel"
-                                    inputMode="numeric"
-                                    maxLength={10}
-                                    name="phone"
-                                    value={input.phone}
-                                    onChange={handleFieldChange}
-                                    placeholder="10-digit mobile number"
-                                    className={inputFieldClass}
-                                />
-                                {errors.phone && <p className="mt-1 text-xs text-rose-600">{errors.phone}</p>}
-                            </div>
-
-                            <div>
-                                <label
-                                    htmlFor="branch-delivery-time"
-                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                                >
-                                    Estimated Delivery Time (minutes)
-                                </label>
-                                <input
-                                    id="branch-delivery-time"
-                                    type="number"
-                                    min={1}
-                                    max={300}
-                                    name="deliveryTime"
-                                    value={input.deliveryTime}
-                                    onChange={handleFieldChange}
-                                    placeholder="e.g. 25"
-                                    className={inputFieldClass}
-                                />
-                                {errors.deliveryTime && (
-                                    <p className="mt-1 text-xs text-rose-600">{errors.deliveryTime}</p>
-                                )}
-                            </div>
-                        </div>
-                    </section>
-
-                    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                            <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center">
-                                    <LocationOnOutlinedIcon fontSize="small" />
+                    {/* Right Column: Editable Branch Configuration Cards */}
+                    <div className="lg:col-span-8 space-y-6">
+                        <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5">
+                            <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+                                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+                                    <StorefrontOutlinedIcon fontSize="small" />
                                 </div>
                                 <div>
-                                    <h2 className="text-base font-bold text-slate-900">Branch Location</h2>
+                                    <h2 className="text-base font-bold text-slate-900">
+                                        Branch Identity &amp; Operations
+                                    </h2>
                                     <p className="text-xs text-slate-500">
-                                        Used by customers to find nearby pickup &amp; delivery branches.
+                                        Displayed to customers on branch pages and order confirmations.
                                     </p>
                                 </div>
                             </div>
 
-                            <DetectLocationButton onDetected={handleDetectedLocation} disabled={isSaving} />
-                        </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                <div className="sm:col-span-2">
+                                    <label
+                                        htmlFor="branch-name"
+                                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                    >
+                                        Branch Name
+                                    </label>
+                                    <input
+                                        id="branch-name"
+                                        type="text"
+                                        name="name"
+                                        value={input.name}
+                                        onChange={handleFieldChange}
+                                        placeholder="e.g. Restro Indiranagar"
+                                        className={inputFieldClass}
+                                    />
+                                    {errors.name && (
+                                        <p className="mt-1 text-xs text-rose-600">{errors.name}</p>
+                                    )}
+                                </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div>
-                                <label
-                                    htmlFor="branch-city"
-                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                                >
-                                    City
-                                </label>
-                                <input
-                                    id="branch-city"
-                                    type="text"
-                                    name="city"
-                                    value={input.city}
-                                    onChange={handleFieldChange}
-                                    placeholder="e.g. Bengaluru"
-                                    className={inputFieldClass}
-                                />
-                                {errors.city && <p className="mt-1 text-xs text-rose-600">{errors.city}</p>}
+                                <div>
+                                    <label
+                                        htmlFor="branch-phone"
+                                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                    >
+                                        Contact Phone
+                                    </label>
+                                    <input
+                                        id="branch-phone"
+                                        type="tel"
+                                        inputMode="numeric"
+                                        maxLength={10}
+                                        name="phone"
+                                        value={input.phone}
+                                        onChange={handleFieldChange}
+                                        placeholder="10-digit mobile number"
+                                        className={inputFieldClass}
+                                    />
+                                    {errors.phone && (
+                                        <p className="mt-1 text-xs text-rose-600">{errors.phone}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label
+                                        htmlFor="branch-delivery-time"
+                                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                    >
+                                        Estimated Delivery Time (minutes)
+                                    </label>
+                                    <input
+                                        id="branch-delivery-time"
+                                        type="number"
+                                        min={1}
+                                        max={300}
+                                        name="deliveryTime"
+                                        value={input.deliveryTime}
+                                        onChange={handleFieldChange}
+                                        placeholder="e.g. 25"
+                                        className={inputFieldClass}
+                                    />
+                                    {errors.deliveryTime && (
+                                        <p className="mt-1 text-xs text-rose-600">{errors.deliveryTime}</p>
+                                    )}
+                                </div>
                             </div>
+                        </section>
 
-                            <div>
-                                <label
-                                    htmlFor="branch-country"
-                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                                >
-                                    Country
-                                </label>
-                                <input
-                                    id="branch-country"
-                                    type="text"
-                                    name="country"
-                                    value={input.country}
-                                    onChange={handleFieldChange}
-                                    placeholder="e.g. India"
-                                    className={inputFieldClass}
-                                />
-                                {errors.country && (
-                                    <p className="mt-1 text-xs text-rose-600">{errors.country}</p>
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                        <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center">
+                                        <LocationOnOutlinedIcon fontSize="small" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-base font-bold text-slate-900">
+                                            Branch Location
+                                        </h2>
+                                        <p className="text-xs text-slate-500">
+                                            Used by customers to find nearby pickup &amp; delivery branches.
+                                        </p>
+                                    </div>
+                                </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-xs text-slate-500">
-                            {hasUnsavedChanges
-                                ? 'You have unsaved changes.'
-                                : 'All branch settings are up to date.'}
-                        </p>
-
-                        <div className="flex items-center gap-3">
-                            {hasUnsavedChanges && (
-                                <button
-                                    type="button"
+                                <DetectLocationButton
+                                    onDetected={handleDetectedLocation}
                                     disabled={isSaving}
-                                    onClick={handleResetChanges}
-                                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 transition-colors"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                <div>
+                                    <label
+                                        htmlFor="branch-city"
+                                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                    >
+                                        City
+                                    </label>
+                                    <input
+                                        id="branch-city"
+                                        type="text"
+                                        name="city"
+                                        value={input.city}
+                                        onChange={handleFieldChange}
+                                        placeholder="e.g. Bengaluru"
+                                        className={inputFieldClass}
+                                    />
+                                    {errors.city && (
+                                        <p className="mt-1 text-xs text-rose-600">{errors.city}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label
+                                        htmlFor="branch-country"
+                                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                    >
+                                        Country
+                                    </label>
+                                    <input
+                                        id="branch-country"
+                                        type="text"
+                                        name="country"
+                                        value={input.country}
+                                        onChange={handleFieldChange}
+                                        placeholder="e.g. India"
+                                        className={inputFieldClass}
+                                    />
+                                    {errors.country && (
+                                        <p className="mt-1 text-xs text-rose-600">{errors.country}</p>
+                                    )}
+                                </div>
+                            </div>
+                        </section>
+
+                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                            <p className="text-xs text-slate-500">
+                                {hasUnsavedChanges
+                                    ? 'You have unsaved changes.'
+                                    : 'All branch settings are up to date.'}
+                            </p>
+
+                            <div className="flex items-center gap-3">
+                                {hasUnsavedChanges && (
+                                    <button
+                                        type="button"
+                                        disabled={isSaving}
+                                        onClick={handleResetChanges}
+                                        className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 disabled:opacity-50 transition-colors"
+                                    >
+                                        Discard
+                                    </button>
+                                )}
+                                <button
+                                    type="submit"
+                                    disabled={isSaving}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-60 transition-colors"
                                 >
-                                    Discard
+                                    {isSaving && <CircularProgress size={14} color="inherit" />}
+                                    <span>{isSaving ? 'Saving Settings...' : 'Save Branch Settings'}</span>
                                 </button>
-                            )}
-                            <button
-                                type="submit"
-                                disabled={isSaving}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-60 transition-colors"
-                            >
-                                {isSaving && <CircularProgress size={14} color="inherit" />}
-                                <span>{isSaving ? 'Saving Settings...' : 'Save Branch Settings'}</span>
-                            </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </form>
+                </form>
 
-            {restaurant?._id && (
-                <div className="pt-2 space-y-6">
-                    <BranchTimingHolidayPanel
-                        restaurantId={restaurant._id}
-                        branchName={restaurant.name}
-                        accentColor="emerald"
-                        onUpdated={() => {
-                            void dispatch(fetchMyRestaurant());
-                        }}
-                    />
-                    <BranchFeatureSettingsCard
-                        restaurantId={restaurant._id}
-                        branchName={restaurant.name}
-                        accentColor="emerald"
-                    />
-                </div>
+                {restaurant?._id && (
+                    <div className="pt-2 space-y-6">
+                        <BranchTimingHolidayPanel
+                            restaurantId={restaurant._id}
+                            branchName={restaurant.name}
+                            accentColor="emerald"
+                            onUpdated={() => {
+                                void dispatch(fetchMyRestaurant());
+                            }}
+                        />
+                        <BranchFeatureSettingsCard
+                            restaurantId={restaurant._id}
+                            branchName={restaurant.name}
+                            accentColor="emerald"
+                        />
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    return (
+        <div className="py-2 space-y-5">
+            <SettingsSubTabs
+                tabs={branchTabs}
+                activeTab={activeTab}
+                onChange={handleTabChange}
+                accentColor="emerald"
+            />
+
+            {activeTab === 'appearance' ? (
+                <AppearanceSettingsPanel accentColor="emerald" />
+            ) : (
+                renderGeneralTab()
             )}
         </div>
     );

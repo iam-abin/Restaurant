@@ -1,12 +1,18 @@
 import React from 'react';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { IRestaurantOrder } from '../../types';
 import { formatDateWithTime } from '../../utils';
-import ChipCustom, { formatInrCurrency, getShortOrderId } from '../chip/OrderChip';
+import ChipCustom, {
+    formatInrCurrency,
+    formatOrderTypeLabel,
+    formatPaymentModeLabel,
+    getShortOrderId,
+} from '../chip/OrderChip';
 
 interface IOrderCardProps {
     order: IRestaurantOrder;
@@ -18,7 +24,8 @@ const OrderCard: React.FC<IOrderCardProps> = ({ order, handleModalOpen }) => {
     const previewItems = items.slice(0, 3);
     const remainingCount = Math.max(0, items.length - previewItems.length);
     const totalUnits = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-    const deliveryLocation = [order.address?.city, order.address?.country].filter(Boolean).join(', ');
+    const orderTypeLabel = formatOrderTypeLabel(order.orderType);
+    const paymentModeLabel = formatPaymentModeLabel(order.paymentMethod);
     const leadImage = items[0]?.imageUrl;
 
     return (
@@ -81,18 +88,31 @@ const OrderCard: React.FC<IOrderCardProps> = ({ order, handleModalOpen }) => {
                         )}
                     </div>
 
-                    {/* Date & Location Footer */}
+                    {/* Date, Order Option & Payment Footer */}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
                             <ScheduleOutlinedIcon sx={{ fontSize: 14 }} />
                             {formatDateWithTime(order.createdAt)}
                         </span>
-                        {deliveryLocation && (
-                            <span className="inline-flex items-center gap-1">
-                                <LocationOnOutlinedIcon sx={{ fontSize: 14 }} />
-                                {deliveryLocation}
-                            </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                            <RestaurantOutlinedIcon sx={{ fontSize: 14 }} />
+                            {orderTypeLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                            <PaymentsOutlinedIcon sx={{ fontSize: 14 }} />
+                            {paymentModeLabel}
+                            {order.paymentMethod === 'cod' && (
+                                <span
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                        order.paymentStatus === 'paid'
+                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    }`}
+                                >
+                                    {order.paymentStatus === 'paid' ? 'Paid' : 'Pending Cash'}
+                                </span>
+                            )}
+                        </span>
                     </div>
                 </div>
 

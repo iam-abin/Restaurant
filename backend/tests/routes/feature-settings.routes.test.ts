@@ -17,6 +17,10 @@ const mockFeatureSettingsService = {
     updateBranchFeatureSettings: jest.fn(),
     resetBranchFeatureSettingsToDefault: jest.fn(),
 };
+const mockLandingShowcaseService = {
+    getLandingShowcase: jest.fn(),
+    updateLandingShowcase: jest.fn(),
+};
 const mockRbacService = {
     hasPermissions: jest.fn().mockResolvedValue(true),
     getEffectivePermissionsForAccount: jest.fn(),
@@ -44,6 +48,7 @@ jest.mock('../../src/services', () => {
     return {
         ...actual,
         FeatureSettingsService: jest.fn(() => mockFeatureSettingsService),
+        LandingShowcaseService: jest.fn(() => mockLandingShowcaseService),
         RbacService: jest.fn(() => mockRbacService),
         SessionService: jest.fn(() => mockSessionService),
     };
@@ -183,5 +188,62 @@ describe('Feature Settings Routes (Supertest)', () => {
             .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
         expect(resetRes.status).toBe(200);
         expect(resetRes.body.data.usesDefaultFeatures).toBe(true);
+    });
+
+    test('GET public and PUT platform landing showcase routes enforce permissions & validation', async () => {
+        mockLandingShowcaseService.getLandingShowcase.mockResolvedValueOnce({
+            bannerImages: ['https://cdn.example.com/b1.jpg'],
+            spotlightProductIds: ['507f1f77bcf86cd799439099'],
+            spotlightProducts: [],
+        });
+
+        const publicRes = await request(app).get('/api/v1/settings/public/landing-showcase');
+        expect(publicRes.status).toBe(200);
+        expect(publicRes.body.data.bannerImages).toHaveLength(1);
+
+        const superToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439055',
+            role: UserRole.SUPER_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-sa-landing',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439055',
+            name: 'Super Admin',
+            email: 'sa@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([PERMISSIONS.RBAC_MANAGE]);
+
+        const tooManySpotlight = await request(app)
+            .put('/api/v1/settings/platform/landing-showcase')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`])
+            .send({
+                bannerSlots: [],
+                spotlightProductIds: [
+                    '507f1f77bcf86cd799439001',
+                    '507f1f77bcf86cd799439002',
+                    '507f1f77bcf86cd799439003',
+                    '507f1f77bcf86cd799439004',
+                ],
+            });
+        expect(tooManySpotlight.status).toBe(400);
+
+        mockLandingShowcaseService.updateLandingShowcase.mockResolvedValueOnce({
+            bannerImages: ['https://cdn.example.com/b1.jpg'],
+            spotlightProductIds: ['507f1f77bcf86cd799439001'],
+            spotlightProducts: [],
+        });
+
+        const okPut = await request(app)
+            .put('/api/v1/settings/platform/landing-showcase')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`])
+            .send({
+                bannerSlots: [{ kind: 'existing', url: 'https://cdn.example.com/b1.jpg' }],
+                spotlightProductIds: ['507f1f77bcf86cd799439001'],
+            });
+        expect(okPut.status).toBe(200);
+        expect(okPut.body.data.bannerImages).toEqual(['https://cdn.example.com/b1.jpg']);
     });
 });

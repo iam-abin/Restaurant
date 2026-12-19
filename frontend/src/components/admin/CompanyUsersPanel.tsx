@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
     Button,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     FormControl,
     InputAdornment,
     InputLabel,
@@ -18,23 +15,19 @@ import SearchIcon from '@mui/icons-material/Search';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import DevicesOutlinedIcon from '@mui/icons-material/DevicesOutlined';
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined';
-import { blockUnblockUserApi, createCompanyUserApi, getCompanyUsersApi } from '../../api/apiMethods';
-import {
-    CompanyStaffRole,
-    IAdminSessionTargetUser,
-    ICompanyUserSummary,
-    ICreateCompanyUserPayload,
-    IUser,
-    UserRole,
-} from '../../types';
+import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
+import { blockUnblockUserApi, getCompanyUsersApi } from '../../api/apiMethods';
+import { IAdminSessionTargetUser, ICompanyUserSummary, IUser, UserRole } from '../../types';
 import { checkRole, hotToastMessage } from '../../utils';
-import { CreateCompanyUserFormSchema, createCompanyUserSchema, validateWithSchema } from '../../schema';
-import { useAppSelector } from '../../redux/hooks';
+import { clearPortalReduxState, resolvePortalRouteForRole } from '../../utils/impersonation';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { impersonateCompanyUserThunk } from '../../redux/thunk/authThunk';
 import { RootState } from '../../redux/store';
 import ApiErrorState from '../common/ApiErrorState';
 import TableRowsSkeleton from '../shimmer/TableRowsSkeleton';
 import ActiveSessionsModal from '../modal/ActiveSessionsModal';
 import UpdateCompanyPasswordModal from './UpdateCompanyPasswordModal';
+import CreateCompanyStaffModal from './CreateCompanyStaffModal';
 import { useConfirmationContext } from '../../context/confirmationContext';
 
 interface ICompanyUsersPanelProps {
@@ -42,27 +35,15 @@ interface ICompanyUsersPanelProps {
     onInspectUserPermissions?: (userId: string) => void;
 }
 
-const ASSIGNABLE_ROLES: { value: CompanyStaffRole; label: string }[] = [
-    { value: UserRole.ADMIN, label: 'Admin (Platform Manager)' },
-    { value: UserRole.BRANCH_ADMIN, label: 'Branch Admin' },
-    { value: UserRole.BRANCH_EXECUTIVE, label: 'Branch Executive' },
-];
-
-const INITIAL_FORM: ICreateCompanyUserPayload = {
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    role: UserRole.ADMIN,
-};
-
 const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     onCompanyUserCreated,
     onInspectUserPermissions,
 }) => {
     const { showConfirmation } = useConfirmationContext();
+    const dispatch = useAppDispatch();
+    const navigate = useNavigate();
     const currentUser = useAppSelector((store: RootState) => store.authReducer.authData);
-    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role);
+    const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, currentUser?.role) && !currentUser?.impersonatedBy;
     const [companyUsers, setCompanyUsers] = useState<ICompanyUserSummary[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,11 +58,6 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
     const [modalOpen, setModalOpen] = useState<boolean>(false);
     const [sessionTargetUser, setSessionTargetUser] = useState<IAdminSessionTargetUser | null>(null);
     const [passwordTargetUser, setPasswordTargetUser] = useState<ICompanyUserSummary | null>(null);
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-    const [form, setForm] = useState<ICreateCompanyUserPayload>(INITIAL_FORM);
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof CreateCompanyUserFormSchema, string>>>(
-        {},
-    );
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -117,40 +93,6 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
         fetchCompanyUsers();
     }, [fetchCompanyUsers]);
 
-    const handleCreateSubmit = async (e: React.FormEvent): Promise<void> => {
-        e.preventDefault();
-        setFormErrors({});
-
-        const validation = validateWithSchema(createCompanyUserSchema, form);
-        if (!validation.success) {
-            setFormErrors(validation.errors as Partial<Record<keyof CreateCompanyUserFormSchema, string>>);
-            return;
-        }
-
-        const data = validation.data;
-        setIsSubmitting(true);
-        try {
-            const payload: ICreateCompanyUserPayload = {
-                name: data.name,
-                email: data.email,
-                password: data.password,
-                role: data.role,
-                ...(data.phone ? { phone: data.phone } : {}),
-            };
-            const res = await createCompanyUserApi(payload);
-            hotToastMessage(res.message || 'Company staff created successfully', 'success');
-            setModalOpen(false);
-            setForm(INITIAL_FORM);
-            setFormErrors({});
-            await fetchCompanyUsers();
-            onCompanyUserCreated?.();
-        } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Failed to create company staff', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
     const handleToggleBlock = (staff: ICompanyUserSummary): void => {
         showConfirmation({
             title: `${staff.isBlocked ? 'Unblock' : 'Block'} ${staff.name}?`,
@@ -176,9 +118,20 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
         });
     };
 
-    const handleFormChange = (field: keyof CreateCompanyUserFormSchema, value: string): void => {
-        setForm((prev) => ({ ...prev, [field]: value }));
-        if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+    const handleImpersonate = (staff: ICompanyUserSummary): void => {
+        showConfirmation({
+            title: `Impersonate ${staff.name}?`,
+            description: `You will switch into ${staff.name}'s (${staff.role}) portal view. All actions are recorded in activity logs, and you can switch back anytime.`,
+            okayText: 'Impersonate',
+            closeText: 'Cancel',
+            onAgree: async () => {
+                const result = await dispatch(impersonateCompanyUserThunk(staff._id));
+                if (result.meta.requestStatus === 'fulfilled') {
+                    clearPortalReduxState(dispatch);
+                    navigate(resolvePortalRouteForRole(staff.role as UserRole));
+                }
+            },
+        });
     };
 
     const startItem = totalCount === 0 ? 0 : (page - 1) * limit + 1;
@@ -335,6 +288,21 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                                                     <Button
                                                         size="small"
                                                         variant="outlined"
+                                                        color="warning"
+                                                        disabled={staff.isBlocked}
+                                                        startIcon={
+                                                            <LoginOutlinedIcon sx={{ fontSize: 16 }} />
+                                                        }
+                                                        onClick={() => handleImpersonate(staff)}
+                                                        sx={{ textTransform: 'none', borderRadius: '8px' }}
+                                                    >
+                                                        Impersonate
+                                                    </Button>
+                                                )}
+                                                {isSuperAdmin && staff.role !== UserRole.SUPER_ADMIN && (
+                                                    <Button
+                                                        size="small"
+                                                        variant="outlined"
                                                         startIcon={
                                                             <LockResetOutlinedIcon sx={{ fontSize: 16 }} />
                                                         }
@@ -381,104 +349,14 @@ const CompanyUsersPanel: React.FC<ICompanyUsersPanelProps> = ({
                 </div>
             </div>
 
-            {/* Create Company Staff Dialog */}
-            <Dialog
-                open={modalOpen}
-                onClose={() => !isSubmitting && setModalOpen(false)}
-                fullWidth
-                maxWidth="xs"
-            >
-                <form noValidate onSubmit={handleCreateSubmit}>
-                    <DialogTitle sx={{ fontWeight: 700 }}>Create Company Staff</DialogTitle>
-                    <DialogContent className="space-y-4 pt-2">
-                        <TextField
-                            fullWidth
-                            required
-                            margin="dense"
-                            size="small"
-                            label="Full Name"
-                            value={form.name}
-                            error={!!formErrors.name}
-                            helperText={formErrors.name}
-                            onChange={(e) => handleFormChange('name', e.target.value)}
-                        />
-                        <TextField
-                            fullWidth
-                            required
-                            margin="dense"
-                            size="small"
-                            type="email"
-                            label="Work Email"
-                            value={form.email}
-                            error={!!formErrors.email}
-                            helperText={formErrors.email}
-                            onChange={(e) => handleFormChange('email', e.target.value)}
-                        />
-                        <TextField
-                            fullWidth
-                            required
-                            margin="dense"
-                            size="small"
-                            type="password"
-                            label="Password"
-                            value={form.password}
-                            error={!!formErrors.password}
-                            helperText={formErrors.password}
-                            onChange={(e) => handleFormChange('password', e.target.value)}
-                        />
-                        <TextField
-                            fullWidth
-                            margin="dense"
-                            size="small"
-                            label="Phone (10 digits, optional)"
-                            value={form.phone ?? ''}
-                            error={!!formErrors.phone}
-                            helperText={formErrors.phone}
-                            onChange={(e) => handleFormChange('phone', e.target.value)}
-                        />
-                        <FormControl fullWidth size="small" margin="dense">
-                            <InputLabel id="new-staff-role-label">Assigned Role</InputLabel>
-                            <Select
-                                labelId="new-staff-role-label"
-                                value={form.role}
-                                label="Assigned Role"
-                                onChange={(e) =>
-                                    setForm((prev) => ({ ...prev, role: e.target.value as CompanyStaffRole }))
-                                }
-                            >
-                                {ASSIGNABLE_ROLES.map((r) => (
-                                    <MenuItem key={r.value} value={r.value}>
-                                        {r.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                    </DialogContent>
-                    <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                        <Button
-                            onClick={() => setModalOpen(false)}
-                            disabled={isSubmitting}
-                            sx={{ textTransform: 'none' }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            variant="contained"
-                            disabled={isSubmitting}
-                            sx={{
-                                backgroundColor: '#4f46e5',
-                                '&:hover': { backgroundColor: '#4338ca' },
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                borderRadius: '8px',
-                            }}
-                        >
-                            {isSubmitting ? 'Creating...' : 'Create Staff'}
-                        </Button>
-                    </DialogActions>
-                </form>
-            </Dialog>
+            <CreateCompanyStaffModal
+                isOpen={modalOpen}
+                onClose={() => setModalOpen(false)}
+                onCreated={async () => {
+                    await fetchCompanyUsers();
+                    onCompanyUserCreated?.();
+                }}
+            />
             <ActiveSessionsModal
                 isOpen={Boolean(sessionTargetUser)}
                 targetUser={sessionTargetUser}

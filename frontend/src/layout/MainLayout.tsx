@@ -7,6 +7,7 @@ import { RootState } from '../redux/store';
 import { IUser, UserRole } from '../types';
 import { checkRole } from '../utils';
 import PageTransition from '../components/framer-motion/PageTransition';
+import ImpersonationBanner from '../components/common/ImpersonationBanner';
 import { RouteContentSkeleton } from '../components/shimmer';
 
 const MainLayout = () => {
@@ -18,6 +19,7 @@ const MainLayout = () => {
         <div className="flex flex-col min-h-screen w-full">
             {/* Header */}
             <header className="sticky top-0 z-50">
+                <ImpersonationBanner />
                 <NavBar currentUser={currentUser} />
             </header>
 

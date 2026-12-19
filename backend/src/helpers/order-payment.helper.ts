@@ -1,14 +1,27 @@
 import Stripe from 'stripe';
+import { ClientSession } from 'mongoose';
 import { ICartDocument, IMenuDocument, IOrderDocument, IRestaurantDocument } from '../database/models';
 import {
     BranchMenuOverrideRepository,
+    CartRepository,
+    OrderedItemRepository,
     OrderRepository,
     RestaurantRepository,
+    WebhookEventRepository,
 } from '../database/repositories';
-import { BadRequestError, ForbiddenError } from '../errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { stripeInstance } from '../config/stripe';
 import { appConfig } from '../config/app-config';
-import { IOrderedItem, IOrderSnapshotItem, IStripeLintItems, OrderStatus, PaymentStatus } from '../types';
+import { IOrderReceiptLineItem } from '../templates/orderReceiptEmail';
+import {
+    IOrderedItem,
+    IOrderSnapshotItem,
+    IStripeLintItems,
+    OrderStatus,
+    OrderType,
+    PaymentStatus,
+} from '../types';
+import { mapCartItemsToReceiptItems, mapSnapshotItemsToReceiptItems } from './order-receipt.helper';
 
 export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
 export const MINIMUM_STRIPE_INR_PAISE = 50;
@@ -140,10 +153,10 @@ export const mapSnapshotItemsToOrderedItems = (
     items: IOrderSnapshotItem[],
     orderId: string,
     restaurantId: string,
-    userId: string,
+    userId?: string,
 ): IOrderedItem[] => {
     return items.map((item) => ({
-        userId,
+        ...(userId ? { userId } : {}),
         orderId,
         restaurantId,
         menuItemId: item.menuItemId,
@@ -328,4 +341,138 @@ export const markPendingOrderTerminalInDb = async (
         paymentStatus,
         stripeSessionId: checkoutSession.id,
     });
+};
+
+export const persistFulfilledOrderItems = async (params: {
+    order: IOrderDocument;
+    resolvedOrderId: string;
+    restaurantId: string;
+    userId: string;
+    orderedItemRepository: OrderedItemRepository;
+    cartRepository: CartRepository;
+    session: ClientSession;
+}): Promise<IOrderReceiptLineItem[]> => {
+    let receiptItems = mapSnapshotItemsToReceiptItems(params.order.items);
+    const itemsAlreadyPersisted = await params.orderedItemRepository.existsByOrderId(
+        params.resolvedOrderId,
+        params.session,
+    );
+    if (itemsAlreadyPersisted) return receiptItems;
+
+    let orderedItems: IOrderedItem[] = [];
+    if (Array.isArray(params.order.items) && params.order.items.length > 0) {
+        orderedItems = mapSnapshotItemsToOrderedItems(
+            params.order.items,
+            params.resolvedOrderId,
+            params.restaurantId,
+            params.userId,
+        );
+    } else {
+        const cartItems = await params.cartRepository.findCartItemsByRestaurant({
+            userId: params.userId,
+            restaurantId: params.restaurantId,
+            session: params.session,
+        });
+        if (cartItems.length === 0) {
+            throw new NotFoundError('Must contain cart items to place order');
+        }
+        receiptItems = mapCartItemsToReceiptItems(cartItems);
+        orderedItems = mapCartItemsToOrderedItems(
+            cartItems,
+            params.resolvedOrderId,
+            params.restaurantId,
+            params.userId,
+        );
+    }
+
+    await params.orderedItemRepository.createOrderedItem(orderedItems, params.session);
+    return receiptItems;
+};
+
+export const reuseOrExpirePendingStripeOrder = async (params: {
+    orderRepository: OrderRepository;
+    userId: string;
+    restaurantId: string;
+    totalAmount: number;
+    orderType: OrderType;
+    snapshotItems: IOrderSnapshotItem[];
+    fulfillPaidOrder: (session: Stripe.Checkout.Session, targetStatus: OrderStatus) => Promise<unknown>;
+}): Promise<{
+    stripePaymentUrl: string;
+    orderId: string;
+    paymentMethod: 'stripe';
+    orderType: OrderType;
+} | null> => {
+    const existingPendingOrder = await params.orderRepository.findLatestPendingOrderByUserAndRestaurant?.(
+        params.userId,
+        params.restaurantId,
+    );
+    if (!existingPendingOrder?.stripeSessionId) return null;
+
+    const existingOrderId = existingPendingOrder._id.toString();
+    const existingSession = await retrieveStripeSessionSafely(existingPendingOrder.stripeSessionId);
+    if (existingSession?.payment_status === 'paid') {
+        await params.fulfillPaidOrder(existingSession, OrderStatus.CONFIRMED);
+        throw new BadRequestError(
+            'Your previous payment for this order was already completed. Please check My Orders.',
+        );
+    }
+
+    const sameOrderItems =
+        existingPendingOrder.totalAmount === params.totalAmount &&
+        (existingPendingOrder.orderType ?? 'take_home') === params.orderType &&
+        areOrderSnapshotsEqual(existingPendingOrder.items, params.snapshotItems);
+    if (existingSession?.status === 'open' && existingSession.url && sameOrderItems) {
+        return {
+            stripePaymentUrl: existingSession.url,
+            orderId: existingOrderId,
+            paymentMethod: 'stripe',
+            orderType: params.orderType,
+        };
+    }
+
+    if (existingSession?.status === 'open') {
+        await expireStripeSessionSafely(existingPendingOrder.stripeSessionId);
+    }
+    await params.orderRepository
+        .updateOrderPaymentDetails(existingOrderId, {
+            status: OrderStatus.CANCELLED,
+            paymentStatus: 'expired',
+        })
+        .catch(() => undefined);
+
+    return null;
+};
+
+export const handleStripeWebhookEventIdempotently = async (params: {
+    event: Stripe.Event;
+    webhookEventRepository?: WebhookEventRepository;
+    orderRepository: OrderRepository;
+    processEvent: () => Promise<IOrderDocument | null>;
+}): Promise<IOrderDocument | null> => {
+    const eventId = params.event?.id;
+    if (!params.webhookEventRepository || !eventId) {
+        return await params.processEvent();
+    }
+
+    const claim = await params.webhookEventRepository.claimEvent(eventId, params.event.type);
+    if (!claim.claimed) {
+        if (claim.orderId) {
+            return await params.orderRepository.findOrderById(claim.orderId);
+        }
+        const sessionObj = params.event.data?.object as Stripe.Checkout.Session | undefined;
+        const fallbackOrderId = sessionObj?.metadata?.orderId || sessionObj?.client_reference_id;
+        return fallbackOrderId ? await params.orderRepository.findOrderById(fallbackOrderId) : null;
+    }
+
+    try {
+        const result = await params.processEvent();
+        await params.webhookEventRepository
+            .markProcessed(eventId, result?._id?.toString())
+            .catch(() => undefined);
+        return result;
+    } catch (error) {
+        await params.webhookEventRepository.releaseClaim(eventId).catch(() => undefined);
+        throw error;
+    }
 };

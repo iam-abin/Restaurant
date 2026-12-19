@@ -116,6 +116,6 @@ export const assertCheckoutAndPaymentAllowed = (
         throw new BadRequestError('Online payment (Stripe) is currently disabled');
     }
     if (paymentMethod === 'cod' && !effectiveFeatures.paymentMethods.cod) {
-        throw new BadRequestError('Cash on Delivery is currently disabled');
+        throw new BadRequestError('Cash payment is currently disabled');
     }
 };

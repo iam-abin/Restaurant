@@ -9,6 +9,10 @@ const orderApiUrls = {
     verifyPaymentSessionUrl: (sessionId: string) =>
         `${ORDER_URL}/payment/verify/${encodeURIComponent(sessionId)}`,
     updateOrderStatusUrl: (orderId: string) => `${ORDER_URL}/restaurant/status/${orderId}`,
+    getPendingCashOrdersUrl: (restaurantId: string, contact: string) =>
+        `${ORDER_URL}/restaurant/${restaurantId}/pending-cash?contact=${encodeURIComponent(contact)}`,
+    collectCashPaymentUrl: (orderId: string) => `${ORDER_URL}/restaurant/${orderId}/collect-cash`,
+    createCashOrderUrl: (restaurantId: string) => `${ORDER_URL}/restaurant/${restaurantId}/cash-order`,
 };
 
 export default orderApiUrls;

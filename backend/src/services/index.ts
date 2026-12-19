@@ -10,6 +10,7 @@ export * from './dashboard.service';
 export * from './event-log.service';
 export * from './feature-settings.service';
 export * from './global-product.service';
+export * from './landing-showcase.service';
 export * from './menu.service';
 export * from './order.service';
 export * from './otp.service';

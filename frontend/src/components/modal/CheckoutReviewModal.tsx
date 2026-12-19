@@ -1,19 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CircularProgress, Dialog, Fade, IconButton } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { checkoutOrderApi } from '../../api/apiMethods/order';
 import { getPublicBranchFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { clearCart } from '../../redux/slice/cartSlice';
-import { IAddress, IBranchFeatureSettings, ICart, ICheckoutResponse, PaymentMethodType } from '../../types';
-import { hotToastMessage } from '../../utils';
+import { IBranchFeatureSettings, ICart, ICheckoutResponse, OrderType, PaymentMethodType } from '../../types';
+import { generateIdempotencyKey, hotToastMessage } from '../../utils';
 
 const Transition = React.forwardRef(function Transition(
     props: TransitionProps & { children: React.ReactElement },
@@ -37,13 +38,18 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
     const navigate = useNavigate();
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [features, setFeatures] = useState<IBranchFeatureSettings | null>(passedFeatures ?? null);
+    const [orderType, setOrderType] = useState<OrderType>('take_home');
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('stripe');
+    const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
 
     const { authData } = useAppSelector((store) => store.authReducer);
-    const { myProfile } = useAppSelector((store) => store.profileReducer);
     const { cartData } = useAppSelector((store) => store.cartReducer);
 
     const restaurantId = cartData?.[0]?.restaurantId;
+
+    useEffect(() => {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+    }, [isOpen, restaurantId, orderType, paymentMethod, cartData]);
 
     useEffect(() => {
         if (passedFeatures) {
@@ -77,15 +83,9 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
         }
     }, [stripeEnabled, codEnabled, paymentMethod]);
 
-    const savedAddress = typeof myProfile?.addressId === 'object' ? (myProfile.addressId as IAddress) : null;
-    const hasCompleteAddress = Boolean(
-        savedAddress?.address?.trim() && savedAddress?.city?.trim() && savedAddress?.country?.trim(),
-    );
-
     const canSubmitCheckout =
         Boolean(cartData?.length) &&
         !isLoading &&
-        hasCompleteAddress &&
         checkoutEnabled &&
         hasAnyPaymentMethod &&
         ((paymentMethod === 'stripe' && stripeEnabled) || (paymentMethod === 'cod' && codEnabled));
@@ -97,16 +97,22 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
         setIsLoading(true);
 
         try {
-            const response = await checkoutOrderApi({
-                restaurantId: cartItem.restaurantId,
-                paymentMethod,
-            });
+            const response = await checkoutOrderApi(
+                {
+                    restaurantId: cartItem.restaurantId,
+                    orderType,
+                    paymentMethod,
+                },
+                idempotencyKeyRef.current,
+            );
             const payload = response.data as ICheckoutResponse;
 
             if (paymentMethod === 'cod' || payload?.paymentMethod === 'cod') {
                 dispatch(clearCart());
                 handleClose();
-                navigate(`/order/success?paymentMethod=cod&orderId=${payload?.orderId || ''}`);
+                navigate(
+                    `/order/success?paymentMethod=cod&orderType=${payload?.orderType || orderType}&orderId=${payload?.orderId || ''}`,
+                );
                 return;
             }
 
@@ -122,14 +128,9 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
     };
 
     const details = [
-        { label: 'Recipient', value: authData?.name || 'Not set' },
+        { label: 'Customer', value: authData?.name || 'Not set' },
         { label: 'Email', value: authData?.email || 'Not set' },
         { label: 'Phone', value: authData?.phone ? String(authData.phone) : 'Not set' },
-        { label: 'Street Address', value: savedAddress?.address || 'Not set' },
-        {
-            label: 'City & Country',
-            value: [savedAddress?.city, savedAddress?.country].filter(Boolean).join(', ') || 'Not set',
-        },
     ];
 
     return (
@@ -163,14 +164,14 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                 <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-xl bg-amber-50 text-orange-600 border border-amber-200 flex items-center justify-center shrink-0">
-                            <LocalShippingOutlinedIcon fontSize="small" />
+                            <ShoppingBagOutlinedIcon fontSize="small" />
                         </div>
                         <div>
                             <h2 className="text-lg font-extrabold text-slate-900">
-                                Confirm Delivery &amp; Payment
+                                Confirm Order &amp; Payment
                             </h2>
                             <p className="text-xs text-slate-500 mt-0.5">
-                                Verify your contact info and select your preferred payment method.
+                                Choose Take-Home or Dine-In and select Online or Cash payment.
                             </p>
                         </div>
                     </div>
@@ -193,11 +194,45 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                     ))}
                 </div>
 
-                {/* Payment Method Selector */}
+                {/* Order Option Selector: Take-Home or Dine-In */}
                 <div className="space-y-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Payment Method
-                    </p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Order Option</p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                            type="button"
+                            disabled={isLoading}
+                            onClick={() => setOrderType('take_home')}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 ${
+                                orderType === 'take_home'
+                                    ? 'border-orange-500 bg-orange-50 text-slate-900 ring-2 ring-orange-500/20'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                        >
+                            <ShoppingBagOutlinedIcon fontSize="small" className="text-orange-600" />
+                            <p className="text-xs font-bold text-slate-900 mt-1.5">Take-Home</p>
+                            <p className="text-[11px] text-slate-500">Pack &amp; pick up</p>
+                        </button>
+
+                        <button
+                            type="button"
+                            disabled={isLoading}
+                            onClick={() => setOrderType('dine_in')}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 ${
+                                orderType === 'dine_in'
+                                    ? 'border-orange-500 bg-orange-50 text-slate-900 ring-2 ring-orange-500/20'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                        >
+                            <RestaurantOutlinedIcon fontSize="small" className="text-orange-600" />
+                            <p className="text-xs font-bold text-slate-900 mt-1.5">Dine-In</p>
+                            <p className="text-[11px] text-slate-500">Eat at branch</p>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Payment Mode Selector: Online (Stripe) or Cash */}
+                <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Payment Mode</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <button
                             type="button"
@@ -235,8 +270,8 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                                     <span className="text-[10px] font-bold text-rose-600">Disabled</span>
                                 )}
                             </div>
-                            <p className="text-xs font-bold text-slate-900 mt-1.5">Cash on Delivery</p>
-                            <p className="text-[11px] text-slate-500">Pay upon arrival</p>
+                            <p className="text-xs font-bold text-slate-900 mt-1.5">Cash</p>
+                            <p className="text-[11px] text-slate-500">Pay at counter</p>
                         </button>
                     </div>
                 </div>
@@ -248,12 +283,6 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                             : 'No payment methods are currently available for this branch.'}
                     </div>
                 )}
-
-                {!hasCompleteAddress && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-                        Please complete your delivery address in Profile before proceeding.
-                    </div>
-                )}
             </div>
 
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-end gap-2.5">
@@ -261,7 +290,7 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                     to="/profile"
                     className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 text-center transition-colors"
                 >
-                    {hasCompleteAddress ? 'Update Details' : 'Add Delivery Address'}
+                    Update Profile
                 </Link>
                 <button
                     type="button"
@@ -276,7 +305,7 @@ const CheckoutReviewModal: React.FC<ICheckoutReviewModalProps> = ({
                         </>
                     ) : (
                         <>
-                            {paymentMethod === 'cod' ? 'Place COD Order' : 'Continue to Payment'}
+                            {paymentMethod === 'cod' ? 'Place Cash Order' : 'Continue to Stripe'}
                             <ArrowForwardIcon sx={{ fontSize: 15 }} />
                         </>
                     )}

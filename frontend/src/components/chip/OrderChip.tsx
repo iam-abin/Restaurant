@@ -1,5 +1,5 @@
 import React from 'react';
-import { OrderStatus } from '../../types';
+import { OrderStatus, OrderType, PaymentMethodType } from '../../types';
 
 export interface OrderStatusMeta {
     label: string;
@@ -28,7 +28,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
         stepIndex: 1,
     },
     delivered: {
-        label: 'Delivered',
+        label: 'Completed',
         badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
         dotClass: 'bg-sky-500',
         stepIndex: 2,
@@ -68,6 +68,12 @@ export const formatInrCurrency = (amount?: number): string => {
     const safe = typeof amount === 'number' && !Number.isNaN(amount) ? amount : 0;
     return `₹${safe.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 };
+
+export const formatOrderTypeLabel = (orderType?: OrderType): string =>
+    orderType === 'dine_in' ? 'Dine-In' : 'Take-Home';
+
+export const formatPaymentModeLabel = (paymentMethod?: PaymentMethodType): string =>
+    paymentMethod === 'cod' ? 'Cash' : 'Online (Stripe)';
 
 const ChipCustom: React.FC<{ status: OrderStatus }> = ({ status }) => {
     const meta = getOrderStatusMeta(status);

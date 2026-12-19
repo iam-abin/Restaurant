@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import Stripe from 'stripe';
 import * as utils from '../../src/utils';
+import * as orderEmailQueue from '../../src/queues/orderEmail.queue';
 import { stripeInstance } from '../../src/config/stripe';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
 import { OrderService } from '../../src/services/order.service';
@@ -23,6 +24,7 @@ jest.mock('../../src/config/stripe', () => ({
 
 jest.mock('../../src/config/app-config', () => ({
     appConfig: {
+        NODE_ENVIRONMENT: 'test',
         FRONTEND_URLS: ['http://localhost:5000'],
         PAYMENT_SUCCESS_URL: 'http://localhost:5000/order/success?session_id={CHECKOUT_SESSION_ID}',
         PAYMENT_CANCEL_URL: 'http://localhost:5000/cart',
@@ -87,6 +89,13 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
                 },
             }),
         };
+        const userRepository = {
+            findUserById: jest.fn().mockResolvedValue({
+                _id: 'user-1',
+                name: 'Abin Varghese',
+                email: 'abin@example.com',
+            }),
+        };
 
         const service = new OrderService(
             orderRepository as never,
@@ -97,6 +106,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             branchMenuOverrideRepository as never,
             platformTimingRepository as never,
             featureSettingsService as never,
+            userRepository as never,
         );
 
         return {
@@ -108,6 +118,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             addressRepository,
             branchMenuOverrideRepository,
             platformTimingRepository,
+            userRepository,
         };
     };
 
@@ -202,6 +213,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_test_abc123456',
             orderId: 'order-123',
             paymentMethod: 'stripe',
+            orderType: 'take_home',
         });
 
         const sessionArgs = (stripeInstance.checkout.sessions.create as jest.Mock).mock.calls[0][0];
@@ -249,11 +261,13 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             data: { object: mockSession },
         });
 
+        const enqueueSpy = jest.spyOn(orderEmailQueue, 'enqueueOrderReceiptEmail').mockResolvedValue(true);
+
         // 1. Pending order -> inserts snapshot items, clears ONLY restaurant cart, marks CONFIRMED + paid
         orderRepository.findOrderById.mockResolvedValueOnce({
             _id: 'order-123',
             userId: 'user-1',
-            restaurantId: { _id: 'rest-1' },
+            restaurantId: { _id: 'rest-1', name: 'Downtown Bistro' },
             totalAmount: 399.98,
             status: OrderStatus.PENDING,
             paymentStatus: 'pending',
@@ -275,10 +289,24 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             _id: 'order-123',
             status: OrderStatus.CONFIRMED,
             paymentStatus: 'paid',
+            totalAmount: 399.98,
+            paidAt: new Date('2026-12-17T10:00:00.000Z'),
         });
 
         const confirmed = await service.confirmOrder(OrderStatus.CONFIRMED, Buffer.from('{}'), 'valid_sig');
         expect(confirmed?.status).toBe(OrderStatus.CONFIRMED);
+        expect(enqueueSpy).toHaveBeenCalledTimes(1);
+        expect(enqueueSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                orderId: 'order-123',
+                customerName: 'Abin Varghese',
+                recipientEmail: 'abin@example.com',
+                branchName: 'Downtown Bistro',
+                paymentMethod: 'stripe',
+                paymentStatus: 'paid',
+                totalAmount: 399.98,
+            }),
+        );
         expect(orderedItemRepository.createOrderedItem).toHaveBeenCalledWith(
             [
                 {
@@ -322,6 +350,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         expect(duplicateResult?.status).toBe(OrderStatus.CONFIRMED);
         expect(orderedItemRepository.createOrderedItem).not.toHaveBeenCalled();
         expect(cartRepository.deleteCartItemsByRestaurant).not.toHaveBeenCalled();
+        expect(enqueueSpy).not.toHaveBeenCalled();
     });
 
     test('confirmOrder marks pending order cancelled on checkout.session.expired', async () => {
@@ -401,6 +430,68 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             orderId: 'order-verify-1',
             status: OrderStatus.CONFIRMED,
             totalAmount: 250,
+        });
+    });
+
+    test('createOrder (COD) confirms order and enqueues receipt email job', async () => {
+        const { service, orderRepository, restaurantRepository, cartRepository, addressRepository } =
+            createMocks();
+        const enqueueSpy = jest.spyOn(orderEmailQueue, 'enqueueOrderReceiptEmail').mockResolvedValue(true);
+
+        restaurantRepository.findRestaurantById.mockResolvedValue({
+            _id: 'rest-1',
+            name: 'Restro Flagship',
+            isBlocked: false,
+        });
+        cartRepository.findCartItemsByRestaurant.mockResolvedValue([
+            {
+                _id: 'cart-1',
+                quantity: 2,
+                itemId: {
+                    _id: 'menu-1',
+                    name: 'Margherita Pizza',
+                    price: 250,
+                    isGlobal: false,
+                    isClosed: false,
+                },
+            },
+        ]);
+        addressRepository.findAddressByUserId.mockResolvedValue(null);
+        orderRepository.createOrder.mockResolvedValue({
+            _id: 'order-cod-1',
+            userId: 'user-1',
+            restaurantId: 'rest-1',
+            orderType: 'dine_in',
+            totalAmount: 500,
+            status: OrderStatus.CONFIRMED,
+            paymentMethod: 'cod',
+            paymentStatus: 'pending',
+            createdAt: new Date('2026-12-17T12:00:00.000Z'),
+        });
+
+        const result = await service.createOrder('user-1', {
+            restaurantId: 'rest-1',
+            paymentMethod: 'cod',
+            orderType: 'dine_in',
+        });
+
+        expect(result).toEqual({
+            orderId: 'order-cod-1',
+            paymentMethod: 'cod',
+            orderType: 'dine_in',
+        });
+        expect(enqueueSpy).toHaveBeenCalledTimes(1);
+        expect(enqueueSpy).toHaveBeenCalledWith({
+            orderId: 'order-cod-1',
+            customerName: 'Abin Varghese',
+            recipientEmail: 'abin@example.com',
+            branchName: 'Restro Flagship',
+            orderType: 'dine_in',
+            paymentMethod: 'cod',
+            paymentStatus: 'pending',
+            totalAmount: 500,
+            placedAt: '2026-12-17T12:00:00.000Z',
+            items: [{ name: 'Margherita Pizza', quantity: 2, unitPrice: 250 }],
         });
     });
 });

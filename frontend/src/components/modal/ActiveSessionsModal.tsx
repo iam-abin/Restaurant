@@ -133,7 +133,7 @@ const ActiveSessionsModal: React.FC<ActiveSessionsModalProps> = ({ isOpen, onClo
         }
     }, [isOpen, fetchSessions]);
 
-    const handleRevokeSession = async (session: IUserSession): Promise<void> => {
+    const performRevokeSession = async (session: IUserSession): Promise<void> => {
         setRevokingId(session.sessionId);
         try {
             const response = targetUser?._id
@@ -156,6 +156,27 @@ const ActiveSessionsModal: React.FC<ActiveSessionsModalProps> = ({ isOpen, onClo
         } finally {
             setRevokingId(null);
         }
+    };
+
+    const handleRevokeSessionClick = (session: IUserSession): void => {
+        const displayName = resolvedTarget?.name || targetUser?.name;
+        const deviceLabel = session.deviceName || 'this device';
+
+        showConfirmation({
+            title: isAdminInspection
+                ? `Revoke session on ${deviceLabel}?`
+                : session.isCurrent
+                  ? 'Sign out of this device?'
+                  : `Logout session on ${deviceLabel}?`,
+            description: isAdminInspection
+                ? `The active session on ${deviceLabel} for ${displayName || 'this user'} will be revoked immediately.`
+                : session.isCurrent
+                  ? `Your active session on ${deviceLabel} will end immediately and you will be redirected to sign in.`
+                  : `The active session on ${deviceLabel} will be signed out immediately.`,
+            closeText: 'Cancel',
+            okayText: isAdminInspection ? 'Revoke Session' : session.isCurrent ? 'Sign Out' : 'Logout Device',
+            onAgree: () => performRevokeSession(session),
+        });
     };
 
     const performLogoutAll = async (): Promise<void> => {
@@ -322,7 +343,7 @@ const ActiveSessionsModal: React.FC<ActiveSessionsModalProps> = ({ isOpen, onClo
                                         <button
                                             type="button"
                                             disabled={isBusy}
-                                            onClick={() => handleRevokeSession(session)}
+                                            onClick={() => handleRevokeSessionClick(session)}
                                             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-50 transition-colors shrink-0"
                                         >
                                             {revokingId === session.sessionId ? (

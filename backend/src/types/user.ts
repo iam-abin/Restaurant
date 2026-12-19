@@ -57,8 +57,22 @@ export type DecodedGoogleToken = {
     email_verified: boolean;
 };
 
+export interface IImpersonationSummary {
+    userId: string;
+    name: string;
+    email: string;
+    role: UserRole;
+}
+
 export interface ISigninData {
-    user: IUserDocument | ICompanyUserDocument | Omit<IUser, 'password'> | Omit<ICompanyUser, 'password'>;
+    user: (
+        | IUserDocument
+        | ICompanyUserDocument
+        | Omit<IUser, 'password'>
+        | Omit<ICompanyUser, 'password'>
+    ) & {
+        impersonatedBy?: IImpersonationSummary;
+    };
     jwtAccessToken: string;
     jwtRefreshToken: string;
     deviceId?: string;

@@ -13,6 +13,12 @@ const mockUserService = {
     googleAuth: jest.fn(),
     jwtRefresh: jest.fn(),
     updateBlockStatus: jest.fn(),
+    impersonateCompanyUser: jest.fn(),
+    stopImpersonation: jest.fn(),
+};
+const mockRbacService = {
+    hasPermissions: jest.fn().mockResolvedValue(true),
+    getEffectivePermissionsForAccount: jest.fn(),
 };
 const mockOtpService = {
     verifyOtp: jest.fn(),
@@ -54,6 +60,7 @@ jest.mock('../../src/services', () => {
         OtpService: jest.fn(() => mockOtpService),
         EventLogService: jest.fn(() => mockEventLogService),
         SessionService: jest.fn(() => mockSessionService),
+        RbacService: jest.fn(() => mockRbacService),
     };
 });
 
@@ -183,6 +190,116 @@ describe('Auth Routes (Supertest)', () => {
             '507f1f77bcf86cd799439011',
             'customer',
             'sess-valid',
+        );
+    });
+
+    test('POST /api/v1/auth/admin/impersonate/:userId and /impersonation/stop enforce superAdmin, set cookies, and record activity logs', async () => {
+        const adminId = '507f1f77bcf86cd799439020';
+        const superAdminId = '507f1f77bcf86cd799439021';
+        const targetId = '507f1f77bcf86cd799439022';
+
+        const adminToken = createJwtAccessToken({
+            userId: adminId,
+            role: UserRole.ADMIN,
+            userType: 'company',
+            sessionId: 'sess-adm',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValueOnce({
+            _id: adminId,
+            name: 'Admin User',
+            email: 'admin@restro.com',
+            role: UserRole.ADMIN,
+            isVerified: true,
+            isBlocked: false,
+        });
+        const forbiddenRes = await request(app)
+            .post(`/api/v1/auth/admin/impersonate/${targetId}`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${adminToken}`]);
+        expect(forbiddenRes.status).toBe(403);
+
+        const superAdminToken = createJwtAccessToken({
+            userId: superAdminId,
+            role: UserRole.SUPER_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-sa',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValueOnce({
+            _id: superAdminId,
+            name: 'Super Admin',
+            email: 'super@restro.com',
+            role: UserRole.SUPER_ADMIN,
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockUserService.impersonateCompanyUser.mockResolvedValueOnce({
+            user: {
+                _id: targetId,
+                name: 'Branch Manager',
+                email: 'branch@restro.com',
+                role: UserRole.BRANCH_ADMIN,
+                impersonatedBy: {
+                    userId: superAdminId,
+                    name: 'Super Admin',
+                    email: 'super@restro.com',
+                    role: UserRole.SUPER_ADMIN,
+                },
+            },
+            jwtAccessToken: 'imp-access-jwt',
+            jwtRefreshToken: 'imp-refresh-jwt',
+        });
+
+        const impRes = await request(app)
+            .post(`/api/v1/auth/admin/impersonate/${targetId}`)
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superAdminToken}`]);
+        expect(impRes.status).toBe(200);
+        expect(impRes.body.data.impersonatedBy.userId).toBe(superAdminId);
+        expect(mockEventLogService.recordCompanyEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userId: superAdminId,
+                actionType: 'COMPANY_IMPERSONATION_STARTED',
+                targetId,
+            }),
+        );
+
+        const activeImpToken = createJwtAccessToken({
+            userId: targetId,
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-sa',
+            impersonatedBy: {
+                userId: superAdminId,
+                role: UserRole.SUPER_ADMIN,
+                sessionId: 'sess-sa',
+            },
+        });
+        mockUserService.stopImpersonation.mockResolvedValueOnce({
+            user: {
+                _id: superAdminId,
+                name: 'Super Admin',
+                email: 'super@restro.com',
+                role: UserRole.SUPER_ADMIN,
+            },
+            jwtAccessToken: 'sa-access-jwt',
+            jwtRefreshToken: 'sa-refresh-jwt',
+            impersonatedTarget: {
+                userId: targetId,
+                name: 'Branch Manager',
+                email: 'branch@restro.com',
+                role: UserRole.BRANCH_ADMIN,
+            },
+        });
+
+        const stopRes = await request(app)
+            .post('/api/v1/auth/impersonation/stop')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${activeImpToken}`]);
+        expect(stopRes.status).toBe(200);
+        expect(stopRes.body.data.role).toBe(UserRole.SUPER_ADMIN);
+        expect(mockEventLogService.recordCompanyEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userId: superAdminId,
+                actionType: 'COMPANY_IMPERSONATION_ENDED',
+                targetId,
+            }),
         );
     });
 });

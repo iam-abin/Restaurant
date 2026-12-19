@@ -1,13 +1,21 @@
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
 import { HTTP_STATUS_CODE } from '../constants';
-import { FeatureSettingsService } from '../services';
-import { IBranchFeatureSettings, IJwtPayload, IPlatformFeatureSettings } from '../types';
+import { FeatureSettingsService, LandingShowcaseService } from '../services';
+import {
+    IBranchFeatureSettings,
+    IJwtPayload,
+    IPlatformFeatureSettings,
+    LandingBannerSlotInput,
+} from '../types';
 import { createSuccessResponse } from '../utils';
 
 @autoInjectable()
 export class FeatureSettingsController {
-    constructor(private readonly featureSettingsService: FeatureSettingsService) {}
+    constructor(
+        private readonly featureSettingsService: FeatureSettingsService,
+        private readonly landingShowcaseService?: LandingShowcaseService,
+    ) {}
 
     public getPublicPlatformFeatures = async (_req: Request, res: Response): Promise<void> => {
         const features = await this.featureSettingsService.getPlatformFeatures();
@@ -76,6 +84,36 @@ export class FeatureSettingsController {
         });
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Branch feature settings reset to platform defaults', result),
+        );
+    };
+
+    public getPublicLandingShowcase = async (_req: Request, res: Response): Promise<void> => {
+        const result = await this.landingShowcaseService!.getLandingShowcase();
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Landing showcase fetched successfully', result),
+        );
+    };
+
+    public getPlatformLandingShowcase = async (_req: Request, res: Response): Promise<void> => {
+        const result = await this.landingShowcaseService!.getLandingShowcase();
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Platform landing showcase fetched successfully', result),
+        );
+    };
+
+    public updatePlatformLandingShowcase = async (req: Request, res: Response): Promise<void> => {
+        const actor = req.currentUser as IJwtPayload;
+        const files = (req.files as Express.Multer.File[]) || [];
+        const body = req.body as {
+            bannerSlots: LandingBannerSlotInput[];
+            spotlightProductIds: string[];
+        };
+        const result = await this.landingShowcaseService!.updateLandingShowcase(body, files, {
+            userId: actor.userId,
+            role: actor.role,
+        });
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Landing showcase updated successfully', result),
         );
     };
 }

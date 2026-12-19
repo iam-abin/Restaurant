@@ -4,10 +4,12 @@ import { appConfig } from './config/app-config';
 import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
-import { closeSignupEmailQueue, closeSupportEmailQueue } from './queues';
+import { closeOrderEmailQueue, closeSignupEmailQueue, closeSupportEmailQueue } from './queues';
 import {
+    closeOrderEmailWorker,
     closeSignupEmailWorker,
     closeSupportEmailWorker,
+    startOrderEmailWorker,
     startSignupEmailWorker,
     startSupportEmailWorker,
 } from './workers';
@@ -21,6 +23,7 @@ const PORT: number = appConfig.PORT;
     await connectRedis();
     startSignupEmailWorker();
     startSupportEmailWorker();
+    startOrderEmailWorker();
     await container.resolve(RbacService).seedRolesAndPermissions();
     await container.resolve(EventLogRepository).ensureCollection();
     app.listen(PORT, (): void => {
@@ -41,8 +44,10 @@ const shutdown = async () => {
     console.log('🛑 Shutting down server...');
     await closeSignupEmailWorker().catch(() => undefined);
     await closeSupportEmailWorker().catch(() => undefined);
+    await closeOrderEmailWorker().catch(() => undefined);
     await closeSignupEmailQueue().catch(() => undefined);
     await closeSupportEmailQueue().catch(() => undefined);
+    await closeOrderEmailQueue().catch(() => undefined);
     await disconnectRedis().catch(() => undefined);
     console.log('✅ Shutdown complete');
     process.exit(0);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { FormControl, InputLabel, MenuItem, Select, SelectChangeEvent, Tooltip } from '@mui/material';
+import { Tooltip } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
@@ -10,10 +10,11 @@ import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
-import { CountByMonth, DashboardCardData, RevenueByMonth, UserRole } from '../../types';
+import { CountByMonth, DashboardCardData, IAdminReportQuery, RevenueByMonth, UserRole } from '../../types';
 import RevenueLineGraph from '../../components/charts/RevenueLineGraph';
 import CustomerBarGraph from '../../components/charts/CustomerBarGraph';
 import DashboardCard from '../../components/cards/DashboardCard';
+import DashboardDateFilter from '../../components/common/DashboardDateFilter';
 import ApiErrorState from '../../components/common/ApiErrorState';
 import { LineGraphSkeleton } from '../../components/shimmer';
 import { months } from '../../constants';
@@ -41,41 +42,47 @@ const AdminDashboard: React.FC = () => {
     } = useAppSelector((store) => store.dashboardReducer);
 
     const currentYear = new Date().getFullYear();
-    const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+    const [dateQuery, setDateQuery] = useState<IAdminReportQuery>(() => ({
+        period: 'today',
+        year: currentYear,
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+    }));
     const [showBranchesComparison, setShowBranchesComparison] = useState<boolean>(false);
     const isSuperAdmin = checkRole(UserRole.SUPER_ADMIN, authData?.role);
 
     useEffect(() => {
-        dispatch(fetchAdminDashboardCard());
-        dispatch(fetchAdminDashboardGraph({ year: selectedYear }));
-    }, [dispatch, selectedYear]);
+        dispatch(fetchAdminDashboardCard(dateQuery));
+        dispatch(fetchAdminDashboardGraph(dateQuery));
+    }, [dispatch, dateQuery]);
 
     const isCardsLoading = cardStatus === 'loading';
     const cardsErrorMessage = cardStatus === 'failed' ? cardError || 'Something went wrong' : null;
+    const activeRangeLabel =
+        adminDashboardCardData?.rangeLabel || adminDashboardGraphData?.rangeLabel || 'Today';
 
     const dashboardCardData: DashboardCardData[] = [
         {
-            title: 'Total Turnover',
+            title: 'Turnover',
             number: adminDashboardCardData?.totalTurnover ?? 0,
             icon: totalTurnoverIcon,
-            description: 'Amount earned by all restaurants',
+            description: `Amount earned in ${activeRangeLabel}`,
             symbol: <CurrencyRupeeIcon sx={{ fontSize: 20 }} />,
             isLoading: isCardsLoading,
             error: cardsErrorMessage,
         },
         {
-            title: 'Total Customers',
+            title: 'New Customers',
             number: adminDashboardCardData?.usersCount ?? 0,
             icon: userIcon,
-            description: 'Total number of registered customers',
+            description: `Customers joined in ${activeRangeLabel}`,
             isLoading: isCardsLoading,
             error: cardsErrorMessage,
         },
         {
-            title: 'Total Restaurants',
+            title: 'New Restaurants',
             number: adminDashboardCardData?.restaurantsCount ?? 0,
             icon: restaurantIcon,
-            description: 'Total number of onboarded restaurants',
+            description: `Branches onboarded in ${activeRangeLabel}`,
             isLoading: isCardsLoading,
             error: cardsErrorMessage,
         },
@@ -87,8 +94,8 @@ const AdminDashboard: React.FC = () => {
         if (minY !== null && minY !== undefined && maxY !== null && maxY !== undefined && maxY >= minY) {
             return Array.from({ length: maxY - minY + 1 }, (_, index) => minY + index);
         }
-        return [selectedYear];
-    }, [adminDashboardGraphData?.minMaxYears, selectedYear]);
+        return [currentYear];
+    }, [adminDashboardGraphData?.minMaxYears, currentYear]);
 
     const mapCountToMonthIndex = (countByMonth: CountByMonth[] = []): number[] => {
         const numberOfMonths = 12;
@@ -107,34 +114,47 @@ const AdminDashboard: React.FC = () => {
         return monthArray;
     };
 
+    const timeline = adminDashboardGraphData?.timeline;
+    const hasTimeline = Array.isArray(timeline) && timeline.length > 0;
+
+    const chartLabels = hasTimeline ? timeline.map((p) => p.label) : months;
+
     const customerSource =
         adminDashboardGraphData?.customersCountByMonth ?? adminDashboardGraphData?.profilesCountByMonth ?? [];
-    const monthlyCustomers = mapCountToMonthIndex(customerSource);
-    const monthlyRestaurants = mapCountToMonthIndex(adminDashboardGraphData?.restaurantsCountByMonth);
+    const fallbackCustomers = mapCountToMonthIndex(customerSource);
+    const fallbackRestaurants = mapCountToMonthIndex(adminDashboardGraphData?.restaurantsCountByMonth);
 
-    const monthlyRevenue = new Array<number>(12).fill(0);
-    const monthlyOrdersCount = new Array<number>(12).fill(0);
+    const fallbackRevenue = new Array<number>(12).fill(0);
+    const fallbackOrdersCount = new Array<number>(12).fill(0);
     (adminDashboardGraphData?.revenueByMonth ?? ([] as RevenueByMonth[])).forEach((entry) => {
         if (entry && entry.month >= 1 && entry.month <= 12) {
-            monthlyRevenue[entry.month - 1] = entry.revenue;
-            monthlyOrdersCount[entry.month - 1] = entry.ordersCount;
+            fallbackRevenue[entry.month - 1] = entry.revenue;
+            fallbackOrdersCount[entry.month - 1] = entry.ordersCount;
         }
     });
 
-    const totalYearRevenue = monthlyRevenue.reduce((sum, val) => sum + val, 0);
-    const totalYearOrders = monthlyOrdersCount.reduce((sum, val) => sum + val, 0);
-    const maxRevenueVal = Math.max(...monthlyRevenue, 0);
-    const peakRevenueMonth = maxRevenueVal > 0 ? months[monthlyRevenue.indexOf(maxRevenueVal)] : '—';
+    const chartRevenue = hasTimeline ? timeline.map((p) => p.revenue) : fallbackRevenue;
+    const chartOrdersCount = hasTimeline ? timeline.map((p) => p.orders) : fallbackOrdersCount;
+    const chartCustomers = hasTimeline ? timeline.map((p) => p.newCustomers) : fallbackCustomers;
+    const chartRestaurants = hasTimeline ? timeline.map((p) => p.newBranches) : fallbackRestaurants;
 
-    const totalNewCustomers = monthlyCustomers.reduce((sum, val) => sum + val, 0);
-    const avgCustomersPerMonth = (totalNewCustomers / 12).toFixed(1);
-    const maxCustomerVal = Math.max(...monthlyCustomers, 0);
-    const peakCustomerMonth = maxCustomerVal > 0 ? months[monthlyCustomers.indexOf(maxCustomerVal)] : '—';
+    const totalRangeRevenue = chartRevenue.reduce((sum, val) => sum + val, 0);
+    const totalRangeOrders = chartOrdersCount.reduce((sum, val) => sum + val, 0);
+    const maxRevenueVal = Math.max(...chartRevenue, 0);
+    const peakRevenueLabel = maxRevenueVal > 0 ? chartLabels[chartRevenue.indexOf(maxRevenueVal)] : '—';
 
-    const handleYearChange = (event: SelectChangeEvent<number>): void => {
-        const year: number = parseInt(event.target.value as unknown as string, 10);
-        setSelectedYear(year);
-    };
+    const totalNewCustomers = chartCustomers.reduce((sum, val) => sum + val, 0);
+    const bucketCount = Math.max(chartLabels.length, 1);
+    const avgCustomersPerBucket = (totalNewCustomers / bucketCount).toFixed(1);
+    const maxCustomerVal = Math.max(...chartCustomers, 0);
+    const peakCustomerLabel = maxCustomerVal > 0 ? chartLabels[chartCustomers.indexOf(maxCustomerVal)] : '—';
+
+    const granularityWord =
+        adminDashboardGraphData?.groupBy === 'hour'
+            ? 'hr'
+            : adminDashboardGraphData?.groupBy === 'day'
+              ? 'day'
+              : 'mo';
 
     return (
         <div className="space-y-6">
@@ -181,6 +201,16 @@ const AdminDashboard: React.FC = () => {
                 </div>
             </div>
 
+            {/* Date Filter Bar */}
+            <DashboardDateFilter
+                query={dateQuery}
+                onChange={setDateQuery}
+                title="Platform Performance Period"
+                subtitle="Filter KPI cards, revenue trends, and customer growth across Today, Week, Month, Year, or Custom dates."
+                rangeLabel={activeRangeLabel}
+                availableYears={availableYears}
+            />
+
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {dashboardCardData.map((cardData: DashboardCardData, index: number) => (
@@ -198,34 +228,6 @@ const AdminDashboard: React.FC = () => {
                 ))}
             </div>
 
-            {/* Analytics Toolbar */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                        Platform Growth &amp; Revenue Analytics
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                        Monthly revenue performance and new customer registrations for {selectedYear}
-                    </p>
-                </div>
-
-                <FormControl variant="outlined" size="small" className="w-36">
-                    <InputLabel id="year-select-label">Year</InputLabel>
-                    <Select
-                        labelId="year-select-label"
-                        value={selectedYear}
-                        onChange={handleYearChange}
-                        label="Year"
-                    >
-                        {availableYears.map((year) => (
-                            <MenuItem key={year} value={year}>
-                                {year}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
-            </div>
-
             {/* Dual Analytics Charts Grid */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 {/* Revenue Area Line Chart */}
@@ -239,27 +241,27 @@ const AdminDashboard: React.FC = () => {
                                 <div className="flex items-center gap-1.5">
                                     <h4 className="text-base font-bold text-slate-900">Revenue Trend</h4>
                                     <Tooltip
-                                        title="Monthly gross turnover from paid orders across all branches"
+                                        title="Gross turnover from paid orders across all branches in selected range"
                                         arrow
                                     >
                                         <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 16 }} />
                                     </Tooltip>
                                 </div>
                                 <p className="text-xs text-slate-500">
-                                    Monthly paid order revenue ({selectedYear})
+                                    Paid order revenue ({activeRangeLabel})
                                 </p>
                             </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tabular-nums">
-                                ₹{totalYearRevenue.toLocaleString('en-IN')}
+                                ₹{totalRangeRevenue.toLocaleString('en-IN')}
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
-                                {totalYearOrders} orders
+                                {totalRangeOrders} orders
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
-                                Peak: {peakRevenueMonth}
+                                Peak: {peakRevenueLabel}
                             </span>
                         </div>
                     </div>
@@ -268,13 +270,14 @@ const AdminDashboard: React.FC = () => {
                         {graphStatus === 'failed' ? (
                             <ApiErrorState
                                 message={graphError || 'Unable to load revenue analytics.'}
-                                onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
+                                onRetry={() => dispatch(fetchAdminDashboardGraph(dateQuery))}
                                 className="h-[340px] px-4"
                             />
                         ) : adminDashboardGraphData ? (
                             <RevenueLineGraph
-                                monthlyRevenue={monthlyRevenue}
-                                monthlyOrdersCount={monthlyOrdersCount}
+                                monthlyRevenue={chartRevenue}
+                                monthlyOrdersCount={chartOrdersCount}
+                                labels={chartLabels}
                             />
                         ) : (
                             <LineGraphSkeleton />
@@ -295,14 +298,14 @@ const AdminDashboard: React.FC = () => {
                                         New Customer Registrations
                                     </h4>
                                     <Tooltip
-                                        title="Monthly count of newly registered customer accounts"
+                                        title="Count of newly registered customer accounts in selected range"
                                         arrow
                                     >
                                         <InfoOutlinedIcon className="text-slate-400" sx={{ fontSize: 16 }} />
                                     </Tooltip>
                                 </div>
                                 <p className="text-xs text-slate-500">
-                                    Monthly customer signups ({selectedYear})
+                                    Customer signups ({activeRangeLabel})
                                 </p>
                             </div>
                         </div>
@@ -312,10 +315,10 @@ const AdminDashboard: React.FC = () => {
                                 {totalNewCustomers} signups
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
-                                Avg {avgCustomersPerMonth}/mo
+                                Avg {avgCustomersPerBucket}/{granularityWord}
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
-                                Peak: {peakCustomerMonth}
+                                Peak: {peakCustomerLabel}
                             </span>
                             <button
                                 type="button"
@@ -335,14 +338,15 @@ const AdminDashboard: React.FC = () => {
                         {graphStatus === 'failed' ? (
                             <ApiErrorState
                                 message={graphError || 'Unable to load customer registration analytics.'}
-                                onRetry={() => dispatch(fetchAdminDashboardGraph({ year: selectedYear }))}
+                                onRetry={() => dispatch(fetchAdminDashboardGraph(dateQuery))}
                                 className="h-[340px] px-4"
                             />
                         ) : adminDashboardGraphData ? (
                             <CustomerBarGraph
-                                monthlyCustomers={monthlyCustomers}
-                                monthlyRestaurants={monthlyRestaurants}
+                                monthlyCustomers={chartCustomers}
+                                monthlyRestaurants={chartRestaurants}
                                 showBranchesComparison={showBranchesComparison}
+                                labels={chartLabels}
                             />
                         ) : (
                             <LineGraphSkeleton />

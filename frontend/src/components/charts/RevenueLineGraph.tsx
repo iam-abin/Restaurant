@@ -5,6 +5,7 @@ import { getNextPowerOfTen } from '../../utils';
 type RevenueLineGraphProps = {
     monthlyRevenue: number[];
     monthlyOrdersCount: number[];
+    labels?: string[];
 };
 
 const formatCompactInr = (value: number): string => {
@@ -13,7 +14,12 @@ const formatCompactInr = (value: number): string => {
     return `₹${value}`;
 };
 
-export const RevenueLineGraph: React.FC<RevenueLineGraphProps> = ({ monthlyRevenue, monthlyOrdersCount }) => {
+export const RevenueLineGraph: React.FC<RevenueLineGraphProps> = ({
+    monthlyRevenue,
+    monthlyOrdersCount,
+    labels = months,
+}) => {
+    const xAxisLabels = labels.length > 0 ? labels : months;
     const peakRevenue = Math.max(...monthlyRevenue, 0);
     const maxYAxis = Math.max(getNextPowerOfTen(peakRevenue), 100);
 
@@ -42,7 +48,7 @@ export const RevenueLineGraph: React.FC<RevenueLineGraphProps> = ({ monthlyReven
                 xAxis={[
                     {
                         scaleType: 'point',
-                        data: months,
+                        data: xAxisLabels,
                         disableLine: true,
                         disableTicks: true,
                         tickLabelStyle: {

@@ -1,4 +1,9 @@
+import { IPublicShowcaseProduct } from './menu';
+
 export type PaymentMethodType = 'stripe' | 'cod';
+
+export const MAX_LANDING_BANNER_IMAGES = 4;
+export const MAX_LANDING_SPOTLIGHT_DISHES = 3;
 
 export interface IPaymentMethodFlags {
     stripe: boolean;
@@ -24,4 +29,12 @@ export interface IBranchFeatureSettingsResponse {
     globalFeatures: IPlatformFeatureSettings;
     branchFeatures: IBranchFeatureSettings;
     effectiveFeatures: IBranchFeatureSettings;
+}
+
+export type LandingBannerSlotInput = { kind: 'existing'; url: string } | { kind: 'new'; fileIndex: number };
+
+export interface ILandingShowcaseResponse {
+    bannerImages: string[];
+    spotlightProductIds: string[];
+    spotlightProducts: IPublicShowcaseProduct[];
 }

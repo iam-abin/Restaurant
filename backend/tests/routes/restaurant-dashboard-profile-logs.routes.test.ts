@@ -25,6 +25,7 @@ const mockDashboardService = {
     getRestaurantDashboardData: jest.fn(),
     getAdminDashboardCardData: jest.fn(),
     getAdminDashboardGraphData: jest.fn(),
+    getAdminReportData: jest.fn(),
 };
 const mockProfileService = {
     getProfile: jest.fn(),
@@ -179,6 +180,46 @@ describe('Restaurant, Dashboard, Profile & EventLog Routes (Supertest)', () => {
             .get('/api/v1/event-logs')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${adminToken}`]);
         expect(logsForbidden.status).toBe(403);
+
+        const reportForbidden = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=today')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${adminToken}`]);
+        expect(reportForbidden.status).toBe(403);
+    });
+
+    test('GET /api/v1/dashboard/admin/report validates custom dates and serves superAdmin reports', async () => {
+        const superToken = createJwtAccessToken({
+            userId: superAdminId,
+            role: UserRole.SUPER_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-sa',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: superAdminId,
+            name: 'SuperAdmin',
+            email: 'sa@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.DASHBOARD_ADMIN_READ,
+        ]);
+
+        const badCustomRes = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=custom&startDate=2026-12-20&endDate=2026-12-01')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`]);
+        expect(badCustomRes.status).toBe(400);
+
+        mockDashboardService.getAdminReportData.mockResolvedValueOnce({
+            period: 'year',
+            rangeLabel: 'Year 2026',
+            summary: { totalOrders: 10, totalRevenue: 4500 },
+        });
+        const okRes = await request(app)
+            .get('/api/v1/dashboard/admin/report?period=year&year=2026')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${superToken}`]);
+        expect(okRes.status).toBe(200);
+        expect(okRes.body.data.rangeLabel).toBe('Year 2026');
     });
 
     test('GET /api/v1/profile returns profile for authorized customer', async () => {
@@ -206,5 +247,72 @@ describe('Restaurant, Dashboard, Profile & EventLog Routes (Supertest)', () => {
             .set('Cookie', [`${TokenType.JwtAccessToken}=${custToken}`]);
         expect(res.status).toBe(200);
         expect(res.body.data._id).toBe('prof-1');
+    });
+
+    test('GET /api/v1/dashboard/restaurant and /admin/graph support today default, week, month, year, and custom date validation', async () => {
+        const branchToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439021',
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            sessionId: 'sess-ba',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValue({
+            _id: '507f1f77bcf86cd799439021',
+            name: 'BA',
+            email: 'ba@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([
+            PERMISSIONS.DASHBOARD_BRANCH_READ,
+            PERMISSIONS.DASHBOARD_ADMIN_READ,
+        ]);
+
+        mockDashboardService.getRestaurantDashboardData.mockResolvedValueOnce({
+            period: 'today',
+            totalRevenue: 450,
+            ordersCount: 2,
+            menusCount: 10,
+            cuisinesCount: 3,
+            orderStatusData: [],
+        });
+
+        const branchTodayRes = await request(app)
+            .get('/api/v1/dashboard/restaurant')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(branchTodayRes.status).toBe(200);
+        expect(branchTodayRes.body.data.period).toBe('today');
+
+        const badBranchCustom = await request(app)
+            .get('/api/v1/dashboard/restaurant?period=custom&startDate=2026-12-20&endDate=2026-12-01')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(badBranchCustom.status).toBe(400);
+
+        mockDashboardService.getRestaurantDashboardData.mockResolvedValueOnce({
+            period: 'custom',
+            totalRevenue: 200,
+            ordersCount: 1,
+            menusCount: 10,
+            cuisinesCount: 3,
+            orderStatusData: [],
+        });
+
+        const equalBranchCustom = await request(app)
+            .get('/api/v1/dashboard/restaurant?period=custom&startDate=2026-12-10&endDate=2026-12-10')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(equalBranchCustom.status).toBe(200);
+
+        mockDashboardService.getAdminDashboardGraphData.mockResolvedValueOnce({
+            period: 'month',
+            groupBy: 'day',
+            timeline: [],
+        });
+        const adminGraphRes = await request(app)
+            .get('/api/v1/dashboard/admin/graph?period=month')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${branchToken}`]);
+        expect(adminGraphRes.status).toBe(200);
+        expect(mockDashboardService.getAdminDashboardGraphData).toHaveBeenCalledWith(
+            expect.objectContaining({ period: 'month' }),
+        );
     });
 });

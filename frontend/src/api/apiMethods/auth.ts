@@ -67,3 +67,11 @@ export const revokeUserSessionAdminApi = async (userId: string, sessionId: strin
 export const logoutAllUserSessionsAdminApi = async (userId: string): Promise<IResponse> => {
     return await makeApiCall('post', authApiUrls.adminLogoutAllUserSessionsUrl(userId));
 };
+
+export const impersonateCompanyUserApi = async (userId: string): Promise<IResponse> => {
+    return await makeApiCall('post', authApiUrls.adminImpersonateUserUrl(userId));
+};
+
+export const stopImpersonationApi = async (): Promise<IResponse> => {
+    return await makeApiCall('post', authApiUrls.stopImpersonationUrl);
+};

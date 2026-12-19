@@ -5,7 +5,7 @@ import { omitDocFields } from '../../utils';
 export interface IOrderedItemDocument
     extends Document,
         Omit<IOrderedItem, 'userId' | 'orderId' | 'menuItemId'> {
-    userId: Types.ObjectId;
+    userId?: Types.ObjectId;
     orderId: Types.ObjectId;
     menuItemId: Types.ObjectId;
 }
@@ -15,7 +15,7 @@ const orderedItemSchema = new Schema<IOrderedItemDocument>(
         userId: {
             type: Schema.Types.ObjectId,
             ref: 'User',
-            required: true,
+            required: false,
             index: true,
         },
         orderId: {

@@ -6,13 +6,16 @@ type CustomerBarGraphProps = {
     monthlyCustomers: number[];
     monthlyRestaurants?: number[];
     showBranchesComparison?: boolean;
+    labels?: string[];
 };
 
 export const CustomerBarGraph: React.FC<CustomerBarGraphProps> = ({
     monthlyCustomers,
     monthlyRestaurants = [],
     showBranchesComparison = false,
+    labels = months,
 }) => {
+    const xAxisLabels = labels.length > 0 ? labels : months;
     const peakCustomers = Math.max(...monthlyCustomers, 0);
     const peakBranches = showBranchesComparison ? Math.max(...monthlyRestaurants, 0) : 0;
     const maxYAxis = Math.max(getNextPowerOfTen(Math.max(peakCustomers, peakBranches)), 10);
@@ -51,7 +54,7 @@ export const CustomerBarGraph: React.FC<CustomerBarGraphProps> = ({
                 xAxis={[
                     {
                         scaleType: 'band',
-                        data: months,
+                        data: xAxisLabels,
                         disableLine: true,
                         disableTicks: true,
                         tickLabelStyle: {

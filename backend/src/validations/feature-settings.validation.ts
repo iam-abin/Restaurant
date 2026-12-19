@@ -22,3 +22,45 @@ export const updatePlatformFeatureSettingsSchema = updateBranchFeatureSettingsSc
         supportTicketsEnabled: z.boolean({ error: 'supportTicketsEnabled must be a boolean' }),
     })
     .strict();
+
+const parseJsonIfString = (val: unknown): unknown => {
+    if (typeof val === 'string') {
+        try {
+            return JSON.parse(val);
+        } catch {
+            return val;
+        }
+    }
+    return val;
+};
+
+const bannerSlotSchema = z.discriminatedUnion('kind', [
+    z
+        .object({
+            kind: z.literal('existing'),
+            url: z.string().trim().url('Invalid existing banner image URL'),
+        })
+        .strict(),
+    z
+        .object({
+            kind: z.literal('new'),
+            fileIndex: z.number().int().min(0).max(3),
+        })
+        .strict(),
+]);
+
+export const updateLandingShowcaseSchema = z
+    .object({
+        bannerSlots: z.preprocess(
+            parseJsonIfString,
+            z.array(bannerSlotSchema).max(4, 'Maximum 4 banner images are allowed').default([]),
+        ),
+        spotlightProductIds: z.preprocess(
+            parseJsonIfString,
+            z
+                .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid spotlight dish ID'))
+                .max(3, 'Maximum 3 spotlight dishes can be selected')
+                .default([]),
+        ),
+    })
+    .strict();

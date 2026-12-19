@@ -44,7 +44,7 @@ app.use(
     cors({
         origin: appConfig.FRONTEND_URLS,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-        allowedHeaders: ['Content-Type', 'Set-Cookie'],
+        allowedHeaders: ['Content-Type', 'Set-Cookie', 'Idempotency-Key'],
         credentials: true,
     }),
 );

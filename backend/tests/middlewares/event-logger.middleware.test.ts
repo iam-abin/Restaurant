@@ -79,4 +79,43 @@ describe('createEventLoggerMiddleware', () => {
 
         expect(mockService.recordHttpAction).not.toHaveBeenCalled();
     });
+
+    it('forwards impersonatedBy context and skips duplicate HTTP logs on controller-logged impersonation endpoints', () => {
+        const mockService = { recordHttpAction: jest.fn().mockResolvedValue(undefined) };
+        const middleware = createEventLoggerMiddleware(mockService as never);
+        const next = jest.fn() as NextFunction;
+
+        const { req, res } = createReqRes('POST', {
+            userId: 'branch-1',
+            role: UserRole.BRANCH_ADMIN,
+            userType: 'company',
+            userName: 'Branch Manager',
+            impersonatedBy: {
+                userId: 'sa-1',
+                role: UserRole.SUPER_ADMIN,
+                sessionId: 'sess-1',
+                userName: 'Root SuperAdmin',
+            },
+        });
+        middleware(req, res, next);
+        res.emit('finish');
+        expect(mockService.recordHttpAction).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userId: 'branch-1',
+                impersonatedBy: expect.objectContaining({ userId: 'sa-1', userName: 'Root SuperAdmin' }),
+            }),
+        );
+
+        mockService.recordHttpAction.mockClear();
+        const impStart = createReqRes('POST', {
+            userId: 'sa-1',
+            role: UserRole.SUPER_ADMIN,
+            userType: 'company',
+        });
+        impStart.req.originalUrl = '/api/v1/auth/admin/impersonate/507f1f77bcf86cd799439022';
+        impStart.res.statusCode = 200;
+        middleware(impStart.req, impStart.res, next);
+        impStart.res.emit('finish');
+        expect(mockService.recordHttpAction).not.toHaveBeenCalled();
+    });
 });

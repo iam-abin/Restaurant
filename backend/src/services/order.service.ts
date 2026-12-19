@@ -1,14 +1,17 @@
 import Stripe from 'stripe';
 import { autoInjectable } from 'tsyringe';
-import { GetRestaurantOrders, IOrder, IOrderedItem, Orders, OrderStatus, PaymentMethodType } from '../types';
+import { GetRestaurantOrders, IOrder, Orders, OrderStatus, OrderType, PaymentMethodType } from '../types';
 import {
     AddressRepository,
     BranchMenuOverrideRepository,
     CartRepository,
+    MenuRepository,
     OrderRepository,
     OrderedItemRepository,
     PlatformTimingRepository,
     RestaurantRepository,
+    UserRepository,
+    WebhookEventRepository,
 } from '../database/repositories';
 import { assertBranchOpenForOrdering, DEFAULT_WEEKLY_TIMING } from '../helpers/branch-timing.helper';
 import { FeatureSettingsService } from './feature-settings.service';
@@ -24,7 +27,6 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import {
-    areOrderSnapshotsEqual,
     assertBranchOrderAccess,
     assertNoClosedMenuItems,
     assertPaidSessionAmountMatches,
@@ -38,14 +40,23 @@ import {
     expireStripeSessionSafely,
     extractDocId,
     findBranchClosedMenuIds,
+    handleStripeWebhookEventIdempotently,
     mapCartItemsToOrderedItems,
-    mapSnapshotItemsToOrderedItems,
     markPendingOrderTerminalInDb,
     MINIMUM_STRIPE_INR_PAISE,
+    persistFulfilledOrderItems,
     resolveFrontendBaseUrl,
-    retrieveStripeSessionSafely,
     retrieveStripeSessionStrict,
+    reuseOrExpirePendingStripeOrder,
 } from '../helpers/order-payment.helper';
+import { withCheckoutLock } from '../helpers/checkout-lock.helper';
+import { dispatchCodOrderReceipt, dispatchStripeOrderReceipt } from '../helpers/order-receipt.helper';
+import {
+    collectCashPaymentForOrder,
+    createCashOrderForBranch,
+    findPendingCashOrdersForBranch,
+    ICreateCashOrderPayload,
+} from '../helpers/cash-payment.helper';
 
 export interface IVerifyCheckoutSessionResult {
     verified: boolean;
@@ -66,6 +77,9 @@ export class OrderService {
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
         private readonly featureSettingsService?: FeatureSettingsService,
+        private readonly userRepository?: UserRepository,
+        private readonly menuRepository?: MenuRepository,
+        private readonly webhookEventRepository?: WebhookEventRepository,
     ) {}
 
     public createOrder = async (
@@ -73,10 +87,17 @@ export class OrderService {
         orderData: Pick<IOrder, 'restaurantId'> & {
             frontendOrigin?: string;
             paymentMethod?: PaymentMethodType;
+            orderType?: OrderType;
         },
-    ): Promise<{ stripePaymentUrl?: string; orderId: string; paymentMethod: PaymentMethodType }> => {
+    ): Promise<{
+        stripePaymentUrl?: string;
+        orderId: string;
+        paymentMethod: PaymentMethodType;
+        orderType: OrderType;
+    }> => {
         const { restaurantId, frontendOrigin } = orderData;
         const paymentMethod: PaymentMethodType = orderData.paymentMethod ?? 'stripe';
+        const orderType: OrderType = orderData.orderType ?? 'take_home';
 
         const restaurant: IRestaurantDocument | null =
             await this.restaurantRepository.findRestaurantById(restaurantId);
@@ -92,124 +113,113 @@ export class OrderService {
             Promise.resolve(null));
         assertBranchOpenForOrdering(restaurant, defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING);
 
-        const [cartItems, address]: [ICartDocument[], IAddressDocument | null] = await Promise.all([
-            this.cartRepository.findCartItemsByRestaurant({ userId, restaurantId }),
-            this.addressRepository.findAddressByUserId(userId),
-        ]);
+        return await withCheckoutLock(`${userId}:${restaurantId}`, async () => {
+            const [cartItems, address]: [ICartDocument[], IAddressDocument | null] = await Promise.all([
+                this.cartRepository.findCartItemsByRestaurant({ userId, restaurantId }),
+                this.addressRepository.findAddressByUserId(userId),
+            ]);
 
-        if (cartItems.length === 0) throw new BadRequestError('Must contain cart items to place order');
+            if (cartItems.length === 0) throw new BadRequestError('Must contain cart items to place order');
 
-        const branchClosedMenuIds = await findBranchClosedMenuIds(
-            this.branchMenuOverrideRepository,
-            restaurantId,
-            cartItems,
-        );
-        assertNoClosedMenuItems(cartItems, branchClosedMenuIds);
+            const branchClosedMenuIds = await findBranchClosedMenuIds(
+                this.branchMenuOverrideRepository,
+                restaurantId,
+                cartItems,
+            );
+            assertNoClosedMenuItems(cartItems, branchClosedMenuIds);
 
-        if (!address) throw new BadRequestError('Must fill address details');
+            const addressId = address?._id.toString();
+            const snapshotItems = buildOrderSnapshotItems(cartItems);
+            const totalAmount = calculateOrderTotalAmount(cartItems);
 
-        const snapshotItems = buildOrderSnapshotItems(cartItems);
-        const totalAmount = calculateOrderTotalAmount(cartItems);
-
-        if (paymentMethod === 'cod') {
-            const codOrder = await executeTransaction(async (session) => {
-                const created = await this.orderRepository.createOrder(
-                    {
-                        userId,
+            if (paymentMethod === 'cod') {
+                const codOrder = await executeTransaction(async (session) => {
+                    const created = await this.orderRepository.createOrder(
+                        {
+                            userId,
+                            restaurantId,
+                            ...(addressId ? { addressId } : {}),
+                            orderType,
+                            totalAmount,
+                            status: OrderStatus.CONFIRMED,
+                            paymentMethod: 'cod',
+                            paymentStatus: 'pending',
+                            items: snapshotItems,
+                        },
+                        session,
+                    );
+                    const orderedItems = mapCartItemsToOrderedItems(
+                        cartItems,
+                        created._id.toString(),
                         restaurantId,
-                        addressId: address._id.toString(),
-                        totalAmount,
-                        status: OrderStatus.CONFIRMED,
-                        paymentMethod: 'cod',
-                        paymentStatus: 'pending',
-                        items: snapshotItems,
-                    },
-                    session,
+                        userId,
+                    );
+                    await this.orderedItemRepository.createOrderedItem(orderedItems, session);
+                    await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
+                    return created;
+                });
+                await dispatchCodOrderReceipt(
+                    codOrder,
+                    restaurant,
+                    address,
+                    snapshotItems,
+                    this.userRepository,
                 );
-                const orderedItems = mapCartItemsToOrderedItems(
-                    cartItems,
-                    created._id.toString(),
-                    restaurantId,
-                    userId,
-                );
-                await this.orderedItemRepository.createOrderedItem(orderedItems, session);
-                await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
-                return created;
-            });
-            return { orderId: codOrder._id.toString(), paymentMethod: 'cod' };
-        }
-
-        if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
-            throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
-        }
-
-        const existingPendingOrder = await this.orderRepository.findLatestPendingOrderByUserAndRestaurant?.(
-            userId,
-            restaurantId,
-        );
-        if (existingPendingOrder?.stripeSessionId) {
-            const existingOrderId = existingPendingOrder._id.toString();
-            const existingSession = await retrieveStripeSessionSafely(existingPendingOrder.stripeSessionId);
-            if (existingSession?.payment_status === 'paid') {
-                await this.fulfillPaidOrder(existingSession, OrderStatus.CONFIRMED);
-                throw new BadRequestError(
-                    'Your previous payment for this order was already completed. Please check My Orders.',
-                );
+                return { orderId: codOrder._id.toString(), paymentMethod: 'cod', orderType };
             }
 
-            const sameOrderItems =
-                existingPendingOrder.totalAmount === totalAmount &&
-                areOrderSnapshotsEqual(existingPendingOrder.items, snapshotItems);
-            if (existingSession?.status === 'open' && existingSession.url && sameOrderItems) {
-                return {
-                    stripePaymentUrl: existingSession.url,
-                    orderId: existingOrderId,
-                    paymentMethod: 'stripe',
-                };
+            if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
+                throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
             }
-            if (existingSession?.status === 'open') {
-                await expireStripeSessionSafely(existingPendingOrder.stripeSessionId);
-            }
-            await this.orderRepository
-                .updateOrderPaymentDetails(existingOrderId, {
-                    status: OrderStatus.CANCELLED,
-                    paymentStatus: 'expired',
-                })
-                .catch(() => undefined);
-        }
 
-        const order: IOrderDocument = await this.orderRepository.createOrder({
-            userId,
-            restaurantId,
-            addressId: address._id.toString(),
-            totalAmount,
-            status: OrderStatus.PENDING,
-            paymentMethod: 'stripe',
-            paymentStatus: 'pending',
-            items: snapshotItems,
-        });
-
-        const orderId = order._id.toString();
-        const baseUrl = resolveFrontendBaseUrl(frontendOrigin);
-        let checkoutSession: Stripe.Checkout.Session;
-        try {
-            checkoutSession = await createStripeCheckoutSession({
-                lineItems: buildStripeLineItems(cartItems),
-                orderId,
+            const reusablePending = await reuseOrExpirePendingStripeOrder({
+                orderRepository: this.orderRepository,
                 userId,
                 restaurantId,
-                successUrl: `${baseUrl}/order/success?session_id={CHECKOUT_SESSION_ID}`,
-                cancelUrl: `${baseUrl}/cart/${restaurantId}`,
+                totalAmount,
+                orderType,
+                snapshotItems,
+                fulfillPaidOrder: this.fulfillPaidOrder,
             });
-            if (!checkoutSession.url) throw new Error('Error while creating checkout session');
-        } catch (error) {
-            await this.orderRepository.deleteOrderById(orderId).catch(() => undefined);
-            throw error;
-        }
-        await this.orderRepository.updateOrderPaymentDetails(orderId, {
-            stripeSessionId: checkoutSession.id,
+            if (reusablePending) return reusablePending;
+
+            const order: IOrderDocument = await this.orderRepository.createOrder({
+                userId,
+                restaurantId,
+                ...(addressId ? { addressId } : {}),
+                orderType,
+                totalAmount,
+                status: OrderStatus.PENDING,
+                paymentMethod: 'stripe',
+                paymentStatus: 'pending',
+                items: snapshotItems,
+            });
+
+            const orderId = order._id.toString();
+            const baseUrl = resolveFrontendBaseUrl(frontendOrigin);
+            let checkoutSession: Stripe.Checkout.Session | undefined;
+            try {
+                checkoutSession = await createStripeCheckoutSession({
+                    lineItems: buildStripeLineItems(cartItems),
+                    orderId,
+                    userId,
+                    restaurantId,
+                    successUrl: `${baseUrl}/order/success?session_id={CHECKOUT_SESSION_ID}`,
+                    cancelUrl: `${baseUrl}/cart/${restaurantId}`,
+                });
+                if (!checkoutSession.url) throw new Error('Error while creating checkout session');
+                await this.orderRepository.updateOrderPaymentDetails(orderId, {
+                    stripeSessionId: checkoutSession.id,
+                });
+            } catch (error) {
+                if (checkoutSession?.id) {
+                    await expireStripeSessionSafely(checkoutSession.id);
+                }
+                await this.orderRepository.deleteOrderById(orderId).catch(() => undefined);
+                throw error;
+            }
+            return { stripePaymentUrl: checkoutSession.url, orderId, paymentMethod: 'stripe', orderType };
         });
-        return { stripePaymentUrl: checkoutSession.url, orderId, paymentMethod: 'stripe' };
     };
 
     public getRestaurantOrders = async ({
@@ -262,30 +272,38 @@ export class OrderService {
             stripeSignature,
             appConfig.STRIPE_WEBHOOK_ENDPOINT_SECRET,
         );
+        const sessionObj = event.data.object as Stripe.Checkout.Session;
 
-        if (
-            event.type === 'checkout.session.completed' ||
-            event.type === 'checkout.session.async_payment_succeeded'
-        ) {
-            return await this.fulfillPaidOrder(event.data.object as Stripe.Checkout.Session, status);
-        }
-        if (event.type === 'checkout.session.expired') {
-            return await markPendingOrderTerminalInDb(
-                this.orderRepository,
-                event.data.object as Stripe.Checkout.Session,
-                OrderStatus.CANCELLED,
-                'expired',
-            );
-        }
-        if (event.type === 'checkout.session.async_payment_failed') {
-            return await markPendingOrderTerminalInDb(
-                this.orderRepository,
-                event.data.object as Stripe.Checkout.Session,
-                OrderStatus.FAILED,
-                'failed',
-            );
-        }
-        return null;
+        return await handleStripeWebhookEventIdempotently({
+            event,
+            webhookEventRepository: this.webhookEventRepository,
+            orderRepository: this.orderRepository,
+            processEvent: async () => {
+                if (
+                    event.type === 'checkout.session.completed' ||
+                    event.type === 'checkout.session.async_payment_succeeded'
+                ) {
+                    return await this.fulfillPaidOrder(sessionObj, status);
+                }
+                if (event.type === 'checkout.session.expired') {
+                    return await markPendingOrderTerminalInDb(
+                        this.orderRepository,
+                        sessionObj,
+                        OrderStatus.CANCELLED,
+                        'expired',
+                    );
+                }
+                if (event.type === 'checkout.session.async_payment_failed') {
+                    return await markPendingOrderTerminalInDb(
+                        this.orderRepository,
+                        sessionObj,
+                        OrderStatus.FAILED,
+                        'failed',
+                    );
+                }
+                return null;
+            },
+        });
     };
 
     public verifyCheckoutSession = async (
@@ -383,7 +401,7 @@ export class OrderService {
         checkoutSession: Stripe.Checkout.Session,
         targetStatus: OrderStatus,
     ): Promise<IOrderDocument | null> => {
-        return executeTransaction(async (session) => {
+        const { fulfilledOrder, newlyClaimedContext } = await executeTransaction(async (session) => {
             const orderId = checkoutSession.metadata?.orderId || checkoutSession.client_reference_id;
             if (!orderId) {
                 throw new BadRequestError('Order ID is missing in checkout session');
@@ -395,7 +413,7 @@ export class OrderService {
             if (!order) throw new NotFoundError('Order not found');
 
             if (checkoutSession.payment_status !== 'paid') {
-                return order;
+                return { fulfilledOrder: order, newlyClaimedContext: null };
             }
 
             // Idempotent return if webhook or redirect verify already confirmed this order
@@ -405,7 +423,7 @@ export class OrderService {
                     order.status !== OrderStatus.FAILED &&
                     order.status !== OrderStatus.CANCELLED)
             ) {
-                return order;
+                return { fulfilledOrder: order, newlyClaimedContext: null };
             }
 
             assertPaidSessionAmountMatches(checkoutSession, order.totalAmount);
@@ -428,46 +446,59 @@ export class OrderService {
                   );
 
             if (!claimedOrder) {
-                return (await this.orderRepository.findOrderById(resolvedOrderId, session)) || order;
+                const existingOrder =
+                    (await this.orderRepository.findOrderById(resolvedOrderId, session)) || order;
+                return { fulfilledOrder: existingOrder, newlyClaimedContext: null };
             }
 
-            const itemsAlreadyPersisted = await this.orderedItemRepository.existsByOrderId(
+            const receiptItems = await persistFulfilledOrderItems({
+                order,
                 resolvedOrderId,
+                restaurantId,
+                userId,
+                orderedItemRepository: this.orderedItemRepository,
+                cartRepository: this.cartRepository,
                 session,
-            );
-            if (!itemsAlreadyPersisted) {
-                let orderedItems: IOrderedItem[] = [];
-                if (Array.isArray(order.items) && order.items.length > 0) {
-                    orderedItems = mapSnapshotItemsToOrderedItems(
-                        order.items,
-                        resolvedOrderId,
-                        restaurantId,
-                        userId,
-                    );
-                } else {
-                    const cartItems = await this.cartRepository.findCartItemsByRestaurant({
-                        userId,
-                        restaurantId,
-                        session,
-                    });
-                    if (cartItems.length === 0) {
-                        throw new NotFoundError('Must contain cart items to place order');
-                    }
-                    orderedItems = mapCartItemsToOrderedItems(
-                        cartItems,
-                        resolvedOrderId,
-                        restaurantId,
-                        userId,
-                    );
-                }
-
-                await this.orderedItemRepository.createOrderedItem(orderedItems, session);
-            }
+            });
 
             // Clear only the checked-out restaurant's cart items for this customer
             await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
 
-            return claimedOrder;
+            return {
+                fulfilledOrder: claimedOrder,
+                newlyClaimedContext: { order, claimedOrder, userId, restaurantId, receiptItems },
+            };
         });
+
+        if (newlyClaimedContext) {
+            await dispatchStripeOrderReceipt(newlyClaimedContext, {
+                userRepository: this.userRepository,
+                addressRepository: this.addressRepository,
+                restaurantRepository: this.restaurantRepository,
+            });
+        }
+
+        return fulfilledOrder;
     };
+
+    private cashOrderRepos = () => ({
+        orderRepository: this.orderRepository,
+        orderedItemRepository: this.orderedItemRepository,
+        restaurantRepository: this.restaurantRepository,
+        branchMenuOverrideRepository: this.branchMenuOverrideRepository,
+        userRepository: this.userRepository,
+        menuRepository: this.menuRepository,
+    });
+
+    public getPendingCashOrders = async (restaurantId: string, contact: string, actorId: string) =>
+        findPendingCashOrdersForBranch({ restaurantId, contact, actorId, ...this.cashOrderRepos() });
+
+    public collectCashPayment = async (orderId: string, customerContact: string, actorId: string) =>
+        collectCashPaymentForOrder({ orderId, customerContact, actorId, ...this.cashOrderRepos() });
+
+    public createCashOrder = async (
+        restaurantId: string,
+        actorId: string,
+        payload: ICreateCashOrderPayload,
+    ) => createCashOrderForBranch({ restaurantId, actorId, ...payload, ...this.cashOrderRepos() });
 }

@@ -4,7 +4,7 @@ import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import { verifyJwtAccessToken } from '../utils';
 import { CompanyUserRepository, UserRepository } from '../database/repositories';
 import { SessionService } from '../services';
-import { COMPANY_USER_ROLES, CompanyRole, IJwtPayload } from '../types';
+import { COMPANY_USER_ROLES, CompanyRole, IJwtPayload, UserRole } from '../types';
 import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 
@@ -43,11 +43,32 @@ export const checkCurrentUser = async (req: Request, res: Response, next: NextFu
         if (!account) throw new NotFoundError('User Not found');
         if (!account.isVerified) throw new ForbiddenError('Your are not verified');
         if (account.isBlocked) throw new ForbiddenError('You are a blocked user');
+
+        let impersonatedBy = payload.impersonatedBy;
+        if (impersonatedBy) {
+            const actorAccount = await companyUserRepository.findById(impersonatedBy.userId);
+            if (
+                !actorAccount ||
+                !actorAccount.isVerified ||
+                actorAccount.isBlocked ||
+                actorAccount.role !== UserRole.SUPER_ADMIN
+            ) {
+                throw new NotAuthorizedError('Impersonation session is no longer valid');
+            }
+            impersonatedBy = {
+                ...impersonatedBy,
+                role: actorAccount.role,
+                userName: actorAccount.name,
+                userEmail: actorAccount.email,
+            };
+        }
+
         req.currentUser = {
             ...payload,
             userType: isCompanyUser ? 'company' : 'customer',
             userName: account.name,
             userEmail: account.email,
+            ...(impersonatedBy ? { impersonatedBy } : {}),
             ...(isCompanyUser && 'branchId' in account && account.branchId
                 ? { branchId: account.branchId.toString() }
                 : {}),

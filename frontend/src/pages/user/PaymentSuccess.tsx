@@ -17,6 +17,8 @@ const PaymentSuccess: React.FC = () => {
     const [searchParams] = useSearchParams();
     const sessionId = searchParams.get('session_id')?.trim() || '';
     const paymentMethod = searchParams.get('paymentMethod')?.trim() || '';
+    const orderType = searchParams.get('orderType')?.trim() || 'take_home';
+    const orderTypeLabel = orderType === 'dine_in' ? 'Dine-In' : 'Take-Home';
     const codOrderId = searchParams.get('orderId')?.trim() || '';
     const isCodOrder = paymentMethod === 'cod' && Boolean(codOrderId);
     const dispatch = useAppDispatch();
@@ -105,10 +107,11 @@ const PaymentSuccess: React.FC = () => {
                         <img src={CheckmarkSvg} alt="Order confirmed" className="w-20 h-20 mx-auto" />
                         <div className="space-y-2">
                             <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-                                Order Confirmed (Cash on Delivery)
+                                Order Confirmed (Cash Payment)
                             </h1>
                             <p className="text-sm text-slate-600 dark:text-slate-400">
-                                Your order has been sent to the kitchen. Please pay cash when it arrives.
+                                Your {orderTypeLabel} order has been sent to the kitchen. Please pay cash at
+                                the counter.
                             </p>
                         </div>
 

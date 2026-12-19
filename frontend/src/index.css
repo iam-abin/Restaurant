@@ -13,16 +13,27 @@
         background-color: #020617;
         color: #f1f5f9;
     }
+
+    html[data-theme]:not([data-theme='default']) body {
+        background: var(--app-canvas-bg, var(--app-canvas));
+        background-attachment: fixed;
+        color: var(--app-text-primary);
+    }
 }
 
 /* Global Dark Mode surface, text, border, and form adaptations */
 html.dark .bg-white,
+html.dark .bg-white\/70,
+html.dark .bg-white\/80,
 html.dark .bg-white\/85,
-html.dark .bg-white\/90 {
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
     background-color: #0f172a;
 }
 
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/30,
+html.dark .bg-slate-50\/40,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/70,
@@ -127,6 +138,13 @@ html.dark .bg-indigo-50\/80 {
 }
 
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/30,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/90,
 html.dark .bg-emerald-100 {
     background-color: rgba(16, 185, 129, 0.16);
 }
@@ -253,9 +271,26 @@ html.dark .hover\:bg-rose-100:hover {
     background-color: rgba(244, 63, 94, 0.24);
 }
 
-html.dark input:not([type='checkbox']):not([type='radio']):not([type='file']),
-html.dark select,
-html.dark textarea {
+html.dark .hover\:text-slate-950:hover,
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-gray-900:hover {
+    color: #ffffff;
+}
+
+html.dark .hover\:text-slate-800:hover,
+html.dark .hover\:text-slate-700:hover,
+html.dark .hover\:text-gray-800:hover,
+html.dark .hover\:text-gray-700:hover {
+    color: #e2e8f0;
+}
+
+html.dark
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.theme-exempt):not(
+        .theme-exempt *
+    ),
+html.dark select:not(.theme-exempt):not(.theme-exempt *),
+html.dark textarea:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: #0b1120;
     color: #f1f5f9;
 }
 
@@ -268,4 +303,223 @@ html.dark a.bg-slate-900 {
 html.dark button.bg-slate-900:hover,
 html.dark a.bg-slate-900:hover {
     background-color: #ea580c;
+}
+
+/* Modern sleek scrollbars across light, dark, and dark-sidebar surfaces */
+*::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+*::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.36);
+    border-radius: 9999px;
+    transition: background-color 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.62);
+}
+
+*::-webkit-scrollbar-thumb:active {
+    background-color: rgba(71, 85, 105, 0.85);
+}
+
+html.dark *::-webkit-scrollbar-thumb,
+aside::-webkit-scrollbar-thumb,
+aside *::-webkit-scrollbar-thumb,
+.bg-slate-950::-webkit-scrollbar-thumb,
+.bg-slate-950 *::-webkit-scrollbar-thumb,
+.bg-slate-900::-webkit-scrollbar-thumb,
+.bg-slate-900 *::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.26);
+}
+
+html.dark *::-webkit-scrollbar-thumb:hover,
+aside::-webkit-scrollbar-thumb:hover,
+aside *::-webkit-scrollbar-thumb:hover,
+.bg-slate-950::-webkit-scrollbar-thumb:hover,
+.bg-slate-950 *::-webkit-scrollbar-thumb:hover,
+.bg-slate-900::-webkit-scrollbar-thumb:hover,
+.bg-slate-900 *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.5);
+}
+
+html.dark *::-webkit-scrollbar-thumb:active,
+aside::-webkit-scrollbar-thumb:active,
+aside *::-webkit-scrollbar-thumb:active,
+.bg-slate-950::-webkit-scrollbar-thumb:active,
+.bg-slate-950 *::-webkit-scrollbar-thumb:active,
+.bg-slate-900::-webkit-scrollbar-thumb:active,
+.bg-slate-900 *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(148, 163, 184, 0.72);
+}
+
+/* Firefox fallback (scoped so Chromium keeps ::-webkit-scrollbar styling) */
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+    }
+
+    html.dark *,
+    aside,
+    aside *,
+    .bg-slate-950,
+    .bg-slate-950 *,
+    .bg-slate-900,
+    .bg-slate-900 * {
+        scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+}
+
+/* Preset Theme Layer (OLED, Midnight, Nord, Dracula, Cyberpunk, Glassmorphism, Aurora, Mocha, Monochrome) */
+html[data-theme]:not([data-theme='default']) .bg-white:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-white\/85:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-white\/90:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-surface) !important;
+    border-color: var(--app-border);
+    box-shadow: var(--app-glow);
+}
+
+html[data-theme='glassmorphism'] .bg-white:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] .bg-white\/85:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] .bg-white\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme='glassmorphism'] header,
+html[data-theme='glassmorphism'] .bg-slate-950 {
+    backdrop-filter: blur(var(--app-surface-blur, 14px));
+    -webkit-backdrop-filter: blur(var(--app-surface-blur, 14px));
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/30:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/40:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/60:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-50\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-50:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-canvas) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-emerald-50:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-emerald-50\/40:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-emerald-50\/70:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html[data-theme]:not([data-theme='default'])
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.theme-exempt):not(
+        .theme-exempt *
+    ),
+html[data-theme]:not([data-theme='default']) select:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) textarea:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-canvas) !important;
+    color: var(--app-text-primary);
+}
+
+html[data-theme='glassmorphism'] .min-h-screen.bg-slate-50,
+html[data-theme='aurora'] .min-h-screen.bg-slate-50,
+html[data-theme='cyberpunk'] .min-h-screen.bg-slate-50 {
+    background: var(--app-canvas-bg) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-slate-200\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .bg-gray-200:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-surface-muted) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .bg-slate-950 {
+    background-color: var(--app-sidebar) !important;
+}
+
+html[data-theme]:not([data-theme='default']) .text-slate-950:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-900:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-800:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-700:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-900:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-800:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-700:not(.theme-exempt):not(.theme-exempt *) {
+    color: var(--app-text-primary);
+}
+
+html[data-theme]:not([data-theme='default']) .text-slate-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-slate-500:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .text-gray-500:not(.theme-exempt):not(.theme-exempt *) {
+    color: var(--app-text-secondary);
+}
+
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-slate-950:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-slate-900:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-slate-800:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-slate-700:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-gray-900:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-gray-800:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    .hover\:text-gray-700:not(.theme-exempt):not(.theme-exempt *):hover {
+    color: var(--app-text-primary);
+}
+
+html[data-theme]:not([data-theme='default']) .border-slate-100:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/70:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-200\/90:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-300:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-slate-800\/80:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-gray-200:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) .border-gray-300:not(.theme-exempt):not(.theme-exempt *) {
+    border-color: var(--app-border) !important;
+}
+
+html[data-theme]:not([data-theme='default']) button.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) a.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) button.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *),
+html[data-theme]:not([data-theme='default']) a.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *) {
+    background-color: var(--app-accent) !important;
+    color: var(--app-accent-contrast) !important;
+}
+
+html[data-theme]:not([data-theme='default'])
+    button.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default']) a.bg-indigo-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default'])
+    button.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *):hover,
+html[data-theme]:not([data-theme='default']) a.bg-emerald-600:not(.theme-exempt):not(.theme-exempt *):hover {
+    filter: brightness(1.08);
+}
+
+/* Keep interactive preview screen strictly isolated from global data-theme overrides */
+.theme-preview-screen,
+.theme-preview-screen * {
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
 }

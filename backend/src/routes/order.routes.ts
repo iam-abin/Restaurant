@@ -1,15 +1,19 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
+import { checkCurrentUser, auth, validateRequest, rateLimiter, idempotencyMiddleware } from '../middlewares';
 import {
     checkoutOrderSchema,
+    collectCashPaymentSchema,
+    createCashOrderSchema,
     mongoIdParamsSchema,
+    pendingCashOrdersQuerySchema,
     strictPaginationQuerySchema,
     stripeSessionParamsSchema,
     updateOrderStatusSchema,
 } from '../validations';
 import { OrderController } from '../controllers';
 import { PERMISSIONS } from '../constants';
+import { UserRole } from '../types';
 
 const orderController = container.resolve(OrderController);
 const router: Router = express.Router();
@@ -32,6 +36,7 @@ router.post(
     auth(PERMISSIONS.ORDER_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     validateRequest({ body: checkoutOrderSchema }),
+    idempotencyMiddleware(),
     orderController.addOrder,
 );
 
@@ -66,6 +71,49 @@ router.patch(
         body: updateOrderStatusSchema,
     }),
     orderController.updateOrderStatus,
+);
+
+router.get(
+    '/restaurant/:restaurantId/pending-cash',
+    checkCurrentUser,
+    auth(PERMISSIONS.ORDER_READ_BRANCH, {
+        allowedRoles: [UserRole.BRANCH_ADMIN],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 120 }),
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        query: pendingCashOrdersQuerySchema,
+    }),
+    orderController.getPendingCashOrders,
+);
+
+router.patch(
+    '/restaurant/:orderId/collect-cash',
+    checkCurrentUser,
+    auth(PERMISSIONS.ORDER_UPDATE_STATUS, {
+        allowedRoles: [UserRole.BRANCH_ADMIN],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
+    validateRequest({
+        params: mongoIdParamsSchema('orderId'),
+        body: collectCashPaymentSchema,
+    }),
+    orderController.collectCashPayment,
+);
+
+router.post(
+    '/restaurant/:restaurantId/cash-order',
+    checkCurrentUser,
+    auth(PERMISSIONS.ORDER_UPDATE_STATUS, {
+        allowedRoles: [UserRole.BRANCH_ADMIN],
+    }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
+    validateRequest({
+        params: mongoIdParamsSchema('restaurantId'),
+        body: createCashOrderSchema,
+    }),
+    idempotencyMiddleware(),
+    orderController.createCashOrder,
 );
 
 export { router as orderRoutes, webhookRouter as stripeWebhookRoutes };
