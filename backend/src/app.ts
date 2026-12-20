@@ -23,6 +23,7 @@ import {
     ratingRoutes,
     rbacRoutes,
     restaurantRoutes,
+    storageRoutes,
     stripeWebhookRoutes,
     supportRoutes,
 } from './routes';
@@ -81,6 +82,7 @@ app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
 app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
 app.use(`${appConfig.API_PREFIX}/settings`, featureSettingsRoutes);
+app.use(`${appConfig.API_PREFIX}/storage`, storageRoutes);
 app.use(`${appConfig.API_PREFIX}/support`, supportRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

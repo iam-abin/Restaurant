@@ -6,6 +6,8 @@ export interface IMenu {
     price: number;
     salePrice: number;
     imageUrl: string;
+    image?: string;
+    clearImage?: boolean;
     cuisine: string;
     cuisineId?: string;
     categoryId?: string | null;

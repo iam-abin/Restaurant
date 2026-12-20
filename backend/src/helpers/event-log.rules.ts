@@ -139,6 +139,14 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
         noun: 'RAG knowledge base',
     },
     {
+        method: 'DELETE',
+        pattern: /^\/storage\/object$/,
+        actionType: 'STORAGE_OBJECT_DELETED',
+        resource: 'storage',
+        verb: 'Deleted S3 file in',
+        noun: 'storage',
+    },
+    {
         method: 'POST',
         pattern: /^\/chatbot\/admin\/knowledge-base\/parse-file$/,
         actionType: 'KNOWLEDGE_BASE_FILE_PARSED',

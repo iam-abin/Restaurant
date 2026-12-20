@@ -10,6 +10,8 @@ export interface CreateKnowledgeDocumentInput {
     sourceKey?: string;
     content: string;
     tags: string[];
+    fileUrl?: string;
+    fileKey?: string;
     isActive: boolean;
     chunkCount?: number;
     createdBy?: string;
@@ -39,6 +41,8 @@ export class KnowledgeBaseRepository {
             sourceType: KnowledgeSourceType;
             content: string;
             tags: string[];
+            fileUrl: string;
+            fileKey: string;
             isActive: boolean;
             chunkCount: number;
             updatedBy: string;

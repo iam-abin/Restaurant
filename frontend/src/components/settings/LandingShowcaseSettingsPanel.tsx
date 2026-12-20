@@ -11,6 +11,7 @@ import {
     getAdminProductsApi,
     getPlatformLandingShowcaseApi,
     updatePlatformLandingShowcaseApi,
+    uploadFileDirectlyToS3,
 } from '../../api/apiMethods';
 import {
     IAdminProductItem,
@@ -221,13 +222,11 @@ const LandingShowcaseSettingsPanel: React.FC = () => {
         try {
             const formData = new FormData();
             const bannerSlots: LandingBannerSlotInput[] = [];
-            let fileIndex = 0;
 
             for (const slot of slots) {
                 if (slot.file) {
-                    bannerSlots.push({ kind: 'new', fileIndex });
-                    formData.append('bannerImages', slot.file);
-                    fileIndex += 1;
+                    const s3Result = await uploadFileDirectlyToS3('banners', slot.file);
+                    bannerSlots.push({ kind: 'existing', url: s3Result.fileUrl });
                 } else if (slot.existingUrl) {
                     bannerSlots.push({ kind: 'existing', url: slot.existingUrl });
                 }

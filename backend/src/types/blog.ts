@@ -43,6 +43,7 @@ export interface IBlogUpdateInput {
     category?: string;
     tags?: string[];
     coverImageUrl?: string;
+    clearCoverImage?: boolean;
     highlightText?: string;
     status?: BlogStatus;
 }

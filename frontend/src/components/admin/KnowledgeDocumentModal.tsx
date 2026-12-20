@@ -13,8 +13,9 @@ import {
 } from '@mui/material';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import { parseKnowledgeBaseFileApi } from '../../api/apiMethods';
+import { deleteS3ObjectApi, parseKnowledgeBaseFileApi, uploadFileDirectlyToS3 } from '../../api/apiMethods';
 import {
     IKnowledgeDocument,
     KNOWLEDGE_CATEGORIES,
@@ -35,6 +36,9 @@ interface KnowledgeDocumentModalProps {
         sourceType: KnowledgeSourceType;
         content: string;
         tags: string[];
+        fileUrl?: string;
+        fileKey?: string;
+        clearFile?: boolean;
         isActive: boolean;
     }) => Promise<void>;
 }
@@ -77,6 +81,10 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
     const [sourceType, setSourceType] = useState<KnowledgeSourceType>('manual');
     const [isParsingFile, setIsParsingFile] = useState<boolean>(false);
     const [isDragging, setIsDragging] = useState<boolean>(false);
+    const [fileUrl, setFileUrl] = useState<string>('');
+    const [fileKey, setFileKey] = useState<string>('');
+    const [clearFile, setClearFile] = useState<boolean>(false);
+    const [pendingUploadKey, setPendingUploadKey] = useState<string>('');
     const [importedFileMeta, setImportedFileMeta] = useState<{
         name: string;
         fileType: string;
@@ -88,6 +96,8 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
         dragDepthRef.current = 0;
         setIsDragging(false);
         setImportedFileMeta(null);
+        setPendingUploadKey('');
+        setClearFile(false);
 
         if (editingDoc) {
             setTitle(editingDoc.title);
@@ -96,6 +106,8 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
             setContent(editingDoc.content);
             setIsActive(editingDoc.isActive);
             setSourceType(editingDoc.sourceType ?? 'manual');
+            setFileUrl(editingDoc.fileUrl || '');
+            setFileKey(editingDoc.fileKey || '');
         } else {
             setTitle('');
             setCategory('faq');
@@ -103,8 +115,18 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
             setContent('');
             setIsActive(true);
             setSourceType('manual');
+            setFileUrl('');
+            setFileKey('');
         }
     }, [editingDoc, isOpen]);
+
+    const handleCloseModal = (): void => {
+        if (isSaving || isParsingFile) return;
+        if (pendingUploadKey) {
+            void deleteS3ObjectApi(pendingUploadKey).catch(() => undefined);
+        }
+        onClose();
+    };
 
     const processSelectedFile = async (file?: File): Promise<void> => {
         if (!file || isParsingFile || isSaving) return;
@@ -122,17 +144,32 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
         }
 
         setIsParsingFile(true);
+        let uploadedKeyForRollback = '';
         try {
-            const res = await parseKnowledgeBaseFileApi(file);
+            const s3Upload = await uploadFileDirectlyToS3('knowledge_base', file);
+            uploadedKeyForRollback = s3Upload.key;
+
+            const res = await parseKnowledgeBaseFileApi({
+                fileKey: s3Upload.key,
+                fileName: file.name,
+            });
             if (!res.data?.content) {
+                await deleteS3ObjectApi(s3Upload.key).catch(() => undefined);
                 hotToastMessage('No readable text found in selected file', 'error');
                 return;
+            }
+            if (pendingUploadKey && pendingUploadKey !== s3Upload.key) {
+                void deleteS3ObjectApi(pendingUploadKey).catch(() => undefined);
             }
             if (!title.trim() && res.data.suggestedTitle) {
                 setTitle(res.data.suggestedTitle);
             }
             setContent(res.data.content.slice(0, MAX_CONTENT_CHARS));
             setSourceType('file_upload');
+            setFileUrl(s3Upload.fileUrl);
+            setFileKey(s3Upload.key);
+            setPendingUploadKey(s3Upload.key);
+            setClearFile(false);
             setImportedFileMeta({
                 name: file.name,
                 fileType: res.data.fileType,
@@ -140,14 +177,34 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
             });
             hotToastMessage(
                 res.data.truncated
-                    ? `Imported ${file.name} (truncated to ${MAX_CONTENT_CHARS.toLocaleString()} chars)`
-                    : `Extracted content from ${file.name} (${res.data.characterCount.toLocaleString()} chars)`,
+                    ? `Uploaded to S3 (${s3Upload.folder}) & truncated to ${MAX_CONTENT_CHARS.toLocaleString()} chars`
+                    : `Uploaded to S3 (${s3Upload.folder}) & extracted ${res.data.characterCount.toLocaleString()} chars`,
                 'success',
             );
         } catch (error: unknown) {
-            hotToastMessage((error as Error).message || 'Could not extract text from selected file', 'error');
+            if (uploadedKeyForRollback) {
+                void deleteS3ObjectApi(uploadedKeyForRollback).catch(() => undefined);
+            }
+            hotToastMessage(
+                (error as Error).message || 'Could not upload or extract text from selected file',
+                'error',
+            );
         } finally {
             setIsParsingFile(false);
+        }
+    };
+
+    const handleRemoveAttachedFile = (e: React.MouseEvent): void => {
+        e.stopPropagation();
+        if (pendingUploadKey) {
+            void deleteS3ObjectApi(pendingUploadKey).catch(() => undefined);
+            setPendingUploadKey('');
+        }
+        setFileUrl('');
+        setFileKey('');
+        setImportedFileMeta(null);
+        if (editingDoc?.fileUrl || editingDoc?.fileKey) {
+            setClearFile(true);
         }
     };
 
@@ -217,6 +274,9 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
             sourceType,
             content: content.trim(),
             tags,
+            ...(fileUrl ? { fileUrl } : {}),
+            ...(fileKey ? { fileKey } : {}),
+            ...(clearFile ? { clearFile: true } : {}),
             isActive,
         });
     };
@@ -224,19 +284,19 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
     return (
         <AppDialog
             open={isOpen}
-            onClose={onClose}
+            onClose={handleCloseModal}
             disableClose={isSaving || isParsingFile}
             maxWidth="md"
             accent="indigo"
             surfaceContent
             icon={<AutoStoriesOutlinedIcon fontSize="small" />}
             title={editingDoc ? 'Edit Knowledge Base Document' : 'Add Knowledge Base Document'}
-            subtitle="Write content directly or drop PDF, Word, CSV, Markdown, or TXT files to index for RAG"
+            subtitle="Write content directly or drop PDF, Word, CSV, Markdown, or TXT files to store in S3 & index for RAG"
             onSubmit={handleSubmit}
             actions={
                 <>
                     <Button
-                        onClick={onClose}
+                        onClick={handleCloseModal}
                         disabled={isSaving || isParsingFile}
                         sx={{ textTransform: 'none', color: 'text.secondary', fontWeight: 600 }}
                     >
@@ -359,6 +419,18 @@ const KnowledgeDocumentModal: React.FC<KnowledgeDocumentModalProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {(fileUrl || importedFileMeta) && !isParsingFile && (
+                                <Button
+                                    size="small"
+                                    color="error"
+                                    variant="outlined"
+                                    onClick={handleRemoveAttachedFile}
+                                    startIcon={<DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />}
+                                    sx={{ textTransform: 'none', borderRadius: '8px', py: 0.25 }}
+                                >
+                                    Remove File
+                                </Button>
+                            )}
                             {FORMAT_BADGES.map((fmt) => (
                                 <Chip
                                     key={fmt}

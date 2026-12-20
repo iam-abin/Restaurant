@@ -6,6 +6,7 @@ import {
     emptyToUndefined,
     enumSchema,
     mongoIdSchema,
+    optionalBooleanFromInput,
     optionalCoercedNumberInRange,
     optionalPhone10DigitSchema,
     optionalTrimmedString,
@@ -81,6 +82,8 @@ export const restaurantUpdateSchema = z
         deliveryTime: coercedNumberInRange('Delivery time', 1, 300, true),
         phone: phone10DigitSchema,
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
+        clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict();
 
@@ -115,6 +118,7 @@ export const createBranchSchema = z
         deliveryTime: optionalCoercedNumberInRange('Delivery time', 1, 300, true),
         phone: optionalPhone10DigitSchema,
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
     })
     .strict();
 
@@ -127,6 +131,8 @@ export const updateBranchSchema = z
         deliveryTime: optionalCoercedNumberInRange('Delivery time', 1, 300, true),
         phone: optionalPhone10DigitSchema,
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
+        clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict();
 

@@ -50,6 +50,8 @@ export const createKnowledgeDocumentSchema = z
             .array(trimmedString('Tag', 1, 40))
             .max(20)
             .optional(),
+        fileUrl: optionalTrimmedString('File URL', 2048),
+        fileKey: optionalTrimmedString('File key', 512),
         isActive: optionalBooleanFromInput('isActive'),
     })
     .strict();
@@ -63,6 +65,9 @@ export const updateKnowledgeDocumentSchema = z
             .array(trimmedString('Tag', 1, 40))
             .max(20)
             .optional(),
+        fileUrl: optionalTrimmedString('File URL', 2048),
+        fileKey: optionalTrimmedString('File key', 512),
+        clearFile: optionalBooleanFromInput('clearFile'),
         isActive: optionalBooleanFromInput('isActive'),
     })
     .strict()
@@ -72,6 +77,15 @@ export const updateKnowledgeDocumentSchema = z
             data.category !== undefined ||
             data.content !== undefined ||
             data.tags !== undefined ||
+            data.fileUrl !== undefined ||
+            data.clearFile !== undefined ||
             data.isActive !== undefined,
         { message: 'Provide at least one field to update' },
     );
+
+export const parseKnowledgeFileBodySchema = z
+    .object({
+        fileKey: optionalTrimmedString('File key', 512),
+        fileName: optionalTrimmedString('File name', 200),
+    })
+    .strict();

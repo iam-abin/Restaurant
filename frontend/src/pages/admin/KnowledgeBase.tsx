@@ -104,6 +104,9 @@ const KnowledgeBase: React.FC = () => {
         sourceType: KnowledgeSourceType;
         content: string;
         tags: string[];
+        fileUrl?: string;
+        fileKey?: string;
+        clearFile?: boolean;
         isActive: boolean;
     }): Promise<void> => {
         setIsSaving(true);
@@ -114,6 +117,9 @@ const KnowledgeBase: React.FC = () => {
                     category: payload.category,
                     content: payload.content,
                     tags: payload.tags,
+                    ...(payload.fileUrl ? { fileUrl: payload.fileUrl } : {}),
+                    ...(payload.fileKey ? { fileKey: payload.fileKey } : {}),
+                    ...(payload.clearFile ? { clearFile: true } : {}),
                     isActive: payload.isActive,
                 });
                 hotToastMessage(res.message || 'Document updated', 'success');

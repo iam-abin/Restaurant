@@ -8,7 +8,7 @@ import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
-import { updateRestaurantApi } from '../../api/apiMethods';
+import { updateRestaurantApi, uploadFileDirectlyToS3 } from '../../api/apiMethods';
 import { IResponse, ICuisineResponse, IRestaurant, IUser } from '../../types';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
@@ -63,6 +63,7 @@ const RestaurantProfile: React.FC = () => {
 
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [removeExistingImage, setRemoveExistingImage] = useState<boolean>(false);
     const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined);
     const [input, setInput] = useState<RestaurantFormSchema>(() => getInitialBranchForm(restaurant));
     const [errors, setErrors] = useState<Partial<Record<keyof RestaurantFormSchema, string>>>({});
@@ -75,22 +76,24 @@ const RestaurantProfile: React.FC = () => {
         if (!restaurant) return;
         setInput(getInitialBranchForm(restaurant));
         setSelectedFile(null);
+        setRemoveExistingImage(false);
     }, [restaurant]);
 
     useEffect(() => {
         if (!selectedFile) {
-            setPreviewUrl(restaurant?.imageUrl || undefined);
+            setPreviewUrl(removeExistingImage ? undefined : restaurant?.imageUrl || undefined);
             return;
         }
         const objectUrl = URL.createObjectURL(selectedFile);
         setPreviewUrl(objectUrl);
         return () => URL.revokeObjectURL(objectUrl);
-    }, [selectedFile, restaurant?.imageUrl]);
+    }, [selectedFile, restaurant?.imageUrl, removeExistingImage]);
 
     const baseline = useMemo(() => getInitialBranchForm(restaurant), [restaurant]);
 
     const hasUnsavedChanges =
         Boolean(selectedFile) ||
+        removeExistingImage ||
         input.name !== baseline.name ||
         input.city !== baseline.city ||
         input.country !== baseline.country ||
@@ -120,12 +123,14 @@ const RestaurantProfile: React.FC = () => {
 
     const handleImageSelect = (file: File): void => {
         setSelectedFile(file);
+        setRemoveExistingImage(false);
         setInput((prev) => ({ ...prev, image: file }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
     const handleClearImage = (): void => {
         setSelectedFile(null);
+        if (!selectedFile) setRemoveExistingImage(true);
         setInput((prev) => ({ ...prev, image: undefined }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
@@ -142,6 +147,7 @@ const RestaurantProfile: React.FC = () => {
     const handleResetChanges = (): void => {
         setInput(baseline);
         setSelectedFile(null);
+        setRemoveExistingImage(false);
         setErrors({});
     };
 
@@ -164,19 +170,28 @@ const RestaurantProfile: React.FC = () => {
 
         setIsSaving(true);
         try {
+            let uploadedImageUrl = '';
+            if (validated.image) {
+                const s3Result = await uploadFileDirectlyToS3('restaurants', validated.image);
+                uploadedImageUrl = s3Result.fileUrl;
+            }
+
             const formData = new FormData();
             formData.append('name', validated.name);
             formData.append('city', validated.city);
             formData.append('country', validated.country);
             formData.append('deliveryTime', validated.deliveryTime.toString());
             formData.append('phone', validated.phone);
-            if (validated.image) {
-                formData.append('image', validated.image);
+            if (uploadedImageUrl) {
+                formData.append('imageUrl', uploadedImageUrl);
+            } else if (removeExistingImage) {
+                formData.append('clearImage', 'true');
             }
 
             const response: IResponse = await updateRestaurantApi(formData);
             hotToastMessage(response.message, 'success');
             setSelectedFile(null);
+            setRemoveExistingImage(false);
             await dispatch(fetchMyRestaurant());
         } catch (error: unknown) {
             hotToastMessage((error as Error).message, 'error');
@@ -261,7 +276,7 @@ const RestaurantProfile: React.FC = () => {
                         selectedFileName={selectedFile?.name}
                         imageError={errors.image}
                         onImageSelect={handleImageSelect}
-                        onImageClear={selectedFile ? handleClearImage : undefined}
+                        onImageClear={selectedFile || previewUrl ? handleClearImage : undefined}
                         readinessFields={readinessFields}
                         completedCount={completedCount}
                         isProfileIncomplete={isProfileIncomplete}

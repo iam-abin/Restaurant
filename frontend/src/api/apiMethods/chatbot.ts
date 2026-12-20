@@ -32,14 +32,14 @@ export const getKnowledgeBaseDocsApi = async (params: {
     return await makeApiCall<IKnowledgeBaseListResponse>('get', chatbotApiUrls.adminKnowledgeBaseUrl, params);
 };
 
-export const parseKnowledgeBaseFileApi = async (file: File): Promise<IResponse<IParsedKnowledgeFile>> => {
-    const formData = new FormData();
-    formData.append('file', file);
+export const parseKnowledgeBaseFileApi = async (params: {
+    fileKey: string;
+    fileName: string;
+}): Promise<IResponse<IParsedKnowledgeFile>> => {
     return await makeApiCall<IParsedKnowledgeFile>(
         'post',
         chatbotApiUrls.adminKnowledgeBaseParseFileUrl,
-        formData,
-        true,
+        params,
     );
 };
 
@@ -49,6 +49,8 @@ export const createKnowledgeBaseDocApi = async (payload: {
     sourceType?: KnowledgeSourceType;
     content: string;
     tags?: string[];
+    fileUrl?: string;
+    fileKey?: string;
     isActive?: boolean;
 }): Promise<IResponse<IKnowledgeDocument>> => {
     return await makeApiCall<IKnowledgeDocument>('post', chatbotApiUrls.adminKnowledgeBaseUrl, payload);
@@ -61,6 +63,9 @@ export const updateKnowledgeBaseDocApi = async (
         category?: KnowledgeCategory;
         content?: string;
         tags?: string[];
+        fileUrl?: string;
+        fileKey?: string;
+        clearFile?: boolean;
         isActive?: boolean;
     },
 ): Promise<IResponse<IKnowledgeDocument>> => {

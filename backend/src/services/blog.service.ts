@@ -3,7 +3,8 @@ import { BlogStatus, BlogTemplate, IBlogCreateInput, IBlogsPaginatedData, IBlogU
 import { IBlogDocument } from '../database/models';
 import { BlogRepository } from '../database/repositories';
 import { BadRequestError, NotFoundError } from '../errors';
-import { getPaginationSkipValue, getPaginationTotalNumberOfPages, uploadImageOnCloudinary } from '../utils';
+import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import {
     calculateReadingTimeMinutes,
     sanitizeBlogHtml,
@@ -17,6 +18,7 @@ export class BlogService {
     constructor(
         private readonly blogRepository: BlogRepository,
         private readonly featureSettingsService?: FeatureSettingsService,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     private generateUniqueSlug = async (title: string, excludeBlogId?: string): Promise<string> => {
@@ -51,7 +53,9 @@ export class BlogService {
             throw new BadRequestError('Blog content cannot be empty');
         }
 
-        const coverImageUrl = file ? await uploadImageOnCloudinary(file) : dto.coverImageUrl;
+        const coverImageUrl = file
+            ? await this.s3Helper.uploadMulterFile(file, 'blogs')
+            : dto.coverImageUrl?.trim();
         const slug = await this.generateUniqueSlug(dto.title);
         const status: BlogStatus = dto.status ?? 'draft';
 
@@ -81,7 +85,14 @@ export class BlogService {
         const existing = await this.blogRepository.findById(blogId);
         if (!existing) throw new NotFoundError('Blog post not found');
 
-        const coverImageUrl = file ? await uploadImageOnCloudinary(file) : dto.coverImageUrl;
+        let coverImageUrl: string | undefined;
+        if (dto.clearCoverImage) {
+            coverImageUrl = '';
+        } else if (file) {
+            coverImageUrl = await this.s3Helper.uploadMulterFile(file, 'blogs');
+        } else if (dto.coverImageUrl !== undefined) {
+            coverImageUrl = dto.coverImageUrl.trim();
+        }
 
         let sanitizedContent: string | undefined;
         let readingTimeMinutes: number | undefined;
@@ -120,12 +131,18 @@ export class BlogService {
         });
 
         if (!updated) throw new NotFoundError('Blog post not found');
+        if (coverImageUrl !== undefined) {
+            await this.s3Helper.deleteIfReplaced(existing.coverImageUrl, coverImageUrl);
+        }
         return updated;
     };
 
     public deleteBlog = async (blogId: string): Promise<{ deleted: boolean }> => {
+        const existing = await this.blogRepository.findById(blogId);
+        if (!existing) throw new NotFoundError('Blog post not found');
         const deleted = await this.blogRepository.deleteBlogById(blogId);
         if (!deleted) throw new NotFoundError('Blog post not found');
+        await this.s3Helper.deleteByUrlOrKey(existing.coverImageUrl);
         return { deleted: true };
     };
 

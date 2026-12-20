@@ -12,4 +12,5 @@ export * from './profile.routes';
 export * from './rating.routes';
 export * from './rbac.routes';
 export * from './restaurant.routes';
+export * from './storage.routes';
 export * from './support.routes';

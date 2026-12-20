@@ -10,6 +10,7 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchUserProfile, updateUserProfile } from '../../redux/thunk/profileThunk';
+import { uploadFileDirectlyToS3 } from '../../api/apiMethods';
 import { IProfile, IUser } from '../../types';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import { hotToastMessage, IDetectedLocation } from '../../utils';
@@ -37,6 +38,8 @@ const Profile: React.FC = () => {
     const { myProfile, status } = useAppSelector((state) => state.profileReducer);
 
     const [selectedProfilePicture, setSelectedProfilePicture] = useState<string>('');
+    const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+    const [removeExistingImage, setRemoveExistingImage] = useState<boolean>(false);
     const [selectedFileName, setSelectedFileName] = useState<string>('');
     const [errors, setErrors] = useState<Partial<Record<keyof ProfileFormSchema, string>>>({});
     const [profileData, setProfileData] = useState<ProfileFormSchema>(() =>
@@ -54,14 +57,15 @@ const Profile: React.FC = () => {
         const synced = getInitialProfileState(myProfile, authData);
         setProfileData((prev) => ({
             ...synced,
-            image: selectedProfilePicture || synced.image || prev.image,
+            image: removeExistingImage ? '' : selectedProfilePicture || synced.image || prev.image,
         }));
-    }, [myProfile, authData, selectedProfilePicture]);
+    }, [myProfile, authData, selectedProfilePicture, removeExistingImage]);
 
     const baselineData = useMemo(() => getInitialProfileState(myProfile, authData), [myProfile, authData]);
 
     const hasUnsavedChanges =
-        Boolean(selectedProfilePicture) ||
+        Boolean(selectedImageFile) ||
+        removeExistingImage ||
         profileData.name !== baselineData.name ||
         String(profileData.phone) !== String(baselineData.phone) ||
         profileData.address !== baselineData.address ||
@@ -79,21 +83,37 @@ const Profile: React.FC = () => {
     const isProfileIncomplete = completedCount < readinessFields.length;
 
     const handleImageSelect = (file: File): void => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            const result = reader.result as string;
-            setSelectedProfilePicture(result);
-            setSelectedFileName(file.name);
-            setProfileData((prev) => ({ ...prev, image: result }));
-            setErrors((prev) => ({ ...prev, image: undefined }));
-        };
-        reader.readAsDataURL(file);
+        if (selectedProfilePicture.startsWith('blob:')) {
+            URL.revokeObjectURL(selectedProfilePicture);
+        }
+        const preview = URL.createObjectURL(file);
+        setSelectedImageFile(file);
+        setRemoveExistingImage(false);
+        setSelectedProfilePicture(preview);
+        setSelectedFileName(file.name);
+        setProfileData((prev) => ({ ...prev, image: preview }));
+        setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
     const handleClearImage = (): void => {
+        if (selectedProfilePicture.startsWith('blob:')) {
+            URL.revokeObjectURL(selectedProfilePicture);
+        }
+        if (selectedImageFile) {
+            setSelectedImageFile(null);
+            setSelectedProfilePicture('');
+            setSelectedFileName('');
+            setProfileData((prev) => ({
+                ...prev,
+                image: removeExistingImage ? '' : baselineData.image || '',
+            }));
+            setErrors((prev) => ({ ...prev, image: undefined }));
+            return;
+        }
         setSelectedProfilePicture('');
         setSelectedFileName('');
-        setProfileData((prev) => ({ ...prev, image: baselineData.image || '' }));
+        setRemoveExistingImage(true);
+        setProfileData((prev) => ({ ...prev, image: '' }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
@@ -106,6 +126,11 @@ const Profile: React.FC = () => {
     };
 
     const handleDiscard = (): void => {
+        if (selectedProfilePicture.startsWith('blob:')) {
+            URL.revokeObjectURL(selectedProfilePicture);
+        }
+        setSelectedImageFile(null);
+        setRemoveExistingImage(false);
         setSelectedProfilePicture('');
         setSelectedFileName('');
         setProfileData(baselineData);
@@ -147,6 +172,17 @@ const Profile: React.FC = () => {
     const updateProfileHandler = async (): Promise<void> => {
         if (!validateProfileForm()) return;
 
+        let uploadedImageUrl = '';
+        if (selectedImageFile) {
+            try {
+                const s3Result = await uploadFileDirectlyToS3('profiles', selectedImageFile);
+                uploadedImageUrl = s3Result.fileUrl;
+            } catch (error: unknown) {
+                hotToastMessage((error as Error).message || 'Failed to upload profile image', 'error');
+                return;
+            }
+        }
+
         const response = await dispatch(
             updateUserProfile({
                 name: profileData.name.trim(),
@@ -154,7 +190,11 @@ const Profile: React.FC = () => {
                 address: profileData.address.trim(),
                 city: profileData.city.trim(),
                 country: profileData.country.trim(),
-                ...(selectedProfilePicture ? { image: selectedProfilePicture } : {}),
+                ...(uploadedImageUrl
+                    ? { imageUrl: uploadedImageUrl }
+                    : removeExistingImage
+                      ? { clearImage: true }
+                      : {}),
             }),
         );
         if (response.meta.requestStatus === 'rejected') {
@@ -162,7 +202,13 @@ const Profile: React.FC = () => {
             return;
         }
 
+        if (selectedProfilePicture.startsWith('blob:')) {
+            URL.revokeObjectURL(selectedProfilePicture);
+        }
+        setSelectedImageFile(null);
+        setRemoveExistingImage(false);
         setSelectedProfilePicture('');
+        setSelectedFileName('');
     };
 
     const handleUpdateProfileButton = (e: FormEvent<HTMLFormElement>): void => {
@@ -237,7 +283,7 @@ const Profile: React.FC = () => {
                     imageError={errors.image}
                     selectedFileName={selectedFileName || undefined}
                     onImageSelect={handleImageSelect}
-                    onImageClear={selectedProfilePicture ? handleClearImage : undefined}
+                    onImageClear={selectedImageFile || profileData.image ? handleClearImage : undefined}
                     readinessFields={readinessFields}
                     completedCount={completedCount}
                     isProfileIncomplete={isProfileIncomplete}

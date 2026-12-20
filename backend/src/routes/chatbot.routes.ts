@@ -15,6 +15,7 @@ import {
     createKnowledgeDocumentSchema,
     knowledgeBaseQuerySchema,
     mongoIdParamsSchema,
+    parseKnowledgeFileBodySchema,
     updateKnowledgeDocumentSchema,
 } from '../validations';
 
@@ -50,12 +51,19 @@ router.get(
 );
 
 // Extract text from uploaded PDF, TXT, MD, DOC, DOCX, or CSV files for KB creation
+// Supports either JSON `{ fileKey, fileName }` (after direct frontend S3 upload) or multipart fallback.
 router.post(
     '/admin/knowledge-base/parse-file',
     checkCurrentUser,
     auth(PERMISSIONS.KNOWLEDGE_BASE_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    uploadKnowledgeFileMiddleware,
+    (req, res, next) => {
+        if (req.is('multipart/form-data')) {
+            uploadKnowledgeFileMiddleware(req, res, next);
+            return;
+        }
+        validateRequest({ body: parseKnowledgeFileBodySchema })(req, res, next);
+    },
     chatbotController.parseDocumentFile,
 );
 

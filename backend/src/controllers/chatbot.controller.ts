@@ -3,13 +3,17 @@ import { autoInjectable } from 'tsyringe';
 import { DEFAULT_LIMIT_VALUE, DEFAULT_PAGE_VALUE, HTTP_STATUS_CODE } from '../constants';
 import { NotAuthorizedError, BadRequestError } from '../errors';
 import { parseKnowledgeFile } from '../helpers/knowledge-file-parser.helper';
+import { S3Helper } from '../helpers/s3.helper';
 import { ChatbotService } from '../services';
 import { IChatHistoryMessage, KnowledgeCategory, KnowledgeSourceType } from '../types';
 import { createSuccessResponse } from '../utils';
 
 @autoInjectable()
 export class ChatbotController {
-    constructor(private readonly chatbotService: ChatbotService) {}
+    constructor(
+        private readonly chatbotService: ChatbotService,
+        private readonly s3Helper: S3Helper = new S3Helper(),
+    ) {}
 
     // Handle customer chat question and return grounded RAG answer + citations
     public askQuestion = async (req: Request, res: Response): Promise<void> => {
@@ -56,10 +60,25 @@ export class ChatbotController {
         );
     };
 
-    // Parse uploaded .pdf, .txt, .md, .doc, .docx, or .csv file into editable KB text
+    // Parse uploaded .pdf, .txt, .md, .doc, .docx, or .csv file (from S3 key or direct upload) into editable KB text
     public parseDocumentFile = async (req: Request, res: Response): Promise<void> => {
+        const { fileKey, fileName } = (req.body ?? {}) as { fileKey?: string; fileName?: string };
+
+        if (fileKey) {
+            const buffer = await this.s3Helper.getObjectBuffer(fileKey);
+            const parsed = await parseKnowledgeFile(buffer, fileName || fileKey);
+            res.status(HTTP_STATUS_CODE.OK).json(
+                createSuccessResponse('Document text extracted successfully', {
+                    ...parsed,
+                    fileKey,
+                    fileUrl: this.s3Helper.buildPublicUrl(fileKey),
+                }),
+            );
+            return;
+        }
+
         if (!req.file) {
-            throw new BadRequestError('Please upload a document file');
+            throw new BadRequestError('Please upload a document file or provide an S3 fileKey');
         }
         const parsed = await parseKnowledgeFile(req.file.buffer, req.file.originalname);
         res.status(HTTP_STATUS_CODE.OK).json(
@@ -76,6 +95,8 @@ export class ChatbotController {
             sourceType?: KnowledgeSourceType;
             content: string;
             tags?: string[];
+            fileUrl?: string;
+            fileKey?: string;
             isActive?: boolean;
         };
         const doc = await this.chatbotService.createDocument(req.currentUser.userId, payload);
@@ -93,6 +114,9 @@ export class ChatbotController {
             category?: KnowledgeCategory;
             content?: string;
             tags?: string[];
+            fileUrl?: string;
+            fileKey?: string;
+            clearFile?: boolean;
             isActive?: boolean;
         };
         const doc = await this.chatbotService.updateDocument(req.currentUser.userId, docId, payload);

@@ -20,12 +20,8 @@ import {
 } from '../database/repositories';
 import { IAddressDocument, IRestaurantDocument } from '../database/models';
 import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
-import {
-    executeTransaction,
-    getPaginationSkipValue,
-    getPaginationTotalNumberOfPages,
-    uploadImageOnCloudinary,
-} from '../utils';
+import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import { NotFoundError } from '../errors';
 
 @autoInjectable()
@@ -38,6 +34,7 @@ export class RestaurantService {
         private readonly ratingRepository: RatingRepository,
         private readonly cartRepository: CartRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     public getARestaurant = async (
@@ -122,11 +119,16 @@ export class RestaurantService {
         if (!existingBranch) throw new NotFoundError('Restaurant not found');
 
         let imageUrl: string | undefined;
-        if (file) {
-            imageUrl = await uploadImageOnCloudinary(file);
+        if (restaurantData.clearImage) {
+            imageUrl = '';
+        } else if (file) {
+            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
+        } else {
+            const candidate = restaurantData.imageUrl?.trim() || restaurantData.image?.trim();
+            if (candidate) imageUrl = candidate;
         }
 
-        return executeTransaction(async (session) => {
+        const updatedBranch = await executeTransaction(async (session) => {
             await this.companyUserRepository.updateCompanyUser(ownerId, { name, phone }, session);
 
             const existingAddressId =
@@ -157,11 +159,17 @@ export class RestaurantService {
                     phone,
                     addressId: addressData?._id.toString() ?? existingAddressId,
                     deliveryTime,
-                    ...(imageUrl ? { imageUrl } : {}),
+                    ...(imageUrl !== undefined ? { imageUrl } : {}),
                 },
                 session,
             );
         });
+
+        if (imageUrl !== undefined) {
+            await this.s3Helper.deleteIfReplaced(existingBranch.imageUrl, imageUrl);
+        }
+
+        return updatedBranch;
     };
 
     public searchRestaurantByName = async (

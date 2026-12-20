@@ -20,6 +20,8 @@ export interface IKnowledgeDocument {
     sourceKey?: string;
     content: string;
     tags: string[];
+    fileUrl?: string;
+    fileKey?: string;
     isActive: boolean;
     chunkCount: number;
     createdBy?: string;

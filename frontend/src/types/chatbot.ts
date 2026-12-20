@@ -18,6 +18,8 @@ export interface IParsedKnowledgeFile {
     fileType: string;
     characterCount: number;
     truncated: boolean;
+    fileKey?: string;
+    fileUrl?: string;
 }
 
 export interface IKnowledgeDocument {
@@ -28,6 +30,8 @@ export interface IKnowledgeDocument {
     sourceKey?: string;
     content: string;
     tags: string[];
+    fileUrl?: string;
+    fileKey?: string;
     isActive: boolean;
     chunkCount: number;
     createdAt?: string;

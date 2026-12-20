@@ -64,6 +64,7 @@ export interface IBranchCreateInput {
     country: string;
     deliveryTime?: number;
     imageUrl?: string;
+    image?: string;
     ownerId?: string;
 }
 
@@ -75,6 +76,8 @@ export interface IBranchUpdateInput {
     country?: string;
     deliveryTime?: number;
     imageUrl?: string;
+    image?: string;
+    clearImage?: boolean;
 }
 
 export interface IBranchStaffCounts {
@@ -122,8 +125,11 @@ export interface IBranchesPaginatedData {
     limit: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface IRestaurantUpdate extends Omit<IRestaurant, 'ownerId' | 'addressId' | 'imageUrl'> {}
+export interface IRestaurantUpdate extends Omit<IRestaurant, 'ownerId' | 'addressId' | 'imageUrl'> {
+    imageUrl?: string;
+    image?: string;
+    clearImage?: boolean;
+}
 
 export interface IRestaurantsData {
     restaurants: IRestaurantDocument[] | null;

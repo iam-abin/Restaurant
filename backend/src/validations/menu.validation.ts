@@ -22,6 +22,7 @@ export const addMenuSchema = z
         salePrice: coercedNumberInRange('SalePrice', 0, MAX_PRICE),
         featured: booleanFromInput('Featured'),
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
     })
     .strict()
     .refine((data) => data.salePrice <= data.price, {
@@ -38,6 +39,8 @@ export const updateMenuSchema = z
         salePrice: optionalCoercedNumberInRange('SalePrice', 0, MAX_PRICE),
         featured: optionalBooleanFromInput('Featured'),
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
+        clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict()
     .refine(
@@ -77,6 +80,7 @@ export const addGlobalProductSchema = z
         salePrice: coercedNumberInRange('SalePrice', 0, MAX_PRICE),
         featured: optionalBooleanFromInput('Featured'),
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
     })
     .strict()
     .refine((data) => data.salePrice <= data.price, {
@@ -95,6 +99,8 @@ export const updateGlobalProductSchema = z
         salePrice: optionalCoercedNumberInRange('SalePrice', 0, MAX_PRICE),
         featured: optionalBooleanFromInput('Featured'),
         image: optionalTrimmedString('Image', 2048),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
+        clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict()
     .refine(

@@ -8,6 +8,7 @@ import {
     STARTER_KNOWLEDGE_DOCUMENTS,
 } from '../helpers/knowledge-seed.helper';
 import { RagPipelineHelper } from '../helpers/rag-pipeline.helper';
+import { S3Helper } from '../helpers/s3.helper';
 import {
     IChatbotAskResponse,
     IChatHistoryMessage,
@@ -30,6 +31,7 @@ export class ChatbotService {
     constructor(
         private readonly knowledgeBaseRepository: KnowledgeBaseRepository,
         private readonly ragPipeline: RagPipelineHelper = new RagPipelineHelper(),
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     // Step helper: Chunk + embed the document into Qdrant, then store chunk count in MongoDB.
@@ -122,6 +124,8 @@ export class ChatbotService {
             sourceType?: KnowledgeSourceType;
             content: string;
             tags?: string[];
+            fileUrl?: string;
+            fileKey?: string;
             isActive?: boolean;
         },
     ) => {
@@ -132,6 +136,8 @@ export class ChatbotService {
             sourceType: payload.sourceType ?? 'manual',
             content: payload.content.trim(),
             tags: Array.from(new Set(normalizedTags)),
+            ...(payload.fileUrl?.trim() ? { fileUrl: payload.fileUrl.trim() } : {}),
+            ...(payload.fileKey?.trim() ? { fileKey: payload.fileKey.trim() } : {}),
             isActive: payload.isActive ?? true,
             createdBy: actorId,
             updatedBy: actorId,
@@ -155,6 +161,9 @@ export class ChatbotService {
             category?: KnowledgeCategory;
             content?: string;
             tags?: string[];
+            fileUrl?: string;
+            fileKey?: string;
+            clearFile?: boolean;
             isActive?: boolean;
         },
     ) => {
@@ -170,10 +179,24 @@ export class ChatbotService {
                 new Set(payload.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)),
             );
         }
+        if (payload.clearFile) {
+            updateData.fileUrl = '';
+            updateData.fileKey = '';
+        } else {
+            if (payload.fileUrl !== undefined) updateData.fileUrl = payload.fileUrl.trim();
+            if (payload.fileKey !== undefined) updateData.fileKey = payload.fileKey.trim();
+        }
         if (payload.isActive !== undefined) updateData.isActive = payload.isActive;
 
         const updated = await this.knowledgeBaseRepository.updateDocumentById(docId, updateData);
         if (!updated) throw new NotFoundError('Knowledge base document not found');
+
+        if (payload.clearFile || (payload.fileUrl !== undefined && payload.fileUrl !== existing.fileUrl)) {
+            await this.s3Helper.deleteIfReplaced(
+                existing.fileKey || existing.fileUrl,
+                payload.clearFile ? '' : payload.fileKey || payload.fileUrl,
+            );
+        }
 
         const needsReindex =
             payload.title !== undefined ||
@@ -195,7 +218,10 @@ export class ChatbotService {
     public deleteDocument = async (docId: string): Promise<void> => {
         const deleted = await this.knowledgeBaseRepository.deleteDocumentById(docId);
         if (!deleted) throw new NotFoundError('Knowledge base document not found');
-        await this.ragPipeline.deleteDocument(docId);
+        await Promise.all([
+            this.ragPipeline.deleteDocument(docId),
+            this.s3Helper.deleteByUrlOrKey(deleted.fileKey || deleted.fileUrl),
+        ]);
     };
 
     // SuperAdmin Re-index: Rebuild Qdrant vectors for every document in the Knowledge Base.

@@ -16,12 +16,8 @@ import {
     IRestaurantCuisineDocument,
     IRestaurantDocument,
 } from '../database/models';
-import {
-    executeTransaction,
-    getPaginationSkipValue,
-    getPaginationTotalNumberOfPages,
-    uploadImageOnCloudinary,
-} from '../utils';
+import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 
 @autoInjectable()
@@ -33,17 +29,20 @@ export class MenuService {
         private readonly restaurantCuisineRepository: RestaurantCuisineRepository,
         private readonly addressRepository: AddressRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     public createMenuItem = async (
         userId: string,
         menuData: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-        file: Express.Multer.File,
+        file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
         return executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
             const { cuisine } = menuData;
-            if (!file) throw new BadRequestError('Must have image file to create menu');
+            const providedUrl =
+                (menuData as { imageUrl?: string }).imageUrl?.trim() || menuData.image?.trim();
+            if (!file && !providedUrl) throw new BadRequestError('Must have image file to create menu');
             const restaurantAddress =
                 restaurant.addressId && typeof restaurant.addressId === 'object'
                     ? (restaurant.addressId as IAddressDocument)
@@ -61,7 +60,9 @@ export class MenuService {
                 session,
             );
 
-            const imageUrl: string = await uploadImageOnCloudinary(file);
+            const imageUrl: string = file
+                ? await this.s3Helper.uploadMulterFile(file, 'menus')
+                : (providedUrl as string);
             const menu: IMenuDocument | null = await this.menuRepository.createMenuItem(
                 {
                     ...menuData,
@@ -121,7 +122,7 @@ export class MenuService {
         userId: string,
         menuItemId: string,
         updateData: Partial<IMenu>,
-        file: Express.Multer.File,
+        file?: Express.Multer.File,
     ): Promise<IMenuDocument | null> => {
         return executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
@@ -151,8 +152,13 @@ export class MenuService {
             if (!cuisineData) throw new BadRequestError('Menu must have a cuisine');
 
             let imageUrl: string | undefined;
-            if (file) {
-                imageUrl = await uploadImageOnCloudinary(file);
+            if (updateData.clearImage) {
+                imageUrl = '';
+            } else if (file) {
+                imageUrl = await this.s3Helper.uploadMulterFile(file, 'menus');
+            } else {
+                const candidate = updateData.imageUrl?.trim() || updateData.image?.trim();
+                if (candidate) imageUrl = candidate;
             }
 
             const updatedMenu: IMenuDocument | null = await this.menuRepository.updateMenuItem(
@@ -164,6 +170,9 @@ export class MenuService {
                 },
                 session,
             );
+            if (imageUrl !== undefined) {
+                await this.s3Helper.deleteIfReplaced(menu.imageUrl, imageUrl);
+            }
             return updatedMenu;
         });
     };

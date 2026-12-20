@@ -18,6 +18,8 @@ export const updateProfileSchema = z
         city: trimmedString('City', 2, 60),
         country: trimmedString('Country', 2, 60),
         image: emptyToUndefined(z.string({ error: 'Image must be a string' }).trim().optional()),
+        imageUrl: optionalTrimmedString('Image URL', 2048),
+        clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict();
 

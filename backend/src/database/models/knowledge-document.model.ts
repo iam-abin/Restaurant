@@ -55,6 +55,16 @@ const knowledgeDocumentSchema = new Schema<IKnowledgeDocumentDoc>(
             type: [{ type: String, trim: true, lowercase: true }],
             default: [],
         },
+        fileUrl: {
+            type: String,
+            required: false,
+            trim: true,
+        },
+        fileKey: {
+            type: String,
+            required: false,
+            trim: true,
+        },
         isActive: {
             type: Boolean,
             required: true,

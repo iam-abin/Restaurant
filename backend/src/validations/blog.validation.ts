@@ -3,6 +3,7 @@ import { BLOG_STATUSES, BLOG_TEMPLATES } from '../types';
 import {
     emptyToUndefined,
     enumSchema,
+    optionalBooleanFromInput,
     optionalTrimmedString,
     paginationQuerySchema,
     trimmedString,
@@ -49,6 +50,7 @@ export const createBlogSchema = z
         category: optionalTrimmedString('Category', 50, 2),
         tags: optionalTagsSchema,
         coverImageUrl: optionalTrimmedString('Cover image URL', 2048),
+        clearCoverImage: optionalBooleanFromInput('clearCoverImage'),
         highlightText: optionalTrimmedString('Highlight text', 300),
         status: emptyToUndefined(z.enum(BLOG_STATUSES).optional()),
     })
@@ -63,6 +65,7 @@ export const updateBlogSchema = z
         category: optionalTrimmedString('Category', 50, 2),
         tags: optionalTagsSchema,
         coverImageUrl: optionalTrimmedString('Cover image URL', 2048),
+        clearCoverImage: optionalBooleanFromInput('clearCoverImage'),
         highlightText: optionalTrimmedString('Highlight text', 300),
         status: emptyToUndefined(z.enum(BLOG_STATUSES).optional()),
     })
