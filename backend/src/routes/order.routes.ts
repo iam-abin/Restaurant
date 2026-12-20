@@ -24,7 +24,9 @@ webhookRouter.post('/stripe/confirm-order', orderController.confirmOrderStripeWe
 router.get(
     '/',
     checkCurrentUser,
-    auth(PERMISSIONS.ORDER_READ_OWN),
+    auth(PERMISSIONS.ORDER_READ_OWN, {
+        allowedRoles: [UserRole.USER],
+    }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 100 }),
     validateRequest({ query: strictPaginationQuerySchema }),
     orderController.getMyOrders,
@@ -33,7 +35,9 @@ router.get(
 router.post(
     '/payment/checkout',
     checkCurrentUser,
-    auth(PERMISSIONS.ORDER_CREATE),
+    auth(PERMISSIONS.ORDER_CREATE, {
+        allowedRoles: [UserRole.USER],
+    }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     validateRequest({ body: checkoutOrderSchema }),
     idempotencyMiddleware(),
@@ -43,7 +47,9 @@ router.post(
 router.get(
     '/payment/verify/:sessionId',
     checkCurrentUser,
-    auth(PERMISSIONS.ORDER_READ_OWN),
+    auth(PERMISSIONS.ORDER_READ_OWN, {
+        allowedRoles: [UserRole.USER],
+    }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 60 }),
     validateRequest({ params: stripeSessionParamsSchema }),
     orderController.verifyCheckoutSession,

@@ -29,7 +29,7 @@ import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import * as op from '../helpers/order-payment.helper';
 import { withCheckoutLock } from '../helpers/checkout-lock.helper';
-import { dispatchCodOrderReceipt, dispatchStripeOrderReceipt } from '../helpers/order-receipt.helper';
+import { dispatchStripeOrderReceipt } from '../helpers/order-receipt.helper';
 import {
     collectCashPaymentForOrder,
     createCashOrderForBranch,
@@ -75,7 +75,12 @@ export class OrderService {
         orderType: OrderType;
     }> => {
         const { restaurantId, frontendOrigin } = orderData;
-        const paymentMethod: PaymentMethodType = orderData.paymentMethod ?? 'stripe';
+        if (orderData.paymentMethod && orderData.paymentMethod !== 'stripe') {
+            throw new BadRequestError(
+                'Customers can only place orders using online payment (Stripe). Cash orders are only created by Branch Admin at the counter.',
+            );
+        }
+        const paymentMethod: PaymentMethodType = 'stripe';
         const orderType: OrderType = orderData.orderType ?? 'take_home';
 
         const restaurant: IRestaurantDocument | null =
@@ -110,42 +115,6 @@ export class OrderService {
             const addressId = address?._id.toString();
             const snapshotItems = op.buildOrderSnapshotItems(cartItems);
             const totalAmount = op.calculateOrderTotalAmount(cartItems);
-
-            if (paymentMethod === 'cod') {
-                const codOrder = await executeTransaction(async (session) => {
-                    const created = await this.orderRepository.createOrder(
-                        {
-                            userId,
-                            restaurantId,
-                            ...(addressId ? { addressId } : {}),
-                            orderType,
-                            totalAmount,
-                            status: OrderStatus.CONFIRMED,
-                            paymentMethod: 'cod',
-                            paymentStatus: 'pending',
-                            items: snapshotItems,
-                        },
-                        session,
-                    );
-                    const orderedItems = op.mapCartItemsToOrderedItems(
-                        cartItems,
-                        created._id.toString(),
-                        restaurantId,
-                        userId,
-                    );
-                    await this.orderedItemRepository.createOrderedItem(orderedItems, session);
-                    await this.cartRepository.deleteCartItemsByRestaurant(userId, restaurantId, session);
-                    return created;
-                });
-                await dispatchCodOrderReceipt(
-                    codOrder,
-                    restaurant,
-                    address,
-                    snapshotItems,
-                    this.userRepository,
-                );
-                return { orderId: codOrder._id.toString(), paymentMethod: 'cod', orderType };
-            }
 
             if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
                 throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
@@ -477,5 +446,14 @@ export class OrderService {
         restaurantId: string,
         actorId: string,
         payload: ICreateCashOrderPayload,
-    ) => createCashOrderForBranch({ restaurantId, actorId, ...payload, ...this.cashOrderRepos() });
+    ) => {
+        if (this.featureSettingsService) {
+            const branchFeatureConfig =
+                await this.featureSettingsService.getEffectiveBranchFeaturesForCustomer(restaurantId);
+            if (!branchFeatureConfig.effectiveFeatures.paymentMethods.cod) {
+                throw new BadRequestError('Cash payment is currently disabled for this branch');
+            }
+        }
+        return createCashOrderForBranch({ restaurantId, actorId, ...payload, ...this.cashOrderRepos() });
+    };
 }

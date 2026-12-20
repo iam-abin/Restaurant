@@ -29,12 +29,10 @@ export const checkoutOrderSchema = z
             'Order type must be take_home or dine_in',
         ).optional(),
         paymentMethod: enumSchema(
-            ['stripe', 'cod', 'cash'] as const,
+            ['stripe'] as const,
             'Payment method is required',
-            'Payment method must be stripe, cod, or cash',
-        )
-            .transform((val) => (val === 'cash' ? ('cod' as const) : val))
-            .optional(),
+            'Customers can only place orders using online payment (stripe)',
+        ).optional(),
     })
     .strict();
 

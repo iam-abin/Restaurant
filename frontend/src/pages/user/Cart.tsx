@@ -129,11 +129,9 @@ const Cart: React.FC = () => {
     const totals = cartSummary ?? pageTotals;
     const totalSavings = Math.max(totals.mrpTotal - totals.payableTotal, 0);
     const isCheckoutDisabled = branchFeatures
-        ? !branchFeatures.checkoutEnabled ||
-          (!branchFeatures.paymentMethods.stripe && !branchFeatures.paymentMethods.cod)
+        ? !branchFeatures.checkoutEnabled || !branchFeatures.paymentMethods.stripe
         : false;
-    const isStripeOnlyMinBlocked =
-        totals.payableTotal < 0.5 && Boolean(branchFeatures ? !branchFeatures.paymentMethods.cod : true);
+    const isStripeOnlyMinBlocked = totals.payableTotal < 0.5;
 
     if (status === 'loading' && cartData.length === 0) {
         return <CartSkeleton />;
@@ -396,8 +394,7 @@ const Cart: React.FC = () => {
                                     Take-Home &amp; Dine-In Available
                                 </span>
                                 <p className="text-slate-600 leading-relaxed">
-                                    Select Take-Home or Dine-In and pay with Cash or Online (Stripe) at
-                                    checkout.
+                                    Select Take-Home or Dine-In and pay online via Stripe at checkout.
                                 </p>
                             </div>
 
@@ -405,7 +402,7 @@ const Cart: React.FC = () => {
                                 <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
                                     {branchFeatures && !branchFeatures.checkoutEnabled
                                         ? 'Checkout is currently paused for this branch.'
-                                        : 'No payment methods are currently enabled for this branch.'}
+                                        : 'Online payment (Stripe) is currently disabled for this branch.'}
                                 </div>
                             )}
 
@@ -427,9 +424,7 @@ const Cart: React.FC = () => {
 
                             <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                                 <VerifiedUserOutlinedIcon sx={{ fontSize: 14 }} />
-                                {branchFeatures?.paymentMethods.cod
-                                    ? 'Online (Stripe) or Cash'
-                                    : 'Encrypted payment powered by Stripe'}
+                                Encrypted online payment powered by Stripe
                             </p>
                         </div>
                     </div>

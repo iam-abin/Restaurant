@@ -195,42 +195,13 @@ describe('Payment Idempotency (Checkout Lock, Concurrent Orders & Webhook Event 
         expect(stripeInstance.checkout.sessions.create).toHaveBeenCalledTimes(1);
     });
 
-    test('serializes concurrent COD createOrder calls so the second call rejects after cart is cleared', async () => {
-        const { service, orderRepository, cartRepository } = createServiceDeps();
+    test('rejects customer checkout when paymentMethod is cod without acquiring checkout state', async () => {
+        const { service, orderRepository } = createServiceDeps();
 
-        let cartItems = [
-            {
-                _id: 'cart-1',
-                quantity: 1,
-                itemId: {
-                    _id: 'menu-1',
-                    name: 'Biryani',
-                    price: 250,
-                    isGlobal: false,
-                    isClosed: false,
-                },
-            },
-        ];
-        cartRepository.findCartItemsByRestaurant.mockImplementation(async () => cartItems);
-        orderRepository.createOrder.mockImplementation(async () => {
-            await new Promise((r) => setTimeout(r, 25));
-            return { _id: 'cod-order-1', totalAmount: 250, status: OrderStatus.CONFIRMED };
-        });
-        cartRepository.deleteCartItemsByRestaurant.mockImplementation(async () => {
-            cartItems = [];
-            return { deletedCount: 1 };
-        });
-
-        const results = await Promise.allSettled([
+        await expect(
             service.createOrder('user-1', { restaurantId: 'rest-1', paymentMethod: 'cod' }),
-            service.createOrder('user-1', { restaurantId: 'rest-1', paymentMethod: 'cod' }),
-        ]);
-
-        const fulfilled = results.filter((r) => r.status === 'fulfilled');
-        const rejected = results.filter((r) => r.status === 'rejected');
-        expect(fulfilled).toHaveLength(1);
-        expect(rejected).toHaveLength(1);
-        expect(orderRepository.createOrder).toHaveBeenCalledTimes(1);
+        ).rejects.toThrow(/online payment/i);
+        expect(orderRepository.createOrder).not.toHaveBeenCalled();
     });
 
     test('expires Stripe session if saving stripeSessionId fails after session creation', async () => {

@@ -25,7 +25,7 @@ export default [
             'no-duplicate-imports': 'error',
             // 'no-confusing-arrow': 'error',
             'arrow-spacing': 'error',
-            'max-lines': ['error', { max: 500 }],
+            'max-lines': ['error', { max: 600 }],
             quotes: ['error', 'single'],
             'no-multiple-empty-lines': ['error', { max: 2, maxEOF: 1 }],
             eqeqeq: 'error',

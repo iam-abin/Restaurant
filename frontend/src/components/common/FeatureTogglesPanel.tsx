@@ -87,8 +87,9 @@ const FeatureTogglesPanel: React.FC<FeatureTogglesPanelProps> = ({
         {
             key: 'cod',
             group: 'Payment Methods',
-            title: 'Cash Payment (At Counter)',
-            description: 'Allow customers to confirm Take-Home or Dine-In orders and pay with cash.',
+            title: 'Counter Cash Payment (Branch Admin)',
+            description:
+                'Allow Branch Admin to create and record counter cash orders after entering customer details.',
             icon: <PaymentsOutlinedIcon fontSize="small" />,
             checked: features.paymentMethods.cod,
             lockedGlobally: isBranch && globalFeatures ? !globalFeatures.paymentMethods.cod : false,
