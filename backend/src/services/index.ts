@@ -5,6 +5,7 @@ export * from './branch-timing.service';
 export * from './cart.service';
 export * from './catalog-showcase.service';
 export * from './category.service';
+export * from './chatbot.service';
 export * from './cuisine.service';
 export * from './dashboard.service';
 export * from './event-log.service';

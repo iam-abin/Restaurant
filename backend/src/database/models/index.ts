@@ -6,6 +6,7 @@ export * from './category.model';
 export * from './company-user.model';
 export * from './cuisine.model';
 export * from './event-log.model';
+export * from './knowledge-document.model';
 export * from './menu.model';
 export * from './order.model';
 export * from './ordered-item.model';

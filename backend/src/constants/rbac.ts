@@ -30,6 +30,10 @@ export const PERMISSIONS = Object.freeze({
     BLOG_UPDATE: 'blog:update',
     BLOG_DELETE: 'blog:delete',
 
+    // Chatbot Knowledge Base (superAdmin only)
+    KNOWLEDGE_BASE_READ: 'knowledge_base:read',
+    KNOWLEDGE_BASE_MANAGE: 'knowledge_base:manage',
+
     // Branch / restaurant management
     BRANCH_CREATE: 'branch:create',
     BRANCH_READ: 'branch:read',
@@ -108,6 +112,8 @@ const ADMIN_EXCLUDED_PERMISSIONS: ReadonlySet<PermissionName> = new Set([
     PERMISSIONS.BLOG_READ,
     PERMISSIONS.BLOG_UPDATE,
     PERMISSIONS.BLOG_DELETE,
+    PERMISSIONS.KNOWLEDGE_BASE_READ,
+    PERMISSIONS.KNOWLEDGE_BASE_MANAGE,
 ]);
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {

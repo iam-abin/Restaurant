@@ -12,6 +12,7 @@ import {
     authRoutes,
     blogRoutes,
     cartRoutes,
+    chatbotRoutes,
     cuisineRoutes,
     dashboardRoutes,
     eventLogRoutes,
@@ -69,6 +70,7 @@ app.use(eventLogger);
 app.use(`${appConfig.API_PREFIX}/auth`, authRoutes);
 app.use(`${appConfig.API_PREFIX}/blogs`, blogRoutes);
 app.use(`${appConfig.API_PREFIX}/cart`, cartRoutes);
+app.use(`${appConfig.API_PREFIX}/chatbot`, chatbotRoutes);
 app.use(`${appConfig.API_PREFIX}/cuisine`, cuisineRoutes);
 app.use(`${appConfig.API_PREFIX}/dashboard`, dashboardRoutes);
 app.use(`${appConfig.API_PREFIX}/event-logs`, eventLogRoutes);

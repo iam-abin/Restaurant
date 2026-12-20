@@ -12,6 +12,7 @@ const RolesPermissions = lazy(() => import('../../pages/admin/RolesPermissions')
 const EventLogs = lazy(() => import('../../pages/admin/EventLogs'));
 const SupportCenter = lazy(() => import('../../pages/admin/SupportCenter'));
 const BlogsManagement = lazy(() => import('../../pages/admin/BlogsManagement'));
+const KnowledgeBase = lazy(() => import('../../pages/admin/KnowledgeBase'));
 const PlatformSettings = lazy(() => import('../../pages/admin/PlatformSettings'));
 
 const AdminRoutes = () => ({
@@ -70,6 +71,14 @@ const AdminRoutes = () => ({
             element: (
                 <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
                     <BlogsManagement />
+                </RoleProtectedRoute>
+            ),
+        },
+        {
+            path: 'knowledge-base',
+            element: (
+                <RoleProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                    <KnowledgeBase />
                 </RoleProtectedRoute>
             ),
         },

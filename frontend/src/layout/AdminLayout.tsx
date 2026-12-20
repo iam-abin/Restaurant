@@ -6,6 +6,7 @@ import PeopleOutlineOutlinedIcon from '@mui/icons-material/PeopleOutlineOutlined
 import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
+import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
@@ -65,6 +66,10 @@ const ADMIN_PAGE_META: Record<string, { title: string; subtitle: string }> = {
     '/admin/blogs': {
         title: 'Blog Studio',
         subtitle: 'Select templates and publish rich editorial, recipe, and announcement posts',
+    },
+    '/admin/knowledge-base': {
+        title: 'RAG Knowledge Base',
+        subtitle: 'Manage FAQ, policy, branch, and menu documents indexed by the customer chatbot',
     },
     '/admin/settings': {
         title: 'Platform Settings',
@@ -127,6 +132,13 @@ const AdminLayout: React.FC = () => {
                 label: 'Blog Studio',
                 to: '/admin/blogs',
                 icon: <ArticleOutlinedIcon fontSize="small" />,
+                section: 'Management',
+                superAdminOnly: true,
+            },
+            {
+                label: 'Knowledge Base',
+                to: '/admin/knowledge-base',
+                icon: <AutoStoriesOutlinedIcon fontSize="small" />,
                 section: 'Management',
                 superAdminOnly: true,
             },

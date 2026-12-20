@@ -212,9 +212,7 @@ export class OrderService {
                     stripeSessionId: checkoutSession.id,
                 });
             } catch (error) {
-                if (checkoutSession?.id) {
-                    await expireStripeSessionSafely(checkoutSession.id);
-                }
+                if (checkoutSession?.id) await expireStripeSessionSafely(checkoutSession.id);
                 await this.orderRepository.deleteOrderById(orderId).catch(() => undefined);
                 throw error;
             }
