@@ -9,6 +9,7 @@ import {
 } from '../helpers/knowledge-seed.helper';
 import { RagPipelineHelper } from '../helpers/rag-pipeline.helper';
 import { S3Helper } from '../helpers/s3.helper';
+import { FeatureSettingsService } from './feature-settings.service';
 import {
     IChatbotAskResponse,
     IChatHistoryMessage,
@@ -24,7 +25,16 @@ export class ChatbotService {
         private readonly knowledgeBaseRepository: KnowledgeBaseRepository,
         private readonly ragPipeline: RagPipelineHelper = new RagPipelineHelper(),
         private readonly s3Helper: S3Helper = new S3Helper(),
+        private readonly featureSettingsService?: FeatureSettingsService,
     ) {}
+
+    private assertChatbotEnabled = async (allowAdminBypass: boolean = false): Promise<void> => {
+        if (allowAdminBypass || !this.featureSettingsService) return;
+        const features = await this.featureSettingsService.getPlatformFeatures();
+        if (!features.chatbotEnabled) {
+            throw new BadRequestError('AI Assistant chatbot is currently disabled');
+        }
+    };
 
     // Step helper: Chunk + embed the document into Qdrant, then store chunk count in MongoDB.
     private indexDocument = async (doc: {
@@ -52,7 +62,9 @@ export class ChatbotService {
     public askQuestion = async (params: {
         message: string;
         history?: IChatHistoryMessage[];
+        allowAdminBypass?: boolean;
     }): Promise<IChatbotAskResponse> => {
+        await this.assertChatbotEnabled(params.allowAdminBypass);
         const query = params.message.trim();
         if (!query) {
             throw new BadRequestError('Question cannot be empty');
@@ -60,7 +72,7 @@ export class ChatbotService {
 
         const [ragResult, suggestedQuestions] = await Promise.all([
             this.ragPipeline.askQuestion({ query, history: params.history }),
-            this.getSuggestedQuestions(),
+            this.getSuggestedQuestions(params.allowAdminBypass),
         ]);
 
         return {
@@ -73,7 +85,8 @@ export class ChatbotService {
         };
     };
 
-    public getSuggestedQuestions = async (): Promise<string[]> => {
+    public getSuggestedQuestions = async (allowAdminBypass: boolean = false): Promise<string[]> => {
+        await this.assertChatbotEnabled(allowAdminBypass);
         const titles = await this.knowledgeBaseRepository.findSuggestedActiveTitles(5);
         if (titles.length === 0) return CHATBOT_DEFAULT_SUGGESTIONS;
         return titles.map((title) => `Tell me about ${title}`);

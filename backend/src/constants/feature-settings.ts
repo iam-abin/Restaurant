@@ -10,4 +10,5 @@ export const DEFAULT_PLATFORM_FEATURES: IPlatformFeatureSettings = {
     ratingsEnabled: true,
     blogsEnabled: true,
     supportTicketsEnabled: true,
+    chatbotEnabled: true,
 };

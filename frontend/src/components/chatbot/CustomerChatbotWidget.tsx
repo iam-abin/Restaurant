@@ -3,11 +3,13 @@ import { Link } from 'react-router';
 import { CircularProgress, IconButton, Tooltip } from '@mui/material';
 import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import DeleteSweepOutlinedIcon from '@mui/icons-material/DeleteSweepOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import SourceOutlinedIcon from '@mui/icons-material/SourceOutlined';
 import { askChatbotApi, getChatbotSuggestionsApi } from '../../api/apiMethods';
+import { getPublicPlatformFeaturesApi } from '../../api/apiMethods/featureSettings';
 import { IChatHistoryMessage, IRagSourceCitation, IUser, UserRole } from '../../types';
 
 interface UiChatMessage {
@@ -24,6 +26,15 @@ interface CustomerChatbotWidgetProps {
 }
 
 const CHAT_STORAGE_KEY = 'restro_customer_chat_v1';
+const CHAT_HIDDEN_KEY = 'restro_customer_chat_hidden_v1';
+
+const loadHiddenState = (): boolean => {
+    try {
+        return sessionStorage.getItem(CHAT_HIDDEN_KEY) === 'true';
+    } catch {
+        return false;
+    }
+};
 
 const WELCOME_MESSAGE: UiChatMessage = {
     id: 'welcome',
@@ -51,9 +62,38 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
     const [isSending, setIsSending] = useState<boolean>(false);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [expandedSourcesId, setExpandedSourcesId] = useState<string | null>(null);
+    const [chatbotEnabled, setChatbotEnabled] = useState<boolean>(false);
+    const [isWidgetHidden, setIsWidgetHidden] = useState<boolean>(loadHiddenState);
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
     const isCustomerOrGuest = !currentUser || currentUser.role === UserRole.USER;
+
+    useEffect(() => {
+        if (!isCustomerOrGuest) return;
+        let mounted = true;
+        void getPublicPlatformFeaturesApi()
+            .then((res) => {
+                if (mounted) {
+                    const enabled = Boolean(res.data?.chatbotEnabled);
+                    setChatbotEnabled(enabled);
+                    if (!enabled) setIsOpen(false);
+                }
+            })
+            .catch(() => {
+                if (mounted) setChatbotEnabled(false);
+            });
+        return () => {
+            mounted = false;
+        };
+    }, [isCustomerOrGuest]);
+
+    useEffect(() => {
+        try {
+            sessionStorage.setItem(CHAT_HIDDEN_KEY, String(isWidgetHidden));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [isWidgetHidden]);
 
     useEffect(() => {
         try {
@@ -64,7 +104,7 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
     }, [messages]);
 
     useEffect(() => {
-        if (!isOpen || !isCustomerOrGuest) return;
+        if (!isOpen || !isCustomerOrGuest || !chatbotEnabled) return;
         let active = true;
         void getChatbotSuggestionsApi()
             .then((res) => {
@@ -76,7 +116,7 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
         return () => {
             active = false;
         };
-    }, [isOpen, isCustomerOrGuest]);
+    }, [isOpen, isCustomerOrGuest, chatbotEnabled]);
 
     useEffect(() => {
         if (isOpen) {
@@ -84,7 +124,7 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
         }
     }, [messages, isOpen, isSending]);
 
-    if (!isCustomerOrGuest) {
+    if (!isCustomerOrGuest || !chatbotEnabled) {
         return null;
     }
 
@@ -150,6 +190,31 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
         setMessages([{ ...WELCOME_MESSAGE, createdAt: new Date().toISOString() }]);
         setExpandedSourcesId(null);
     };
+
+    const handleHideToSide = (): void => {
+        setIsOpen(false);
+        setIsWidgetHidden(true);
+    };
+
+    const handleShowFromSide = (): void => {
+        setIsWidgetHidden(false);
+        setIsOpen(true);
+    };
+
+    if (isWidgetHidden) {
+        return (
+            <Tooltip title="Show Restro Assistant" placement="left">
+                <button
+                    type="button"
+                    onClick={handleShowFromSide}
+                    aria-label="Show Restro Assistant"
+                    className="fixed bottom-6 right-0 z-50 inline-flex items-center justify-center pl-2 pr-1.5 py-2.5 rounded-l-full bg-slate-900/95 hover:bg-slate-800 text-amber-400 border border-r-0 border-amber-400/50 shadow-xl transition-all hover:pr-2 cursor-pointer"
+                >
+                    <ChevronLeftIcon fontSize="small" />
+                </button>
+            </Tooltip>
+        );
+    }
 
     return (
         <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
@@ -336,19 +401,32 @@ const CustomerChatbotWidget: React.FC<CustomerChatbotWidgetProps> = ({ currentUs
                 </section>
             )}
 
-            {/* Floating Launcher */}
-            <button
-                type="button"
-                onClick={() => setIsOpen((prev) => !prev)}
-                aria-label={isOpen ? 'Close Restro Assistant' : 'Open Restro Assistant'}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white shadow-xl border border-amber-400/40 transition-transform hover:scale-105"
-            >
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
-                <SmartToyOutlinedIcon fontSize="small" className="text-amber-400" />
-                <span className="text-xs sm:text-sm font-bold">
-                    {isOpen ? 'Hide Assistant' : 'Ask Assistant'}
-                </span>
-            </button>
+            {/* Floating Launcher + Close/Hide Control */}
+            <div className="inline-flex items-center gap-1.5">
+                <button
+                    type="button"
+                    onClick={() => setIsOpen((prev) => !prev)}
+                    aria-label={isOpen ? 'Close Restro Assistant' : 'Open Restro Assistant'}
+                    className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white shadow-xl border border-amber-400/40 transition-transform hover:scale-105 cursor-pointer"
+                >
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
+                    <SmartToyOutlinedIcon fontSize="small" className="text-amber-400" />
+                    <span className="text-xs sm:text-sm font-bold">
+                        {isOpen ? 'Hide Assistant' : 'Ask Assistant'}
+                    </span>
+                </button>
+
+                <Tooltip title="Hide to right edge">
+                    <button
+                        type="button"
+                        onClick={handleHideToSide}
+                        aria-label="Hide assistant to right side"
+                        className="h-9 w-9 rounded-full bg-slate-900/95 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/90 shadow-lg flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                        <CloseIcon sx={{ fontSize: 16 }} />
+                    </button>
+                </Tooltip>
+            </div>
         </div>
     );
 };

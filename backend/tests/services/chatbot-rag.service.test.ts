@@ -57,8 +57,16 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
                 vectorSize: 3072,
             }),
         };
-        const service = new ChatbotService(knowledgeBaseRepository as never, ragPipeline as never);
-        return { service, knowledgeBaseRepository, ragPipeline };
+        const featureSettingsService = {
+            getPlatformFeatures: jest.fn().mockResolvedValue({ chatbotEnabled: true }),
+        };
+        const service = new ChatbotService(
+            knowledgeBaseRepository as never,
+            ragPipeline as never,
+            undefined,
+            featureSettingsService as never,
+        );
+        return { service, knowledgeBaseRepository, ragPipeline, featureSettingsService };
     };
 
     test('keeps KNOWLEDGE_BASE permissions strictly superAdmin-only by default', () => {
@@ -66,6 +74,28 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         expect(DEFAULT_ROLE_PERMISSIONS[UserRole.SUPER_ADMIN]).toContain(PERMISSIONS.KNOWLEDGE_BASE_MANAGE);
         expect(DEFAULT_ROLE_PERMISSIONS[UserRole.ADMIN]).not.toContain(PERMISSIONS.KNOWLEDGE_BASE_READ);
         expect(DEFAULT_ROLE_PERMISSIONS[UserRole.ADMIN]).not.toContain(PERMISSIONS.KNOWLEDGE_BASE_MANAGE);
+    });
+
+    test('blocks customer/public chatbot requests when chatbotEnabled is false while allowing SuperAdmin test', async () => {
+        const { knowledgeBaseRepository, ragPipeline } = createServiceMocks();
+        const featureSettingsService = {
+            getPlatformFeatures: jest.fn().mockResolvedValue({ chatbotEnabled: false }),
+        };
+        const gatedService = new ChatbotService(
+            knowledgeBaseRepository as never,
+            ragPipeline as never,
+            undefined,
+            featureSettingsService as never,
+        );
+
+        await expect(gatedService.getSuggestedQuestions()).rejects.toThrow(BadRequestError);
+        await expect(gatedService.askQuestion({ message: 'How can I pay?' })).rejects.toThrow(/disabled/i);
+
+        const adminTestRes = await gatedService.askQuestion({
+            message: 'How can I pay?',
+            allowAdminBypass: true,
+        });
+        expect(adminTestRes.answer).toContain('Stripe');
     });
 
     test('RagPipelineHelper indexes chunks, toggles active, searches Qdrant, and invokes LLM', async () => {

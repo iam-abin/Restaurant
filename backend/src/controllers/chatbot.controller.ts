@@ -5,7 +5,7 @@ import { NotAuthorizedError, BadRequestError } from '../errors';
 import { parseKnowledgeFile } from '../helpers/knowledge-file-parser.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { ChatbotService } from '../services';
-import { IChatHistoryMessage, KnowledgeCategory, KnowledgeSourceType } from '../types';
+import { IChatHistoryMessage, KnowledgeCategory, KnowledgeSourceType, UserRole } from '../types';
 import { createSuccessResponse } from '../utils';
 
 @autoInjectable()
@@ -21,7 +21,11 @@ export class ChatbotController {
             message: string;
             history?: IChatHistoryMessage[];
         };
-        const result = await this.chatbotService.askQuestion({ message, history });
+        const result = await this.chatbotService.askQuestion({
+            message,
+            history,
+            allowAdminBypass: req.currentUser?.role === UserRole.SUPER_ADMIN,
+        });
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Answer generated successfully', result));
     };
 

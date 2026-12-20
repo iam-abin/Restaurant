@@ -49,6 +49,7 @@ const platformFeaturesSubSchema = new Schema<IPlatformFeatureSettings>(
         ratingsEnabled: { type: Boolean, required: true, default: true },
         blogsEnabled: { type: Boolean, required: true, default: true },
         supportTicketsEnabled: { type: Boolean, required: true, default: true },
+        chatbotEnabled: { type: Boolean, required: true, default: true },
     },
     { _id: false },
 );
@@ -85,6 +86,7 @@ const platformSettingsSchema = new Schema<IPlatformSettingsDocument>(
                 ratingsEnabled: true,
                 blogsEnabled: true,
                 supportTicketsEnabled: true,
+                chatbotEnabled: true,
             }),
         },
         landingShowcase: {

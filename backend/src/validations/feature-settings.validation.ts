@@ -25,6 +25,7 @@ export const updatePlatformFeatureSettingsSchema = updateBranchFeatureSettingsSc
     .extend({
         blogsEnabled: z.boolean({ error: 'blogsEnabled must be a boolean' }),
         supportTicketsEnabled: z.boolean({ error: 'supportTicketsEnabled must be a boolean' }),
+        chatbotEnabled: z.boolean({ error: 'chatbotEnabled must be a boolean' }),
     })
     .strict();
 

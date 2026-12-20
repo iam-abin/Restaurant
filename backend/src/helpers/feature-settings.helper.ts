@@ -32,6 +32,10 @@ export const normalizePlatformFeatures = (
         typeof raw?.supportTicketsEnabled === 'boolean'
             ? raw.supportTicketsEnabled
             : DEFAULT_PLATFORM_FEATURES.supportTicketsEnabled,
+    chatbotEnabled:
+        typeof raw?.chatbotEnabled === 'boolean'
+            ? raw.chatbotEnabled
+            : DEFAULT_PLATFORM_FEATURES.chatbotEnabled,
 });
 
 export const pickBranchFeatures = (features: IPlatformFeatureSettings): IBranchFeatureSettings => ({
