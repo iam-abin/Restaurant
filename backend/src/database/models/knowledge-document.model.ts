@@ -6,6 +6,7 @@ import {
     KnowledgeSourceType,
 } from '../../types';
 import { omitDocFields } from '../../utils';
+import { KB_CONTENT_MAX_LENGTH, KB_TITLE_MAX_LENGTH } from '../../validations/validation-limits';
 
 export interface IKnowledgeDocumentDoc
     extends Document,
@@ -23,7 +24,7 @@ const knowledgeDocumentSchema = new Schema<IKnowledgeDocumentDoc>(
             type: String,
             required: true,
             trim: true,
-            maxlength: 160,
+            maxlength: KB_TITLE_MAX_LENGTH,
         },
         category: {
             type: String,
@@ -49,7 +50,7 @@ const knowledgeDocumentSchema = new Schema<IKnowledgeDocumentDoc>(
             type: String,
             required: true,
             trim: true,
-            maxlength: 200000,
+            maxlength: KB_CONTENT_MAX_LENGTH,
         },
         tags: {
             type: [{ type: String, trim: true, lowercase: true }],

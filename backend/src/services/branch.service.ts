@@ -16,7 +16,8 @@ import {
     RoleRepository,
 } from '../database/repositories';
 import { ICompanyUserDocument } from '../database/models';
-import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 import { SessionService } from './session.service';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { S3Helper } from '../helpers/s3.helper';

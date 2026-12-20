@@ -12,6 +12,15 @@ import {
     permissionNameSchema,
     trimmedString,
 } from './common.validation';
+import {
+    MAX_NAME_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_ROLE_NAME_LENGTH,
+    MAX_SEARCH_LENGTH,
+    MIN_NAME_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    MIN_ROLE_NAME_LENGTH,
+} from './validation-limits';
 
 const ASSIGNABLE_COMPANY_ROLES = COMPANY_USER_ROLES.filter((role) => role !== UserRole.SUPER_ADMIN) as [
     string,
@@ -20,14 +29,14 @@ const ASSIGNABLE_COMPANY_ROLES = COMPANY_USER_ROLES.filter((role) => role !== Us
 
 export const rolePermissionSchema = z
     .object({
-        roleName: trimmedString('roleName', 1, 60),
+        roleName: trimmedString('roleName', MIN_ROLE_NAME_LENGTH, MAX_ROLE_NAME_LENGTH),
         permissionName: permissionNameSchema,
     })
     .strict();
 
 export const resetRolePermissionsSchema = z
     .object({
-        roleName: trimmedString('roleName', 1, 60),
+        roleName: trimmedString('roleName', MIN_ROLE_NAME_LENGTH, MAX_ROLE_NAME_LENGTH),
     })
     .strict();
 
@@ -46,9 +55,9 @@ export const removeUserPermissionSchema = z
 
 export const createCompanyUserSchema = z
     .object({
-        name: trimmedString('Name', 1, 50),
+        name: trimmedString('Name', MIN_NAME_LENGTH, MAX_NAME_LENGTH),
         email: emailSchema('Email'),
-        password: passwordSchema(4, 50, 'Password'),
+        password: passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'Password'),
         phone: optionalPhone10DigitSchema,
         role: enumSchema(ASSIGNABLE_COMPANY_ROLES, 'Role is required', 'Invalid company user role'),
         branchId: optionalMongoIdSchema('branchId'),
@@ -57,20 +66,20 @@ export const createCompanyUserSchema = z
 
 export const updateCompanyUserPasswordSchema = z
     .object({
-        password: passwordSchema(4, 50, 'New password'),
+        password: passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'New password'),
     })
     .strict();
 
 export const rbacUsersQuerySchema = z
     .object({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         role: emptyToUndefined(z.enum(Object.values(UserRole) as [string, ...string[]]).optional()),
     })
     .strict();
 
 export const getCompanyUsersQuerySchema = paginationQuerySchema
     .extend({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         role: emptyToUndefined(z.enum(Object.values(UserRole) as [string, ...string[]]).optional()),
         branchId: optionalMongoIdSchema('branchId'),
     })

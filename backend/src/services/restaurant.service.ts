@@ -19,7 +19,8 @@ import {
     RestaurantRepository,
 } from '../database/repositories';
 import { IAddressDocument, IRestaurantDocument } from '../database/models';
-import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { S3Helper } from '../helpers/s3.helper';
 import { NotFoundError } from '../errors';

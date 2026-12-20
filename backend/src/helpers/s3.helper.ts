@@ -10,39 +10,20 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { singleton } from 'tsyringe';
 import { appConfig } from '../config/app-config';
+import {
+    ALLOWED_IMAGE_EXTENSIONS,
+    ALLOWED_IMAGE_MIMES,
+    KNOWLEDGE_DOC_FOLDERS,
+    KNOWN_S3_KEY_PREFIXES,
+    MAX_S3_DOCUMENT_SIZE_BYTES,
+    MAX_S3_IMAGE_SIZE_BYTES,
+    S3_IMAGE_CATEGORIES,
+    S3UploadCategory,
+} from '../constants';
 import { BadRequestError } from '../errors';
 import { winstonLogError } from '../utils';
 
-export const S3_UPLOAD_CATEGORIES = [
-    'menus',
-    'restaurants',
-    'profiles',
-    'blogs',
-    'banners',
-    'knowledge_base',
-] as const;
-
-export type S3UploadCategory = (typeof S3_UPLOAD_CATEGORIES)[number];
-
-const IMAGE_CATEGORIES = new Set<S3UploadCategory>(['menus', 'restaurants', 'profiles', 'blogs', 'banners']);
-
-export const MAX_S3_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-export const MAX_S3_DOCUMENT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-
-const ALLOWED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
-
-const KNOWLEDGE_DOC_FOLDERS: Record<string, string> = {
-    '.pdf': 'documents/pdf',
-    '.doc': 'documents/word',
-    '.docx': 'documents/word',
-    '.csv': 'documents/csv',
-    '.txt': 'documents/text',
-    '.md': 'documents/text',
-    '.markdown': 'documents/text',
-};
-
-const KNOWN_KEY_PREFIXES = ['images/', 'documents/'];
+export type { S3UploadCategory };
 
 export interface PresignedUploadResult {
     uploadUrl: string;
@@ -109,7 +90,7 @@ export class S3Helper {
         if (!Number.isInteger(fileSize) || fileSize <= 0) {
             throw new BadRequestError('File cannot be empty');
         }
-        const maxBytes = IMAGE_CATEGORIES.has(category)
+        const maxBytes = S3_IMAGE_CATEGORIES.has(category)
             ? MAX_S3_IMAGE_SIZE_BYTES
             : MAX_S3_DOCUMENT_SIZE_BYTES;
         if (fileSize > maxBytes) {
@@ -122,7 +103,7 @@ export class S3Helper {
         const ext = path.extname(fileName).toLowerCase();
         const normalizedMime = contentType.trim().toLowerCase();
 
-        if (IMAGE_CATEGORIES.has(category)) {
+        if (S3_IMAGE_CATEGORIES.has(category)) {
             if (!ALLOWED_IMAGE_EXTENSIONS.has(ext) || !ALLOWED_IMAGE_MIMES.has(normalizedMime)) {
                 throw new BadRequestError(
                     `Unsupported image format for ${category}. Allowed: jpg, jpeg, png, webp`,
@@ -162,7 +143,7 @@ export class S3Helper {
         const trimmed = urlOrKey.trim();
         if (!trimmed) return null;
 
-        if (KNOWN_KEY_PREFIXES.some((prefix) => trimmed.startsWith(prefix))) {
+        if (KNOWN_S3_KEY_PREFIXES.some((prefix) => trimmed.startsWith(prefix))) {
             return trimmed;
         }
 

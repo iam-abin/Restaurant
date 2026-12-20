@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+    MAX_LANDING_BANNER_IMAGES,
+    MAX_LANDING_SPOTLIGHT_DISHES,
+    MONGO_OBJECT_ID_REGEX,
+} from './validation-limits';
 
 const paymentMethodFlagsSchema = z
     .object({
@@ -44,7 +49,11 @@ const bannerSlotSchema = z.discriminatedUnion('kind', [
     z
         .object({
             kind: z.literal('new'),
-            fileIndex: z.number().int().min(0).max(3),
+            fileIndex: z
+                .number()
+                .int()
+                .min(0)
+                .max(MAX_LANDING_BANNER_IMAGES - 1),
         })
         .strict(),
 ]);
@@ -53,13 +62,22 @@ export const updateLandingShowcaseSchema = z
     .object({
         bannerSlots: z.preprocess(
             parseJsonIfString,
-            z.array(bannerSlotSchema).max(4, 'Maximum 4 banner images are allowed').default([]),
+            z
+                .array(bannerSlotSchema)
+                .max(
+                    MAX_LANDING_BANNER_IMAGES,
+                    `Maximum ${MAX_LANDING_BANNER_IMAGES} banner images are allowed`,
+                )
+                .default([]),
         ),
         spotlightProductIds: z.preprocess(
             parseJsonIfString,
             z
-                .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid spotlight dish ID'))
-                .max(3, 'Maximum 3 spotlight dishes can be selected')
+                .array(z.string().regex(MONGO_OBJECT_ID_REGEX, 'Invalid spotlight dish ID'))
+                .max(
+                    MAX_LANDING_SPOTLIGHT_DISHES,
+                    `Maximum ${MAX_LANDING_SPOTLIGHT_DISHES} spotlight dishes can be selected`,
+                )
                 .default([]),
         ),
     })

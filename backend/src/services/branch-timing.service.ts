@@ -2,11 +2,8 @@ import { autoInjectable } from 'tsyringe';
 import { IBranchTimingInfo, IDayTiming, UserRole } from '../types';
 import { PlatformTimingRepository, RestaurantRepository } from '../database/repositories';
 import { ForbiddenError, NotFoundError } from '../errors';
-import {
-    DEFAULT_WEEKLY_TIMING,
-    normalizeWeeklyTiming,
-    resolveBranchTimingInfo,
-} from '../helpers/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { normalizeWeeklyTiming, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 
 export interface ITimingActor {
     userId: string;

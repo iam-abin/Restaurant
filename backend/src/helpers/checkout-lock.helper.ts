@@ -1,20 +1,15 @@
 import { randomUUID } from 'crypto';
 import Redis from 'ioredis';
 import { isRedisReady, redisClient } from '../config/redis';
-import { REDIS_CHECKOUT_LOCK_PREFIX } from '../constants';
+import {
+    CHECKOUT_LOCK_RETRY_DELAY_MS,
+    CHECKOUT_LOCK_TTL_MS,
+    CHECKOUT_LOCK_WAIT_TIMEOUT_MS,
+    REDIS_CHECKOUT_LOCK_PREFIX,
+    RELEASE_LOCK_LUA_SCRIPT,
+} from '../constants';
 import { ConflictError } from '../errors';
 import { winstonLogError } from '../utils';
-
-const DEFAULT_LOCK_TTL_MS = 15000;
-const DEFAULT_WAIT_TIMEOUT_MS = 5000;
-const RETRY_DELAY_MS = 50;
-
-const RELEASE_LOCK_LUA_SCRIPT = `
-if redis.call('GET', KEYS[1]) == ARGV[1] then
-    return redis.call('DEL', KEYS[1])
-end
-return 0
-`;
 
 const inProcessLocks = new Map<string, Promise<void>>();
 
@@ -56,8 +51,8 @@ export const withCheckoutLock = async <T>(
     fn: () => Promise<T>,
     options: CheckoutLockOptions = {},
 ): Promise<T> => {
-    const ttlMs = options.ttlMs ?? DEFAULT_LOCK_TTL_MS;
-    const waitTimeoutMs = options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS;
+    const ttlMs = options.ttlMs ?? CHECKOUT_LOCK_TTL_MS;
+    const waitTimeoutMs = options.waitTimeoutMs ?? CHECKOUT_LOCK_WAIT_TIMEOUT_MS;
     const client = options.client ?? redisClient;
 
     return runWithInProcessMutex(lockKey, async () => {
@@ -77,7 +72,7 @@ export const withCheckoutLock = async <T>(
                     acquired = true;
                     break;
                 }
-                await sleep(RETRY_DELAY_MS);
+                await sleep(CHECKOUT_LOCK_RETRY_DELAY_MS);
             }
         } catch (error: unknown) {
             winstonLogError(error instanceof Error ? error : new Error(String(error)));

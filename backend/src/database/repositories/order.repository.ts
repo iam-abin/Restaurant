@@ -1,13 +1,9 @@
 import mongoose, { ClientSession } from 'mongoose';
 import { singleton } from 'tsyringe';
+import { PAID_FULFILLABLE_ORDER_STATUSES, USER_VISIBLE_ORDER_STATUSES } from '../../constants';
 import { IOrder, IOrderStatusWithCounts, MinMaxYears, OrderStatus, RevenueByMonth } from '../../types';
 import { IOrderDocument, OrderModel } from '../models';
-import {
-    buildRestaurantOrdersPipeline,
-    buildUserOrdersPipeline,
-    PAID_FULFILLABLE_ORDER_STATUSES,
-    USER_VISIBLE_ORDER_STATUSES,
-} from './order-aggregation.helper';
+import { buildRestaurantOrdersPipeline, buildUserOrdersPipeline } from './order-aggregation.helper';
 
 @singleton()
 export class OrderRepository {

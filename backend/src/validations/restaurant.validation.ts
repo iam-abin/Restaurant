@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ISO_DATE_REGEX, STAFF_ROLES, TIME_24H_REGEX } from '../constants';
 import { DAYS_OF_WEEK } from '../types';
 import {
     coercedNumberInRange,
@@ -15,10 +16,26 @@ import {
     phone10DigitSchema,
     trimmedString,
 } from './common.validation';
-
-const STAFF_ROLES = ['branchAdmin', 'branchExecutive'] as const;
-const TIME_24H_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+import {
+    DAYS_IN_WEEK,
+    MAX_BRANCH_ADDRESS_LENGTH,
+    MAX_CITY_LENGTH,
+    MAX_COUNTRY_LENGTH,
+    MAX_DELIVERY_TIME_MINUTES,
+    MAX_HOLIDAY_REASON_LENGTH,
+    MAX_NAME_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_SEARCH_LENGTH,
+    MAX_SELECTED_CUISINES_LENGTH,
+    MAX_URL_LENGTH,
+    MIN_BRANCH_ADDRESS_LENGTH,
+    MIN_CITY_LENGTH,
+    MIN_COUNTRY_LENGTH,
+    MIN_DELIVERY_TIME_MINUTES,
+    MIN_HOLIDAY_REASON_LENGTH,
+    MIN_NAME_LENGTH,
+    MIN_PASSWORD_LENGTH,
+} from './validation-limits';
 
 const dayTimingSchema = z
     .object({
@@ -43,8 +60,8 @@ export const weeklyTimingBodySchema = z
     .object({
         weeklyTiming: z
             .array(dayTimingSchema, { error: 'weeklyTiming must be an array' })
-            .length(7, 'Timing must include all 7 days of the week')
-            .refine((items) => new Set(items.map((item) => item.day)).size === 7, {
+            .length(DAYS_IN_WEEK, `Timing must include all ${DAYS_IN_WEEK} days of the week`)
+            .refine((items) => new Set(items.map((item) => item.day)).size === DAYS_IN_WEEK, {
                 message: 'Each day of the week must appear exactly once',
             }),
     })
@@ -63,7 +80,7 @@ const validIsoDateSchema = z
 export const markBranchHolidaySchema = z
     .object({
         date: validIsoDateSchema,
-        reason: trimmedString('Holiday reason', 2, 200),
+        reason: trimmedString('Holiday reason', MIN_HOLIDAY_REASON_LENGTH, MAX_HOLIDAY_REASON_LENGTH),
     })
     .strict();
 
@@ -76,21 +93,26 @@ export const branchHolidayParamsSchema = z
 
 export const restaurantUpdateSchema = z
     .object({
-        name: trimmedString('Name', 1, 50),
-        city: trimmedString('City', 2, 60),
-        country: trimmedString('Country', 2, 60),
-        deliveryTime: coercedNumberInRange('Delivery time', 1, 300, true),
+        name: trimmedString('Name', MIN_NAME_LENGTH, MAX_NAME_LENGTH),
+        city: trimmedString('City', MIN_CITY_LENGTH, MAX_CITY_LENGTH),
+        country: trimmedString('Country', MIN_COUNTRY_LENGTH, MAX_COUNTRY_LENGTH),
+        deliveryTime: coercedNumberInRange(
+            'Delivery time',
+            MIN_DELIVERY_TIME_MINUTES,
+            MAX_DELIVERY_TIME_MINUTES,
+            true,
+        ),
         phone: phone10DigitSchema,
-        image: optionalTrimmedString('Image', 2048),
-        imageUrl: optionalTrimmedString('Image URL', 2048),
+        image: optionalTrimmedString('Image', MAX_URL_LENGTH),
+        imageUrl: optionalTrimmedString('Image URL', MAX_URL_LENGTH),
         clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict();
 
 export const searchFilterRestaurantSchema = paginationQuerySchema
     .extend({
-        searchText: optionalTrimmedString('Search text', 100),
-        selectedCuisines: optionalTrimmedString('Selected cuisines', 500),
+        searchText: optionalTrimmedString('Search text', MAX_SEARCH_LENGTH),
+        selectedCuisines: optionalTrimmedString('Selected cuisines', MAX_SELECTED_CUISINES_LENGTH),
         cuisinesList: z.preprocess(
             (val) => {
                 if (val === undefined || val === null || val === '') return undefined;
@@ -98,56 +120,70 @@ export const searchFilterRestaurantSchema = paginationQuerySchema
             },
             z.array(z.string().trim().min(1)).optional(),
         ),
-        searchQuery: optionalTrimmedString('Search query', 100),
+        searchQuery: optionalTrimmedString('Search query', MAX_SEARCH_LENGTH),
     })
     .strict();
 
 export const getBranchesQuerySchema = paginationQuerySchema
     .extend({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         status: emptyToUndefined(z.enum(['active', 'blocked']).optional()),
     })
     .strict();
 
 export const createBranchSchema = z
     .object({
-        name: trimmedString('Branch name', 1, 50),
-        address: trimmedString('Branch street address', 2, 150),
-        city: trimmedString('City', 2, 60),
-        country: trimmedString('Country', 2, 60),
-        deliveryTime: optionalCoercedNumberInRange('Delivery time', 1, 300, true),
+        name: trimmedString('Branch name', MIN_NAME_LENGTH, MAX_NAME_LENGTH),
+        address: trimmedString('Branch street address', MIN_BRANCH_ADDRESS_LENGTH, MAX_BRANCH_ADDRESS_LENGTH),
+        city: trimmedString('City', MIN_CITY_LENGTH, MAX_CITY_LENGTH),
+        country: trimmedString('Country', MIN_COUNTRY_LENGTH, MAX_COUNTRY_LENGTH),
+        deliveryTime: optionalCoercedNumberInRange(
+            'Delivery time',
+            MIN_DELIVERY_TIME_MINUTES,
+            MAX_DELIVERY_TIME_MINUTES,
+            true,
+        ),
         phone: optionalPhone10DigitSchema,
-        image: optionalTrimmedString('Image', 2048),
-        imageUrl: optionalTrimmedString('Image URL', 2048),
+        image: optionalTrimmedString('Image', MAX_URL_LENGTH),
+        imageUrl: optionalTrimmedString('Image URL', MAX_URL_LENGTH),
     })
     .strict();
 
 export const updateBranchSchema = z
     .object({
-        name: optionalTrimmedString('Branch name', 50, 1),
-        address: optionalTrimmedString('Branch street address', 150, 2),
-        city: optionalTrimmedString('City', 60, 2),
-        country: optionalTrimmedString('Country', 60, 2),
-        deliveryTime: optionalCoercedNumberInRange('Delivery time', 1, 300, true),
+        name: optionalTrimmedString('Branch name', MAX_NAME_LENGTH, MIN_NAME_LENGTH),
+        address: optionalTrimmedString(
+            'Branch street address',
+            MAX_BRANCH_ADDRESS_LENGTH,
+            MIN_BRANCH_ADDRESS_LENGTH,
+        ),
+        city: optionalTrimmedString('City', MAX_CITY_LENGTH, MIN_CITY_LENGTH),
+        country: optionalTrimmedString('Country', MAX_COUNTRY_LENGTH, MIN_COUNTRY_LENGTH),
+        deliveryTime: optionalCoercedNumberInRange(
+            'Delivery time',
+            MIN_DELIVERY_TIME_MINUTES,
+            MAX_DELIVERY_TIME_MINUTES,
+            true,
+        ),
         phone: optionalPhone10DigitSchema,
-        image: optionalTrimmedString('Image', 2048),
-        imageUrl: optionalTrimmedString('Image URL', 2048),
+        image: optionalTrimmedString('Image', MAX_URL_LENGTH),
+        imageUrl: optionalTrimmedString('Image URL', MAX_URL_LENGTH),
         clearImage: optionalBooleanFromInput('clearImage'),
     })
     .strict();
 
 export const getBranchStaffQuerySchema = paginationQuerySchema
     .extend({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         role: emptyToUndefined(z.enum(STAFF_ROLES).optional()),
     })
     .strict();
 
 export const createBranchStaffSchema = z
     .object({
-        name: trimmedString('Staff name', 1, 50),
+        name: trimmedString('Staff name', MIN_NAME_LENGTH, MAX_NAME_LENGTH),
         email: emailSchema('Email'),
-        password: passwordSchema(4, 50, 'Password'),
+        password: passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'Password'),
         phone: optionalPhone10DigitSchema,
         role: enumSchema(STAFF_ROLES, 'Role is required', 'Role must be branchAdmin or branchExecutive'),
     })
@@ -155,9 +191,11 @@ export const createBranchStaffSchema = z
 
 export const updateBranchStaffSchema = z
     .object({
-        name: optionalTrimmedString('Staff name', 50, 1),
+        name: optionalTrimmedString('Staff name', MAX_NAME_LENGTH, MIN_NAME_LENGTH),
         phone: optionalPhone10DigitSchema,
         role: emptyToUndefined(z.enum(STAFF_ROLES).optional()),
-        password: emptyToUndefined(passwordSchema(4, 50, 'New password').optional()),
+        password: emptyToUndefined(
+            passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'New password').optional(),
+        ),
     })
     .strict();

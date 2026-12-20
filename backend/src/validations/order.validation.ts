@@ -1,8 +1,24 @@
 import { z } from 'zod';
-import { OrderStatus } from '../types';
+import { ALLOWED_ORDER_STATUSES, EMAIL_PATTERN } from '../constants';
 import { enumSchema, mongoIdSchema } from './common.validation';
-
-const ALLOWED_ORDER_STATUSES = [OrderStatus.PREPARING, OrderStatus.DELIVERED] as const;
+import {
+    EMAIL_OR_PHONE_REGEX,
+    MAX_ORDER_CONTACT_LENGTH,
+    MAX_ORDER_CUSTOMER_NAME_LENGTH,
+    MAX_ORDER_ITEMS_COUNT,
+    MAX_ORDER_ITEM_QUANTITY,
+    MAX_ORDER_PHONE_LENGTH,
+    MAX_PHONE_DIGITS,
+    MAX_STRIPE_SESSION_ID_LENGTH,
+    MIN_ORDER_CONTACT_LENGTH,
+    MIN_ORDER_CUSTOMER_NAME_LENGTH,
+    MIN_ORDER_ITEMS_COUNT,
+    MIN_ORDER_ITEM_QUANTITY,
+    MIN_PHONE_DIGITS,
+    MIN_STRICT_ORDER_CONTACT_LENGTH,
+    MIN_STRIPE_SESSION_ID_LENGTH,
+    PHONE_INTERNATIONAL_REGEX,
+} from './validation-limits';
 
 export const checkoutOrderSchema = z
     .object({
@@ -37,21 +53,19 @@ export const stripeSessionParamsSchema = z
         sessionId: z
             .string({ error: 'Stripe session ID is required' })
             .trim()
-            .min(10, 'Invalid Stripe session ID')
-            .max(255, 'Invalid Stripe session ID')
+            .min(MIN_STRIPE_SESSION_ID_LENGTH, 'Invalid Stripe session ID')
+            .max(MAX_STRIPE_SESSION_ID_LENGTH, 'Invalid Stripe session ID')
             .refine((value) => value.startsWith('cs_'), 'Invalid Stripe session ID'),
     })
     .strict();
-
-const EMAIL_OR_PHONE_REGEX = /(^[^\s@]+@[^\s@]+\.[^\s@]+$)|(^[+\d][\d\s-]{6,18}$)/;
 
 export const pendingCashOrdersQuerySchema = z
     .object({
         contact: z
             .string({ error: 'Customer email ID or mobile number is required' })
             .trim()
-            .min(3, 'Enter customer email ID or mobile number')
-            .max(120, 'Contact value is too long'),
+            .min(MIN_ORDER_CONTACT_LENGTH, 'Enter customer email ID or mobile number')
+            .max(MAX_ORDER_CONTACT_LENGTH, 'Contact value is too long'),
     })
     .strict();
 
@@ -60,14 +74,14 @@ export const collectCashPaymentSchema = z
         customerContact: z
             .string({ error: 'Customer email ID or mobile number is required' })
             .trim()
-            .min(5, 'Enter a valid email ID or mobile number')
-            .max(120, 'Contact value is too long')
+            .min(MIN_STRICT_ORDER_CONTACT_LENGTH, 'Enter a valid email ID or mobile number')
+            .max(MAX_ORDER_CONTACT_LENGTH, 'Contact value is too long')
             .refine(
                 (val) => {
                     if (!EMAIL_OR_PHONE_REGEX.test(val)) return false;
                     if (val.includes('@')) return true;
                     const digits = val.replace(/\D/g, '');
-                    return digits.length >= 7 && digits.length <= 15;
+                    return digits.length >= MIN_PHONE_DIGITS && digits.length <= MAX_PHONE_DIGITS;
                 },
                 { message: 'Enter a valid email ID or 7-15 digit mobile phone number' },
             ),
@@ -78,7 +92,11 @@ const isValidOptionalPhone = (value?: string): boolean => {
     const trimmed = value?.trim() || '';
     if (!trimmed) return true;
     const digits = trimmed.replace(/\D/g, '');
-    return /^[+\d][\d\s-]{6,18}$/.test(trimmed) && digits.length >= 7 && digits.length <= 15;
+    return (
+        PHONE_INTERNATIONAL_REGEX.test(trimmed) &&
+        digits.length >= MIN_PHONE_DIGITS &&
+        digits.length <= MAX_PHONE_DIGITS
+    );
 };
 
 export const createCashOrderSchema = z
@@ -86,18 +104,21 @@ export const createCashOrderSchema = z
         customerName: z
             .string({ error: 'Customer name is required' })
             .trim()
-            .min(2, 'Customer name must be at least 2 characters')
-            .max(80, 'Customer name is too long'),
+            .min(
+                MIN_ORDER_CUSTOMER_NAME_LENGTH,
+                `Customer name must be at least ${MIN_ORDER_CUSTOMER_NAME_LENGTH} characters`,
+            )
+            .max(MAX_ORDER_CUSTOMER_NAME_LENGTH, 'Customer name is too long'),
         customerEmail: z
             .string()
             .trim()
-            .max(120, 'Email ID is too long')
-            .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Enter a valid email ID')
+            .max(MAX_ORDER_CONTACT_LENGTH, 'Email ID is too long')
+            .refine((val) => !val || EMAIL_PATTERN.test(val), 'Enter a valid email ID')
             .optional(),
         customerPhone: z
             .string()
             .trim()
-            .max(25, 'Mobile number is too long')
+            .max(MAX_ORDER_PHONE_LENGTH, 'Mobile number is too long')
             .refine(isValidOptionalPhone, 'Enter a valid 7-15 digit mobile phone number')
             .optional(),
         orderType: enumSchema(
@@ -113,13 +134,19 @@ export const createCashOrderSchema = z
                         quantity: z
                             .number({ error: 'Quantity must be a number' })
                             .int('Quantity must be a whole number')
-                            .min(1, 'Quantity must be at least 1')
-                            .max(50, 'Maximum 50 units per item'),
+                            .min(
+                                MIN_ORDER_ITEM_QUANTITY,
+                                `Quantity must be at least ${MIN_ORDER_ITEM_QUANTITY}`,
+                            )
+                            .max(
+                                MAX_ORDER_ITEM_QUANTITY,
+                                `Maximum ${MAX_ORDER_ITEM_QUANTITY} units per item`,
+                            ),
                     })
                     .strict(),
             )
-            .min(1, 'Select at least one menu item')
-            .max(40, 'Too many items in one order'),
+            .min(MIN_ORDER_ITEMS_COUNT, 'Select at least one menu item')
+            .max(MAX_ORDER_ITEMS_COUNT, 'Too many items in one order'),
     })
     .strict()
     .refine((data) => Boolean(data.customerEmail?.trim() || data.customerPhone?.trim()), {

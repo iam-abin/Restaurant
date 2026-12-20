@@ -1,6 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 import { omitDocFields } from '../../utils';
 import { IRating } from '../../types';
+import { MAX_RATING_VALUE, MIN_RATING_VALUE } from '../../validations/validation-limits';
 
 export interface IRatingDocument extends Document, Omit<IRating, 'userId' | 'restaurantId'> {
     restaurantId: Types.ObjectId;
@@ -22,8 +23,8 @@ const ratingSchema = new Schema<IRatingDocument>(
         rating: {
             type: Number,
             required: true,
-            min: [1, 'Rating cannot be less than 1'],
-            max: [5, 'Rating cannot be more than 5'],
+            min: [MIN_RATING_VALUE, `Rating cannot be less than ${MIN_RATING_VALUE}`],
+            max: [MAX_RATING_VALUE, `Rating cannot be more than ${MAX_RATING_VALUE}`],
         },
     },
     {

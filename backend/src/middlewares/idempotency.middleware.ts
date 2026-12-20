@@ -2,40 +2,22 @@ import { createHash, randomUUID } from 'crypto';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import Redis from 'ioredis';
 import { isRedisReady, redisClient } from '../config/redis';
-import { REDIS_IDEMPOTENCY_PREFIX } from '../constants';
+import {
+    IDEMPOTENCY_ACQUIRE_LUA_SCRIPT,
+    IDEMPOTENCY_COMPARE_AND_DEL_LUA_SCRIPT,
+    IDEMPOTENCY_COMPARE_AND_SET_LUA_SCRIPT,
+    IDEMPOTENCY_KEY_HEADER,
+    IDEMPOTENCY_KEY_PATTERN,
+    IDEMPOTENCY_LOCK_TTL_SECONDS,
+    IDEMPOTENCY_MAX_MEMORY_ENTRIES,
+    IDEMPOTENCY_REPLAYED_HEADER,
+    IDEMPOTENCY_RESPONSE_TTL_SECONDS,
+    REDIS_IDEMPOTENCY_PREFIX,
+} from '../constants';
 import { BadRequestError, ConflictError } from '../errors';
 import { winstonLogError } from '../utils';
 
-export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
-export const IDEMPOTENCY_REPLAYED_HEADER = 'Idempotency-Replayed';
-const IDEMPOTENCY_KEY_PATTERN = /^[a-zA-Z0-9_-]{8,128}$/;
-const DEFAULT_LOCK_TTL_SECONDS = 60;
-const DEFAULT_RESPONSE_TTL_SECONDS = 24 * 60 * 60;
-const MAX_MEMORY_ENTRIES = 5000;
-
-const ACQUIRE_LUA_SCRIPT = `
-local existing = redis.call('GET', KEYS[1])
-if existing then
-    return { 0, existing }
-end
-redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
-return { 1, '' }
-`;
-
-const COMPARE_AND_SET_LUA_SCRIPT = `
-if redis.call('GET', KEYS[1]) == ARGV[1] then
-    redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
-    return 1
-end
-return 0
-`;
-
-const COMPARE_AND_DEL_LUA_SCRIPT = `
-if redis.call('GET', KEYS[1]) == ARGV[1] then
-    return redis.call('DEL', KEYS[1])
-end
-return 0
-`;
+export { IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_REPLAYED_HEADER };
 
 export interface StoredIdempotencyRecord {
     status: 'in_progress' | 'completed';
@@ -98,7 +80,7 @@ export class IdempotencyStore {
     }
 
     private pruneExpiredMemoryEntries(): void {
-        if (this.memoryStore.size < MAX_MEMORY_ENTRIES) return;
+        if (this.memoryStore.size < IDEMPOTENCY_MAX_MEMORY_ENTRIES) return;
         const now = Date.now();
         for (const [k, entry] of this.memoryStore.entries()) {
             if (entry.expiresAt <= now) {
@@ -147,7 +129,7 @@ export class IdempotencyStore {
 
         try {
             const result = (await this.client.eval(
-                ACQUIRE_LUA_SCRIPT,
+                IDEMPOTENCY_ACQUIRE_LUA_SCRIPT,
                 1,
                 prefixedKey,
                 rawRecord,
@@ -194,7 +176,7 @@ export class IdempotencyStore {
 
         try {
             await this.client.eval(
-                COMPARE_AND_SET_LUA_SCRIPT,
+                IDEMPOTENCY_COMPARE_AND_SET_LUA_SCRIPT,
                 1,
                 prefixedKey,
                 expectedRawRecord,
@@ -216,7 +198,7 @@ export class IdempotencyStore {
         if (!this.shouldUseRedis()) return;
 
         try {
-            await this.client.eval(COMPARE_AND_DEL_LUA_SCRIPT, 1, prefixedKey, expectedRawRecord);
+            await this.client.eval(IDEMPOTENCY_COMPARE_AND_DEL_LUA_SCRIPT, 1, prefixedKey, expectedRawRecord);
         } catch (error: unknown) {
             winstonLogError(error instanceof Error ? error : new Error(String(error)));
         }
@@ -235,8 +217,8 @@ const buildStorageKey = (req: Request, rawKey: string): string => {
  * - Replays stored 2xx JSON responses for retried requests and releases locks on error responses.
  */
 export const idempotencyMiddleware = (options: IdempotencyOptions = {}): RequestHandler => {
-    const lockTtlSeconds = options.lockTtlSeconds ?? DEFAULT_LOCK_TTL_SECONDS;
-    const responseTtlSeconds = options.responseTtlSeconds ?? DEFAULT_RESPONSE_TTL_SECONDS;
+    const lockTtlSeconds = options.lockTtlSeconds ?? IDEMPOTENCY_LOCK_TTL_SECONDS;
+    const responseTtlSeconds = options.responseTtlSeconds ?? IDEMPOTENCY_RESPONSE_TTL_SECONDS;
     const store =
         options.store ??
         new IdempotencyStore(options.client ?? redisClient, options.prefix ?? `${REDIS_IDEMPOTENCY_PREFIX}:`);

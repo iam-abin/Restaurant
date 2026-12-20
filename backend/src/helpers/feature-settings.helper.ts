@@ -1,18 +1,7 @@
+import { DEFAULT_PLATFORM_FEATURES } from '../constants';
 import { IBranchFeatureSettings, IPlatformFeatureSettings, PaymentMethodType } from '../types';
 import { IRestaurantDocument } from '../database/models';
 import { BadRequestError } from '../errors';
-
-export const DEFAULT_PLATFORM_FEATURES: IPlatformFeatureSettings = {
-    checkoutEnabled: true,
-    cartEnabled: true,
-    paymentMethods: {
-        stripe: true,
-        cod: true,
-    },
-    ratingsEnabled: true,
-    blogsEnabled: true,
-    supportTicketsEnabled: true,
-};
 
 export const normalizePlatformFeatures = (
     raw?: Partial<IPlatformFeatureSettings> | null,

@@ -1,9 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+import { EVENT_LOG_RETENTION_SECONDS } from '../../constants';
 import { COMPANY_USER_ROLES, ICompanyEventLog } from '../../types';
 import { omitDocFields } from '../../utils';
-
-export const EVENT_LOG_RETENTION_DAYS = 7;
-export const EVENT_LOG_RETENTION_SECONDS = EVENT_LOG_RETENTION_DAYS * 24 * 60 * 60;
 
 export interface IEventLogDocument extends Document, Omit<ICompanyEventLog, '_id' | 'userId' | 'branchId'> {
     _id: Types.ObjectId;

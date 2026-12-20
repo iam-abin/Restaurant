@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { BadRequestError } from '../../src/errors';
-import { MAX_S3_DOCUMENT_SIZE_BYTES, MAX_S3_IMAGE_SIZE_BYTES, S3Helper } from '../../src/helpers/s3.helper';
+import { MAX_S3_DOCUMENT_SIZE_BYTES, MAX_S3_IMAGE_SIZE_BYTES } from '../../src/constants';
+import { S3Helper } from '../../src/helpers/s3.helper';
 
 jest.mock('../../src/config/app-config', () => ({
     appConfig: {

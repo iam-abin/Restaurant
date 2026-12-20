@@ -1,24 +1,26 @@
 import { Request, Response } from 'express';
 import { autoInjectable } from 'tsyringe';
-import { HTTP_STATUS_CODE } from '../constants';
+import {
+    ADMIN_ROLES,
+    HTTP_STATUS_CODE,
+    S3_ADMIN_CATEGORIES,
+    S3_SUPER_ADMIN_CATEGORIES,
+    S3UploadCategory,
+} from '../constants';
 import { ForbiddenError, NotAuthorizedError } from '../errors';
-import { S3Helper, S3UploadCategory } from '../helpers/s3.helper';
+import { S3Helper } from '../helpers/s3.helper';
 import { UserRole } from '../types';
 import { createSuccessResponse } from '../utils';
-
-const ADMIN_CATEGORIES = new Set<S3UploadCategory>(['menus', 'restaurants']);
-const SUPER_ADMIN_CATEGORIES = new Set<S3UploadCategory>(['blogs', 'banners', 'knowledge_base']);
-const ADMIN_ROLES = new Set<UserRole>([UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.BRANCH_ADMIN]);
 
 @autoInjectable()
 export class StorageController {
     constructor(private readonly s3Helper: S3Helper) {}
 
     private assertCategoryAccess = (role: UserRole, category: S3UploadCategory): void => {
-        if (SUPER_ADMIN_CATEGORIES.has(category) && role !== UserRole.SUPER_ADMIN) {
+        if (S3_SUPER_ADMIN_CATEGORIES.has(category) && role !== UserRole.SUPER_ADMIN) {
             throw new ForbiddenError(`Only Super Admin can manage ${category} files`);
         }
-        if (ADMIN_CATEGORIES.has(category) && !ADMIN_ROLES.has(role)) {
+        if (S3_ADMIN_CATEGORIES.has(category) && !ADMIN_ROLES.has(role)) {
             throw new ForbiddenError(`Insufficient role permissions for ${category} uploads`);
         }
     };

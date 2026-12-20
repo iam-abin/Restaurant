@@ -1,11 +1,11 @@
 import { autoInjectable } from 'tsyringe';
 import { appConfig } from '../config/app-config';
+import { CHATBOT_DEFAULT_SUGGESTIONS, STARTER_KNOWLEDGE_DOCUMENTS } from '../constants';
 import { KnowledgeBaseRepository } from '../database/repositories';
 import { BadRequestError, NotFoundError } from '../errors';
 import {
     buildCatalogBranchSyncDocument,
     buildCatalogMenuSyncDocument,
-    STARTER_KNOWLEDGE_DOCUMENTS,
 } from '../helpers/knowledge-seed.helper';
 import { RagPipelineHelper } from '../helpers/rag-pipeline.helper';
 import { S3Helper } from '../helpers/s3.helper';
@@ -17,14 +17,6 @@ import {
     KnowledgeSourceType,
 } from '../types';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
-
-const DEFAULT_SUGGESTIONS = [
-    'What payment methods are accepted?',
-    'What is the difference between Take-Home and Dine-In?',
-    'Why is checkout unavailable for a branch or menu item?',
-    'How do I track my order or download an invoice?',
-    'How can I raise a support ticket?',
-];
 
 @autoInjectable()
 export class ChatbotService {
@@ -83,7 +75,7 @@ export class ChatbotService {
 
     public getSuggestedQuestions = async (): Promise<string[]> => {
         const titles = await this.knowledgeBaseRepository.findSuggestedActiveTitles(5);
-        if (titles.length === 0) return DEFAULT_SUGGESTIONS;
+        if (titles.length === 0) return CHATBOT_DEFAULT_SUGGESTIONS;
         return titles.map((title) => `Tell me about ${title}`);
     };
 

@@ -8,8 +8,8 @@ import {
 import { PlatformSettingsRepository, RestaurantRepository } from '../database/repositories';
 import { IRestaurantDocument } from '../database/models';
 import { ForbiddenError, NotFoundError } from '../errors';
+import { DEFAULT_PLATFORM_FEATURES } from '../constants';
 import {
-    DEFAULT_PLATFORM_FEATURES,
     normalizeBranchFeatures,
     normalizePlatformFeatures,
     pickBranchFeatures,

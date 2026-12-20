@@ -4,7 +4,7 @@ import { omitDocFields } from '../../utils';
 import { IMenuDocument } from './menu.model';
 import { IUserDocument } from './user.model';
 import { IRestaurantDocument } from './restaurant.model';
-import { CART_MAX_QUANTITY, CART_MIN_QUANTITY } from '../../constants';
+import { CART_MAX_QUANTITY, CART_MIN_QUANTITY } from '../../validations/validation-limits';
 
 export interface ICartDocument extends Document, Omit<ICart, 'userId' | 'itemId' | 'restaurantId'> {
     _id: Types.ObjectId;

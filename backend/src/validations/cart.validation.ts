@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { coercedNumberInRange, mongoIdSchema } from './common.validation';
-
-const CART_MIN_QUANTITY = 1;
-const CART_MAX_QUANTITY = 10;
+import { CART_MAX_QUANTITY, CART_MIN_QUANTITY } from './validation-limits';
 
 export const addToCartSchema = z
     .object({

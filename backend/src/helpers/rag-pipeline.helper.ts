@@ -8,15 +8,17 @@ import { QdrantVectorStore } from '@langchain/qdrant';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { singleton } from 'tsyringe';
 import { appConfig } from '../config/app-config';
+import {
+    RAG_ACTIVE_DOCS_FILTER,
+    RAG_CHUNK_OVERLAP,
+    RAG_CHUNK_SIZE,
+    RAG_DEFAULT_GEMINI_MODEL,
+    RAG_EMBEDDING_MODEL,
+    RAG_MIN_SIMILARITY_SCORE,
+} from '../constants';
 import { BadRequestError } from '../errors';
 import { IChatHistoryMessage, IQdrantStatusSummary, IRagSourceCitation, KnowledgeCategory } from '../types';
 import { formatErrorReason } from '../utils';
-
-const EMBEDDING_MODEL = 'gemini-embedding-001';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
-const CHUNK_SIZE = 600;
-const CHUNK_OVERLAP = 100;
-const MIN_SIMILARITY_SCORE = 0.25;
 
 export interface RagIndexDocumentInput {
     documentId: string;
@@ -60,10 +62,6 @@ const DOCUMENT_FILTER = (documentId: string) => ({
     must: [{ key: 'metadata.documentId', match: { value: documentId } }],
 });
 
-const ACTIVE_DOCS_FILTER = {
-    must: [{ key: 'metadata.isActive', match: { value: true } }],
-};
-
 @singleton()
 export class RagPipelineHelper {
     private client: QdrantClient | null = null;
@@ -94,7 +92,7 @@ export class RagPipelineHelper {
     };
 
     private getModelName = (): string => {
-        return appConfig.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+        return appConfig.GEMINI_MODEL?.trim() || RAG_DEFAULT_GEMINI_MODEL;
     };
 
     private getBaseUrl = (): string => {
@@ -127,7 +125,7 @@ export class RagPipelineHelper {
         if (this.depsOverride?.embeddings) return this.depsOverride.embeddings;
         return new GoogleGenerativeAIEmbeddings({
             apiKey: this.getApiKey(),
-            model: EMBEDDING_MODEL,
+            model: RAG_EMBEDDING_MODEL,
         });
     };
 
@@ -152,7 +150,7 @@ export class RagPipelineHelper {
             const target =
                 service === 'Qdrant'
                     ? `url=${this.getBaseUrl()}, collection=${this.getCollectionName()}`
-                    : `model=${action.includes('embed') ? EMBEDDING_MODEL : this.getModelName()}`;
+                    : `model=${action.includes('embed') ? RAG_EMBEDDING_MODEL : this.getModelName()}`;
             const detail = formatErrorReason(error);
             const hint =
                 service === 'Qdrant' && detail.includes('ECONNREFUSED')
@@ -216,8 +214,8 @@ export class RagPipelineHelper {
 
         // Step 1: Split long text into overlapping chunks so context isn't cut mid-sentence.
         const splitter = new RecursiveCharacterTextSplitter({
-            chunkSize: CHUNK_SIZE,
-            chunkOverlap: CHUNK_OVERLAP,
+            chunkSize: RAG_CHUNK_SIZE,
+            chunkOverlap: RAG_CHUNK_OVERLAP,
         });
         const chunks = await splitter.splitText(input.content.trim());
 
@@ -362,12 +360,12 @@ export class RagPipelineHelper {
         const rawResults = await this.runWithContext('Qdrant', 'similaritySearch', async () => {
             const { exists } = await this.getQdrantClient().collectionExists(this.getCollectionName());
             return exists
-                ? await vectorStore.similaritySearchWithScore(params.query, 4, ACTIVE_DOCS_FILTER)
+                ? await vectorStore.similaritySearchWithScore(params.query, 4, RAG_ACTIVE_DOCS_FILTER)
                 : [];
         });
 
         // Step 2: Keep only chunks above our minimum similarity score.
-        const results = rawResults.filter(([, score]) => score >= MIN_SIMILARITY_SCORE);
+        const results = rawResults.filter(([, score]) => score >= RAG_MIN_SIMILARITY_SCORE);
 
         // If nothing relevant matched, return a polite message instead of guessing.
         if (results.length === 0) {

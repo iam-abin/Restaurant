@@ -25,10 +25,7 @@ import {
 } from '../types';
 import { NotAuthorizedError } from '../errors';
 import { appConfig } from '../config/app-config';
-import { HTTP_STATUS_CODE } from '../constants';
-
-const DEVICE_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
-const REFRESH_TOKEN_COOKIE_PATH = `${appConfig.API_PREFIX}/auth/refresh`;
+import { DEVICE_COOKIE_MAX_AGE_MS, HTTP_STATUS_CODE, REFRESH_TOKEN_COOKIE_PATH } from '../constants';
 
 @autoInjectable()
 export class AuthController {

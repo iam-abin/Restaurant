@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { FeatureSettingsService } from '../../src/services/feature-settings.service';
 import { ForbiddenError, NotFoundError } from '../../src/errors';
-import { DEFAULT_PLATFORM_FEATURES } from '../../src/helpers/feature-settings.helper';
+import { DEFAULT_PLATFORM_FEATURES } from '../../src/constants';
 import { UserRole } from '../../src/types';
 
 describe('FeatureSettingsService', () => {

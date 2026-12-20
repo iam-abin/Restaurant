@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
-
-const MAX_TRANSACTION_RETRIES = 3;
+import { MAX_TRANSACTION_RETRIES } from '../constants';
 
 const isStandaloneTransactionError = (error: unknown): boolean => {
     if (!error || typeof error !== 'object') return false;

@@ -1,7 +1,6 @@
-export type PaymentMethodType = 'stripe' | 'cod';
+export { MAX_LANDING_BANNER_IMAGES, MAX_LANDING_SPOTLIGHT_DISHES } from '../validations/validation-limits';
 
-export const MAX_LANDING_BANNER_IMAGES = 4;
-export const MAX_LANDING_SPOTLIGHT_DISHES = 3;
+export type PaymentMethodType = 'stripe' | 'cod';
 
 export interface IPaymentMethodFlags {
     stripe: boolean;

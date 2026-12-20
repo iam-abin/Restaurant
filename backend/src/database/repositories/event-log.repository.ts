@@ -1,10 +1,6 @@
 import { FilterQuery } from 'mongoose';
-import {
-    EVENT_LOG_RETENTION_DAYS,
-    EVENT_LOG_RETENTION_SECONDS,
-    EventLogModel,
-    IEventLogDocument,
-} from '../models';
+import { EVENT_LOG_RETENTION_DAYS, EVENT_LOG_RETENTION_SECONDS } from '../../constants';
+import { EventLogModel, IEventLogDocument } from '../models';
 import {
     ICompanyEventLog,
     ICreateEventLogDto,

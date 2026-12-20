@@ -3,19 +3,13 @@ import { parse as parseCsv } from 'csv-parse/sync';
 import mammoth from 'mammoth';
 import pdfParse from 'pdf-parse';
 import WordExtractor from 'word-extractor';
+import { SUPPORTED_KB_FILE_EXTENSIONS } from '../constants';
 import { BadRequestError } from '../errors';
-
-export const SUPPORTED_KB_FILE_EXTENSIONS = [
-    '.pdf',
-    '.txt',
-    '.md',
-    '.markdown',
-    '.doc',
-    '.docx',
-    '.csv',
-] as const;
-
-export const MAX_KB_CONTENT_LENGTH = 200000;
+import {
+    KB_CONTENT_MAX_LENGTH,
+    KB_CONTENT_MIN_LENGTH,
+    KB_TITLE_MAX_LENGTH,
+} from '../validations/validation-limits';
 
 export interface ParsedKnowledgeFileResult {
     suggestedTitle: string;
@@ -103,13 +97,19 @@ export const parseKnowledgeFile = async (
         .replace(/\r\n?/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-    if (normalized.length < 10) {
-        throw new BadRequestError('Could not extract enough readable text (minimum 10 characters required)');
+    if (normalized.length < KB_CONTENT_MIN_LENGTH) {
+        throw new BadRequestError(
+            `Could not extract enough readable text (minimum ${KB_CONTENT_MIN_LENGTH} characters required)`,
+        );
     }
 
-    const truncated = normalized.length > MAX_KB_CONTENT_LENGTH;
-    const content = truncated ? normalized.slice(0, MAX_KB_CONTENT_LENGTH) : normalized;
-    const suggestedTitle = path.basename(originalName, extension).replace(/[_-]+/g, ' ').trim().slice(0, 160);
+    const truncated = normalized.length > KB_CONTENT_MAX_LENGTH;
+    const content = truncated ? normalized.slice(0, KB_CONTENT_MAX_LENGTH) : normalized;
+    const suggestedTitle = path
+        .basename(originalName, extension)
+        .replace(/[_-]+/g, ' ')
+        .trim()
+        .slice(0, KB_TITLE_MAX_LENGTH);
 
     return {
         suggestedTitle: suggestedTitle || 'Uploaded Document',

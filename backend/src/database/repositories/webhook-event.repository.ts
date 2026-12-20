@@ -1,7 +1,6 @@
 import { singleton } from 'tsyringe';
+import { DEFAULT_WEBHOOK_EVENT_TTL_MS } from '../../constants';
 import { ProcessedWebhookEventModel, WebhookEventProcessingStatus } from '../models';
-
-const DEFAULT_WEBHOOK_EVENT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export interface ClaimWebhookEventResult {
     claimed: boolean;

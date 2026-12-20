@@ -1,25 +1,11 @@
+import {
+    DEFAULT_CLOSE_TIME,
+    DEFAULT_OPEN_TIME,
+    DEFAULT_WEEKLY_TIMING,
+    JS_DAY_INDEX_TO_DAY,
+} from '../constants';
 import { BadRequestError } from '../errors';
 import { DAYS_OF_WEEK, DayOfWeek, IBranchHoliday, IBranchTimingInfo, IDayTiming } from '../types';
-
-export const DEFAULT_OPEN_TIME = '09:00';
-export const DEFAULT_CLOSE_TIME = '22:00';
-
-export const DEFAULT_WEEKLY_TIMING: readonly IDayTiming[] = DAYS_OF_WEEK.map((day) => ({
-    day,
-    isOpen: true,
-    openTime: DEFAULT_OPEN_TIME,
-    closeTime: DEFAULT_CLOSE_TIME,
-}));
-
-const JS_DAY_INDEX_TO_DAY: readonly DayOfWeek[] = [
-    'sunday',
-    'monday',
-    'tuesday',
-    'wednesday',
-    'thursday',
-    'friday',
-    'saturday',
-];
 
 export const getLocalDateString = (date: Date = new Date()): string => {
     const year = date.getFullYear();

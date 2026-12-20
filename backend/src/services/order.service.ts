@@ -13,7 +13,8 @@ import {
     UserRepository,
     WebhookEventRepository,
 } from '../database/repositories';
-import { assertBranchOpenForOrdering, DEFAULT_WEEKLY_TIMING } from '../helpers/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING, MINIMUM_STRIPE_INR_PAISE } from '../constants';
+import { assertBranchOpenForOrdering } from '../helpers/branch-timing.helper';
 import { FeatureSettingsService } from './feature-settings.service';
 import { assertCheckoutAndPaymentAllowed } from '../helpers/feature-settings.helper';
 import {
@@ -146,7 +147,7 @@ export class OrderService {
                 return { orderId: codOrder._id.toString(), paymentMethod: 'cod', orderType };
             }
 
-            if (Math.round(totalAmount * 100) < op.MINIMUM_STRIPE_INR_PAISE) {
+            if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
                 throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
             }
 
