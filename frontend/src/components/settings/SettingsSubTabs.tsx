@@ -12,6 +12,7 @@ interface SettingsSubTabsProps<T extends string> {
     activeTab: T;
     onChange: (tabId: T) => void;
     accentColor?: 'indigo' | 'emerald';
+    sticky?: boolean;
 }
 
 const SettingsSubTabs = <T extends string>({
@@ -19,17 +20,18 @@ const SettingsSubTabs = <T extends string>({
     activeTab,
     onChange,
     accentColor = 'indigo',
+    sticky = true,
 }: SettingsSubTabsProps<T>) => {
     const activeTabClass =
         accentColor === 'emerald'
             ? 'bg-emerald-600 text-white shadow-sm'
             : 'bg-indigo-600 text-white shadow-sm';
 
-    return (
+    const tabList = (
         <div
             role="tablist"
             aria-label="Settings sections"
-            className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-1.5 inline-flex flex-wrap items-center gap-1.5 w-full sm:w-auto"
+            className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-md shadow-slate-950/10 p-1.5 inline-flex flex-wrap items-center gap-1.5 w-full sm:w-auto"
         >
             {tabs.map((tab) => {
                 const isActive = tab.id === activeTab;
@@ -62,6 +64,10 @@ const SettingsSubTabs = <T extends string>({
             })}
         </div>
     );
+
+    if (!sticky) return tabList;
+
+    return <div className="sticky top-16 z-20 pt-2 pb-1">{tabList}</div>;
 };
 
 export default SettingsSubTabs;

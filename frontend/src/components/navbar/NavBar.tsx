@@ -12,7 +12,7 @@ import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { useConfirmationContext } from '../../context/confirmationContext';
 import { IUser, UserRole } from '../../types';
-import { checkRole, isActiveLink } from '../../utils';
+import { checkRole } from '../../utils';
 import MobileDrawer from '../drawer/MobileDrawer';
 import ThemeToggle from '../common/ThemeToggle';
 import ActiveSessionsModal from '../modal/ActiveSessionsModal';
@@ -80,7 +80,6 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
             : []),
         ...(isUser
             ? [
-                  { name: 'Profile', to: '/profile', value: 'Profile', icon: <AccountCircleOutlinedIcon /> },
                   { name: 'Orders', to: '/orders', value: 'Orders', icon: <LocalMallOutlinedIcon /> },
                   ...(supportTicketsEnabled
                       ? [
@@ -173,6 +172,11 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
               ]
             : navItems;
 
+    const isNavItemActive = (path: string): boolean => {
+        if (path === '/') return location.pathname === '/';
+        return location.pathname === path || location.pathname.startsWith(`${path}/`);
+    };
+
     return (
         <div className="bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 text-white">
             <div className="max-w-7xl px-4 sm:px-6 lg:px-8 mx-auto">
@@ -187,18 +191,26 @@ const NavBar: React.FC<INavBarProps> = ({ currentUser }) => {
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden md:flex gap-5 items-center">
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.to}
-                                to={item.to}
-                                className={`text-sm font-medium transition-colors hover:text-amber-400 ${
-                                    isActiveLink(location, item.to) ? 'text-amber-400' : 'text-slate-300'
-                                }`}
-                            >
-                                {item.value}
-                            </Link>
-                        ))}
+                    <div className="hidden md:flex items-center gap-6">
+                        <nav aria-label="Primary navigation" className="flex items-center gap-3">
+                            {navItems.map((item) => {
+                                const active = isNavItemActive(item.to);
+                                return (
+                                    <Link
+                                        key={item.to}
+                                        to={item.to}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                                            active
+                                                ? 'bg-amber-500/15 text-amber-400 border-amber-400/40 shadow-sm'
+                                                : 'text-slate-300 border-transparent hover:text-amber-300 hover:bg-slate-800/70'
+                                        }`}
+                                    >
+                                        {item.value}
+                                    </Link>
+                                );
+                            })}
+                        </nav>
 
                         {!currentUser ? (
                             <div className="flex items-center gap-3">

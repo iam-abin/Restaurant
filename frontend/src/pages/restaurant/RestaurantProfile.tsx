@@ -5,6 +5,8 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
@@ -22,7 +24,14 @@ import BranchFeatureSettingsCard from '../../components/common/BranchFeatureSett
 import SettingsSubTabs, { ISettingsSubTabItem } from '../../components/settings/SettingsSubTabs';
 import AppearanceSettingsPanel from '../../components/settings/AppearanceSettingsPanel';
 
-type BranchSettingsTab = 'general' | 'appearance';
+type BranchSettingsTab = 'general' | 'appearance' | 'hours' | 'features';
+
+const resolveTabFromParam = (tabParam: string | null): BranchSettingsTab => {
+    if (tabParam === 'appearance') return 'appearance';
+    if (tabParam === 'hours') return 'hours';
+    if (tabParam === 'features') return 'features';
+    return 'general';
+};
 
 const getInitialBranchForm = (restaurant: IRestaurant | null): RestaurantFormSchema => ({
     name: restaurant?.name || restaurant?.ownerId?.name || '',
@@ -44,12 +53,13 @@ const RestaurantProfile: React.FC = () => {
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab: BranchSettingsTab = searchParams.get('tab') === 'appearance' ? 'appearance' : 'general';
-    const [activeTab, setActiveTab] = useState<BranchSettingsTab>(initialTab);
+    const [activeTab, setActiveTab] = useState<BranchSettingsTab>(() =>
+        resolveTabFromParam(searchParams.get('tab')),
+    );
 
     const handleTabChange = (nextTab: BranchSettingsTab): void => {
         setActiveTab(nextTab);
-        setSearchParams(nextTab === 'appearance' ? { tab: 'appearance' } : {}, { replace: true });
+        setSearchParams(nextTab === 'general' ? {} : { tab: nextTab }, { replace: true });
     };
 
     const {
@@ -215,7 +225,7 @@ const RestaurantProfile: React.FC = () => {
     const branchTabs: ISettingsSubTabItem<BranchSettingsTab>[] = [
         {
             id: 'general',
-            label: 'Branch Profile & Controls',
+            label: 'Branch Profile',
             icon: <StorefrontOutlinedIcon sx={{ fontSize: 17 }} />,
             ...(hasUnsavedChanges ? { badge: 'Unsaved' } : {}),
         },
@@ -224,23 +234,21 @@ const RestaurantProfile: React.FC = () => {
             label: 'Appearance & Themes',
             icon: <PaletteOutlinedIcon sx={{ fontSize: 17 }} />,
         },
+        {
+            id: 'hours',
+            label: 'Hours & Holidays',
+            icon: <ScheduleOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
+        {
+            id: 'features',
+            label: 'Features & Payments',
+            icon: <TuneOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
     ];
 
     const renderGeneralTab = () => {
-        if (!restaurantData && restaurantStatus === 'loading') {
-            return <BranchSettingsSkeleton />;
-        }
-
-        if (!restaurantData && restaurantStatus === 'failed') {
-            return (
-                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
-                    <ApiErrorState
-                        message={restaurantError || 'Unable to load branch settings.'}
-                        onRetry={() => dispatch(fetchMyRestaurant())}
-                    />
-                </div>
-            );
-        }
+        const fallback = renderBranchStatusFallback();
+        if (fallback) return fallback;
 
         const locationLine = [input.city, input.country].filter(Boolean).join(', ');
 
@@ -467,26 +475,57 @@ const RestaurantProfile: React.FC = () => {
                         </div>
                     </div>
                 </form>
-
-                {restaurant?._id && (
-                    <div className="pt-2 space-y-6">
-                        <BranchTimingHolidayPanel
-                            restaurantId={restaurant._id}
-                            branchName={restaurant.name}
-                            accentColor="emerald"
-                            onUpdated={() => {
-                                void dispatch(fetchMyRestaurant());
-                            }}
-                        />
-                        <BranchFeatureSettingsCard
-                            restaurantId={restaurant._id}
-                            branchName={restaurant.name}
-                            accentColor="emerald"
-                        />
-                    </div>
-                )}
             </div>
         );
+    };
+
+    const renderBranchStatusFallback = () => {
+        if (!restaurantData && restaurantStatus === 'loading') {
+            return <BranchSettingsSkeleton />;
+        }
+        if (!restaurantData && restaurantStatus === 'failed') {
+            return (
+                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
+                    <ApiErrorState
+                        message={restaurantError || 'Unable to load branch settings.'}
+                        onRetry={() => dispatch(fetchMyRestaurant())}
+                    />
+                </div>
+            );
+        }
+        return null;
+    };
+
+    const renderActiveTab = () => {
+        if (activeTab === 'appearance') {
+            return <AppearanceSettingsPanel accentColor="emerald" />;
+        }
+        if (activeTab === 'hours') {
+            const fallback = renderBranchStatusFallback();
+            if (fallback || !restaurant?._id) return fallback;
+            return (
+                <BranchTimingHolidayPanel
+                    restaurantId={restaurant._id}
+                    branchName={restaurant.name}
+                    accentColor="emerald"
+                    onUpdated={() => {
+                        void dispatch(fetchMyRestaurant());
+                    }}
+                />
+            );
+        }
+        if (activeTab === 'features') {
+            const fallback = renderBranchStatusFallback();
+            if (fallback || !restaurant?._id) return fallback;
+            return (
+                <BranchFeatureSettingsCard
+                    restaurantId={restaurant._id}
+                    branchName={restaurant.name}
+                    accentColor="emerald"
+                />
+            );
+        }
+        return renderGeneralTab();
     };
 
     return (
@@ -498,11 +537,7 @@ const RestaurantProfile: React.FC = () => {
                 accentColor="emerald"
             />
 
-            {activeTab === 'appearance' ? (
-                <AppearanceSettingsPanel accentColor="emerald" />
-            ) : (
-                renderGeneralTab()
-            )}
+            {renderActiveTab()}
         </div>
     );
 };
