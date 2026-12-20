@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { isDisposableEmail } from 'fakeout';
 import { autoInjectable } from 'tsyringe';
 import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
 import {
@@ -64,6 +65,10 @@ export class UserService {
     ) {}
 
     public signUp = async (userRegisterDto: ISignup): Promise<ISignupData | null> => {
+        if (isDisposableEmail(userRegisterDto.email.trim())) {
+            throw new BadRequestError('Temporary or disposable email addresses are not allowed for signup');
+        }
+
         return executeTransaction(async (session) => {
             const { name, email } = userRegisterDto;
             const existingUser: IUser | null = await this.userRepository.findUserByEmail(email, session);

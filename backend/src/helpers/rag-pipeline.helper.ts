@@ -372,7 +372,7 @@ export class RagPipelineHelper {
         // If nothing relevant matched, return a polite message instead of guessing.
         if (results.length === 0) {
             return {
-                answer: "I couldn't find an exact answer to that in our knowledge base yet. Please try rephrasing your question, or reach out via Contact Us / Raise a Ticket for direct help from our support team.",
+                answer: 'No exact answer was found in our knowledge base yet. Please try rephrasing your question, or reach out via Contact Us / Raise a Ticket for direct help from our support team.',
                 sources: [],
                 confidence: 0,
             };

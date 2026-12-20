@@ -35,6 +35,7 @@
     "express": "^4.21.1",
     "express-async-errors": "^3.1.1",
     "express-rate-limit": "^7.4.1",
+    "fakeout": "^1.0.145",
     "helmet": "^8.0.0",
     "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.2",

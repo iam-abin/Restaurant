@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDisposableEmail } from 'fakeout';
 import { UserRole } from '../types';
 import {
     emailSchema,
@@ -23,7 +24,10 @@ export const signinSchema = z
 export const signupSchema = z
     .object({
         name: trimmedString('Name', 1, 50),
-        email: emailSchema('Email'),
+        email: emailSchema('Email').refine(
+            (email) => !isDisposableEmail(email),
+            'Please use a valid email address',
+        ),
         phone: phone10DigitSchema,
         password: passwordSchema(4, 50, 'Password'),
         role: enumSchema(SIGNUP_ROLES, 'Role is required', `Role must be one of ${SIGNUP_ROLES.join(', ')}`),

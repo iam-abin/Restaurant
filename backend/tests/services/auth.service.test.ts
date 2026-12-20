@@ -127,6 +127,24 @@ describe('UserService (auth service)', () => {
         expect(result?.user).toMatchObject({ _id: 'user-1' });
     });
 
+    test('signUp blocks temporary/disposable email domains via fakeout', async () => {
+        const { service, userRepository } = createMocks();
+
+        await expect(
+            service.signUp({
+                name: 'Temp User',
+                email: 'burner@mailinator.com',
+                phone: 9876543210,
+                password: 'secret',
+                role: UserRole.USER,
+            }),
+        ).rejects.toThrow(BadRequestError);
+
+        expect(userRepository.findUserByEmail).not.toHaveBeenCalled();
+        expect(userRepository.createUser).not.toHaveBeenCalled();
+        expect(utils.sendEmail).not.toHaveBeenCalled();
+    });
+
     test('signUp rejects already verified users and throttles rapid re-signup for unverified users', async () => {
         const { service, userRepository, otpTokenRepository } = createMocks();
         userRepository.findUserByEmail.mockResolvedValueOnce({ _id: 'u1', isVerified: true });
