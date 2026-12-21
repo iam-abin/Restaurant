@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { ISO_DATE_REGEX, REPORT_PERIODS } from '../constants';
 import { emptyToUndefined, optionalCoercedNumberInRange } from './common.validation';
-
-export const MINIMUM_YEAR_VALUE = 1000;
-export const MAXIMUM_YEAR_VALUE = 9999;
-
-const REPORT_PERIODS = ['today', 'week', 'month', 'year', 'custom'] as const;
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+import {
+    MAXIMUM_YEAR_VALUE,
+    MAX_TZ_OFFSET_MINUTES,
+    MINIMUM_YEAR_VALUE,
+    MIN_TZ_OFFSET_MINUTES,
+} from './validation-limits';
 
 export const dashboardGraphQuerySchema = z
     .object({
@@ -27,7 +28,14 @@ export const adminReportQuerySchema = z
         endDate: emptyToUndefined(
             z.string().trim().regex(ISO_DATE_REGEX, 'End date must be YYYY-MM-DD').optional(),
         ),
-        tzOffsetMinutes: emptyToUndefined(optionalCoercedNumberInRange('Timezone offset', -840, 840, true)),
+        tzOffsetMinutes: emptyToUndefined(
+            optionalCoercedNumberInRange(
+                'Timezone offset',
+                MIN_TZ_OFFSET_MINUTES,
+                MAX_TZ_OFFSET_MINUTES,
+                true,
+            ),
+        ),
     })
     .strict()
     .superRefine((data, ctx) => {

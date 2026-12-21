@@ -12,6 +12,7 @@ import {
     authRoutes,
     blogRoutes,
     cartRoutes,
+    chatbotRoutes,
     cuisineRoutes,
     dashboardRoutes,
     eventLogRoutes,
@@ -22,6 +23,7 @@ import {
     ratingRoutes,
     rbacRoutes,
     restaurantRoutes,
+    storageRoutes,
     stripeWebhookRoutes,
     supportRoutes,
 } from './routes';
@@ -69,6 +71,7 @@ app.use(eventLogger);
 app.use(`${appConfig.API_PREFIX}/auth`, authRoutes);
 app.use(`${appConfig.API_PREFIX}/blogs`, blogRoutes);
 app.use(`${appConfig.API_PREFIX}/cart`, cartRoutes);
+app.use(`${appConfig.API_PREFIX}/chatbot`, chatbotRoutes);
 app.use(`${appConfig.API_PREFIX}/cuisine`, cuisineRoutes);
 app.use(`${appConfig.API_PREFIX}/dashboard`, dashboardRoutes);
 app.use(`${appConfig.API_PREFIX}/event-logs`, eventLogRoutes);
@@ -79,6 +82,7 @@ app.use(`${appConfig.API_PREFIX}/rating`, ratingRoutes);
 app.use(`${appConfig.API_PREFIX}/rbac`, rbacRoutes);
 app.use(`${appConfig.API_PREFIX}/restaurant`, restaurantRoutes);
 app.use(`${appConfig.API_PREFIX}/settings`, featureSettingsRoutes);
+app.use(`${appConfig.API_PREFIX}/storage`, storageRoutes);
 app.use(`${appConfig.API_PREFIX}/support`, supportRoutes);
 
 app.all('*', (req: Request, res: Response): never => {

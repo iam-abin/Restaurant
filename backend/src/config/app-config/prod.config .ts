@@ -34,10 +34,6 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     EMAIL_USER: process.env.EMAIL_USER!,
     EMAIL_PASSWORD: process.env.EMAIL_PASSWORD!,
 
-    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME!,
-    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY!,
-    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET!,
-
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY!,
     STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY!,
     STRIPE_WEBHOOK_ENDPOINT_SECRET: process.env.STRIPE_WEBHOOK_ENDPOINT_SECRET!,
@@ -49,6 +45,19 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL!,
     SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD!,
     SUPER_ADMIN_PHONE: process.env.SUPER_ADMIN_PHONE || '',
+
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+    GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+
+    QDRANT_URL: process.env.QDRANT_URL || 'http://localhost:6333',
+    QDRANT_API_KEY: process.env.QDRANT_API_KEY || '',
+    QDRANT_COLLECTION_NAME: process.env.QDRANT_COLLECTION_NAME || 'restro_knowledge_base',
+
+    AWS_REGION: process.env.AWS_REGION || '',
+    AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID || '',
+    AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY || '',
+    AWS_S3_BUCKET_NAME: process.env.AWS_S3_BUCKET_NAME || '',
+    AWS_S3_PUBLIC_BASE_URL: process.env.AWS_S3_PUBLIC_BASE_URL || '',
 });
 
 const optionalEnvVariables: string[] = [
@@ -58,6 +67,16 @@ const optionalEnvVariables: string[] = [
     'REDIS_URL',
     'SUPER_ADMIN_NAME',
     'SUPER_ADMIN_PHONE',
+    'GEMINI_API_KEY',
+    'GEMINI_MODEL',
+    'QDRANT_URL',
+    'QDRANT_API_KEY',
+    'QDRANT_COLLECTION_NAME',
+    'AWS_REGION',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'AWS_S3_BUCKET_NAME',
+    'AWS_S3_PUBLIC_BASE_URL',
 ];
 
 export { appConfig, optionalEnvVariables };

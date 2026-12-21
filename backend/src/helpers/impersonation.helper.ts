@@ -175,3 +175,39 @@ export const recordImpersonationAuditEvent = (params: {
         userAgent: params.req.get('user-agent'),
     });
 };
+
+export const recordImpersonationLifecycleAudit = (params: {
+    eventLogService: EventLogService;
+    req: Request;
+    actor: { userId: string; userName: string; userEmail?: string; userRole: CompanyRole; branchId?: string };
+    target: { userId: string; name: string; email?: string; role: CompanyRole };
+    type: 'started' | 'ended';
+}): void => {
+    const isStart = params.type === 'started';
+    recordImpersonationAuditEvent({
+        eventLogService: params.eventLogService,
+        req: params.req,
+        actor: params.actor,
+        actionType: isStart ? 'COMPANY_IMPERSONATION_STARTED' : 'COMPANY_IMPERSONATION_ENDED',
+        targetId: params.target.userId,
+        description: isStart
+            ? `Super Admin started impersonating ${params.target.name} (${params.target.role})`
+            : `Super Admin switched back from impersonating ${params.target.name} (${params.target.role})`,
+        metadata: isStart
+            ? {
+                  targetUserId: params.target.userId,
+                  targetName: params.target.name,
+                  targetEmail: params.target.email,
+                  targetRole: params.target.role,
+              }
+            : {
+                  impersonatedUserId: params.target.userId,
+                  impersonatedUserName: params.target.name,
+                  impersonatedUserEmail: params.target.email,
+                  impersonatedUserRole: params.target.role,
+              },
+        defaultPath: isStart
+            ? `/api/v1/auth/admin/impersonate/${params.target.userId}`
+            : '/api/v1/auth/impersonation/stop',
+    });
+};

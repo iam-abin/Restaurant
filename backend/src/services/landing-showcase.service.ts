@@ -14,12 +14,15 @@ import {
     MAX_LANDING_SPOTLIGHT_DISHES,
     UserRole,
 } from '../types';
-import { uploadImageOnCloudinary } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import { ISettingsActor } from './feature-settings.service';
 
 @autoInjectable()
 export class LandingShowcaseService {
-    constructor(private readonly platformSettingsRepository: PlatformSettingsRepository) {}
+    constructor(
+        private readonly platformSettingsRepository: PlatformSettingsRepository,
+        private readonly s3Helper: S3Helper = new S3Helper(),
+    ) {}
 
     public getLandingShowcase = async (): Promise<ILandingShowcaseResponse> => {
         const doc = await this.platformSettingsRepository.getSettings();
@@ -86,12 +89,17 @@ export class LandingShowcaseService {
                 if (!file) {
                     throw new BadRequestError(`Missing uploaded image file for banner slot ${fileIndex + 1}`);
                 }
-                const uploadedUrl = await uploadImageOnCloudinary(file);
+                const uploadedUrl = await this.s3Helper.uploadMulterFile(file, 'banners');
                 if (!uploadedUrl) {
                     throw new BadRequestError('Failed to upload banner image to storage');
                 }
                 uploadedUrlByIndex.set(fileIndex, uploadedUrl);
             }),
+        );
+
+        const previousSettings = await this.platformSettingsRepository.getSettings();
+        const previousBanners = normalizeBannerImageUrls(
+            previousSettings?.landingShowcase?.bannerImages ?? [],
         );
 
         const resolvedBannerImages = normalizeBannerImageUrls(
@@ -104,6 +112,13 @@ export class LandingShowcaseService {
             resolvedBannerImages,
             uniqueSpotlightIds,
             actor.userId,
+        );
+
+        const activeBannerSet = new Set(resolvedBannerImages);
+        await Promise.all(
+            previousBanners
+                .filter((oldUrl) => !activeBannerSet.has(oldUrl))
+                .map((oldUrl) => this.s3Helper.deleteByUrlOrKey(oldUrl)),
         );
 
         const spotlightProducts = await hydrateSpotlightProductsByIds(uniqueSpotlightIds);

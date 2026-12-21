@@ -4,7 +4,7 @@ import { autoInjectable } from 'tsyringe';
 import { ICompanyUserDocument, IUserDocument } from '../database/models';
 import { CompanyUserRepository } from '../database/repositories';
 import { createSuccessResponse, verifyJwtAccessToken } from '../utils';
-import { recordImpersonationAuditEvent } from '../helpers/impersonation.helper';
+import { recordImpersonationLifecycleAudit } from '../helpers/impersonation.helper';
 import { EventLogService, OtpService, SessionService, UserService } from '../services';
 import {
     COMPANY_USER_ROLES,
@@ -25,10 +25,7 @@ import {
 } from '../types';
 import { NotAuthorizedError } from '../errors';
 import { appConfig } from '../config/app-config';
-import { HTTP_STATUS_CODE } from '../constants';
-
-const DEVICE_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
-const REFRESH_TOKEN_COOKIE_PATH = `${appConfig.API_PREFIX}/auth/refresh`;
+import { DEVICE_COOKIE_MAX_AGE_MS, HTTP_STATUS_CODE, REFRESH_TOKEN_COOKIE_PATH } from '../constants';
 
 @autoInjectable()
 export class AuthController {
@@ -435,7 +432,7 @@ export class AuthController {
 
         this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
         this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
-        recordImpersonationAuditEvent({
+        recordImpersonationLifecycleAudit({
             eventLogService: this.eventLogService,
             req,
             actor: {
@@ -445,16 +442,13 @@ export class AuthController {
                 userRole: req.currentUser.role as CompanyRole,
                 branchId: req.currentUser.branchId,
             },
-            actionType: 'COMPANY_IMPERSONATION_STARTED',
-            targetId: String(user._id),
-            description: `Super Admin started impersonating ${user.name} (${user.role})`,
-            metadata: {
-                targetUserId: String(user._id),
-                targetName: user.name,
-                targetEmail: user.email,
-                targetRole: user.role,
+            target: {
+                userId: String(user._id),
+                name: user.name,
+                email: user.email,
+                role: user.role as CompanyRole,
             },
-            defaultPath: `/api/v1/auth/admin/impersonate/${userId}`,
+            type: 'started',
         });
 
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse(`Now impersonating ${user.name}`, user));
@@ -476,7 +470,7 @@ export class AuthController {
 
         this.setTokenToCookie(res, jwtAccessToken, TokenType.JwtAccessToken);
         this.setTokenToCookie(res, jwtRefreshToken, TokenType.JwtRefreshToken);
-        recordImpersonationAuditEvent({
+        recordImpersonationLifecycleAudit({
             eventLogService: this.eventLogService,
             req,
             actor: {
@@ -485,16 +479,13 @@ export class AuthController {
                 userEmail: user.email,
                 userRole: user.role as CompanyRole,
             },
-            actionType: 'COMPANY_IMPERSONATION_ENDED',
-            targetId: impersonatedTarget.userId,
-            description: `Super Admin switched back from impersonating ${impersonatedTarget.name} (${impersonatedTarget.role})`,
-            metadata: {
-                impersonatedUserId: impersonatedTarget.userId,
-                impersonatedUserName: impersonatedTarget.name,
-                impersonatedUserEmail: impersonatedTarget.email,
-                impersonatedUserRole: impersonatedTarget.role,
+            target: {
+                userId: impersonatedTarget.userId,
+                name: impersonatedTarget.name,
+                email: impersonatedTarget.email,
+                role: impersonatedTarget.role as CompanyRole,
             },
-            defaultPath: '/api/v1/auth/impersonation/stop',
+            type: 'ended',
         });
 
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Switched back to Super Admin', user));

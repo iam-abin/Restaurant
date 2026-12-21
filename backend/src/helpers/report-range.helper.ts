@@ -1,3 +1,4 @@
+import { ISO_DATE_REGEX, MONTH_LABELS } from '../constants';
 import { BadRequestError } from '../errors';
 import { IAdminReportQuery, IReportTimelinePoint, ReportPeriod } from '../types';
 
@@ -9,9 +10,6 @@ export interface ResolvedReportRange {
     groupBy: 'hour' | 'day' | 'month';
     tzOffsetMinutes: number;
 }
-
-const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 const parseIsoDayParts = (isoDate: string): { year: number; month: number; day: number } => {
     if (!ISO_DATE_REGEX.test(isoDate)) {

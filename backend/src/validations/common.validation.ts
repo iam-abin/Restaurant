@@ -1,8 +1,13 @@
 import { z } from 'zod';
-
-const MONGO_OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
-const TEN_DIGIT_PHONE_REGEX = /^\d{10}$/;
-const PERMISSION_NAME_REGEX = /^[a-z_]+(:[a-z_]+)+$/;
+import {
+    MAX_PAGINATION_LIMIT,
+    MAX_PASSWORD_LENGTH,
+    MIN_PAGINATION_VALUE,
+    MIN_PASSWORD_LENGTH,
+    MONGO_OBJECT_ID_REGEX,
+    PERMISSION_NAME_REGEX,
+    TEN_DIGIT_PHONE_REGEX,
+} from './validation-limits';
 
 const stringError = (requiredMsg: string, invalidTypeMsg: string) => ({
     error: (issue: { input: unknown }) => (issue.input === undefined ? requiredMsg : invalidTypeMsg),
@@ -76,7 +81,11 @@ export const emailSchema = (label = 'Email') =>
         .email(`${label} must be valid`)
         .transform((val) => val.toLowerCase());
 
-export const passwordSchema = (minLength = 4, maxLength = 50, label = 'Password') =>
+export const passwordSchema = (
+    minLength = MIN_PASSWORD_LENGTH,
+    maxLength = MAX_PASSWORD_LENGTH,
+    label = 'Password',
+) =>
     z
         .string(stringError(`${label} is required`, `${label} must be a string`))
         .trim()
@@ -153,15 +162,15 @@ export const paginationQuerySchema = z.object({
         z.coerce
             .number({ error: 'Page must be a positive integer' })
             .int('Page must be a positive integer')
-            .min(1, 'Page must be a positive integer')
+            .min(MIN_PAGINATION_VALUE, 'Page must be a positive integer')
             .optional(),
     ),
     limit: emptyToUndefined(
         z.coerce
             .number({ error: 'Limit must be a positive integer' })
             .int('Limit must be a positive integer')
-            .min(1, 'Limit must be a positive integer')
-            .max(100, 'Limit cannot exceed 100')
+            .min(MIN_PAGINATION_VALUE, 'Limit must be a positive integer')
+            .max(MAX_PAGINATION_LIMIT, `Limit cannot exceed ${MAX_PAGINATION_LIMIT}`)
             .optional(),
     ),
 });

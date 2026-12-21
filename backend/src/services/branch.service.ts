@@ -16,14 +16,11 @@ import {
     RoleRepository,
 } from '../database/repositories';
 import { ICompanyUserDocument } from '../database/models';
-import { DEFAULT_WEEKLY_TIMING, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 import { SessionService } from './session.service';
-import {
-    executeTransaction,
-    getPaginationSkipValue,
-    getPaginationTotalNumberOfPages,
-    uploadImageOnCloudinary,
-} from '../utils';
+import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 
 @autoInjectable()
@@ -35,6 +32,7 @@ export class BranchService {
         private readonly roleRepository: RoleRepository,
         private readonly platformTimingRepository?: PlatformTimingRepository,
         private readonly sessionService?: SessionService,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     private isPlatformAdmin = (role: UserRole): boolean =>
@@ -93,7 +91,9 @@ export class BranchService {
         actorId: string,
         file?: Express.Multer.File,
     ): Promise<IBranchListItem> => {
-        const imageUrl = file ? await uploadImageOnCloudinary(file) : dto.imageUrl;
+        const imageUrl = file
+            ? await this.s3Helper.uploadMulterFile(file, 'restaurants')
+            : dto.imageUrl?.trim() || dto.image?.trim();
 
         const createdId = await executeTransaction(async (session) => {
             const addressDoc = await this.addressRepository.createAddress(
@@ -138,7 +138,15 @@ export class BranchService {
         const existing = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!existing) throw new NotFoundError('Branch not found');
 
-        const imageUrl = file ? await uploadImageOnCloudinary(file) : dto.imageUrl;
+        let imageUrl: string | undefined;
+        if (dto.clearImage) {
+            imageUrl = '';
+        } else if (file) {
+            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
+        } else {
+            const candidate = dto.imageUrl?.trim() || dto.image?.trim();
+            if (candidate) imageUrl = candidate;
+        }
 
         await executeTransaction(async (session) => {
             let addressId = existing.addressId?._id?.toString();
@@ -176,11 +184,15 @@ export class BranchService {
                     ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
                     ...(dto.deliveryTime !== undefined ? { deliveryTime: dto.deliveryTime } : {}),
                     ...(addressId ? { addressId } : {}),
-                    ...(imageUrl ? { imageUrl } : {}),
+                    ...(imageUrl !== undefined ? { imageUrl } : {}),
                 },
                 session,
             );
         });
+
+        if (imageUrl !== undefined) {
+            await this.s3Helper.deleteIfReplaced(existing.imageUrl, imageUrl);
+        }
 
         const updated = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!updated) throw new NotFoundError('Branch not found');

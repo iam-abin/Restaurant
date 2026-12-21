@@ -54,9 +54,7 @@ const OrdersListPage: React.FC = () => {
     const { currentPage, handlePageChange, totalNumberOfPages, setTotalNumberOfPages } = usePagination({});
 
     const currentUser = useAppSelector((store) => store.authReducer.authData);
-    const isBranchManager =
-        checkRole(UserRole.BRANCH_ADMIN, currentUser?.role) ||
-        checkRole(UserRole.RESTAURANT, currentUser?.role);
+    const isBranchManager = checkRole(UserRole.BRANCH_ADMIN, currentUser?.role);
 
     const {
         restaurantData,

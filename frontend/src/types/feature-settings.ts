@@ -20,6 +20,7 @@ export interface IBranchFeatureSettings {
 export interface IPlatformFeatureSettings extends IBranchFeatureSettings {
     blogsEnabled: boolean;
     supportTicketsEnabled: boolean;
+    chatbotEnabled: boolean;
 }
 
 export interface IBranchFeatureSettingsResponse {

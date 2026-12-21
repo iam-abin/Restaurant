@@ -103,13 +103,67 @@ const appLogger: Logger = createLogger({
 });
 
 /**
+ * Extracts a concise, human-readable root cause chain (including Node fetch `cause` and `AggregateError` details).
+ */
+export const formatErrorReason = (err: unknown): string => {
+    if (!(err instanceof Error)) return String(err);
+
+    const parts: string[] = [err.message || err.name];
+    let current: unknown = (err as Error & { cause?: unknown }).cause;
+    let depth = 0;
+
+    while (current && depth < 4) {
+        const record = current as {
+            code?: string;
+            address?: string;
+            port?: number;
+            status?: number;
+            message?: string;
+            errors?: Array<{ code?: string; address?: string; port?: number; message?: string }>;
+            cause?: unknown;
+        };
+
+        const details: string[] = [];
+        if (record.code) details.push(`code=${record.code}`);
+        if (record.status) details.push(`status=${record.status}`);
+        if (record.address) {
+            details.push(`target=${record.address}${record.port ? `:${record.port}` : ''}`);
+        }
+        if (record.message) details.push(record.message);
+
+        if (Array.isArray(record.errors) && record.errors.length > 0) {
+            const firstNested = record.errors[0];
+            const nestedText = [
+                firstNested.code,
+                firstNested.address
+                    ? `${firstNested.address}${firstNested.port ? `:${firstNested.port}` : ''}`
+                    : '',
+                firstNested.message,
+            ]
+                .filter(Boolean)
+                .join(' ');
+            if (nestedText) details.push(nestedText);
+        }
+
+        if (details.length > 0) {
+            parts.push(`Cause: ${details.join(' ')}`);
+        }
+        current = record.cause;
+        depth += 1;
+    }
+
+    return parts.join(' | ');
+};
+
+/**
  * Logs errors exclusively to console and rotating logs/error-logs/<YYYY-MM-DD>/.
  */
 export const winstonLogError = (err: Error, context?: string): void => {
     if (checkNodeEnvironment(NodeEnvironment.TEST)) return;
     const prefix = context ? `[${context}] ` : '';
+    const reason = formatErrorReason(err);
     const stackDetails = err.stack ? `\n${err.stack}` : '';
-    errorLogger.error(`${prefix}${err.message || err}${stackDetails}`);
+    errorLogger.error(`${prefix}${reason}${stackDetails}`);
 };
 
 /**

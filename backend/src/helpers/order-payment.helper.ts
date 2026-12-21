@@ -21,10 +21,8 @@ import {
     OrderType,
     PaymentStatus,
 } from '../types';
+import { STRIPE_CHECKOUT_TTL_SECONDS } from '../constants';
 import { mapCartItemsToReceiptItems, mapSnapshotItemsToReceiptItems } from './order-receipt.helper';
-
-export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
-export const MINIMUM_STRIPE_INR_PAISE = 50;
 
 export const extractDocId = (value: unknown): string => {
     if (!value) return '';

@@ -98,14 +98,12 @@ describe('SuperAdmin Impersonation & Activity Logs', () => {
             ),
         ).rejects.toThrow(NotFoundError);
 
-        companyUserRepository.findById
-            .mockResolvedValueOnce({ _id: superAdminId })
-            .mockResolvedValueOnce({
-                _id: 'other-sa',
-                role: UserRole.SUPER_ADMIN,
-                isVerified: true,
-                isBlocked: false,
-            });
+        companyUserRepository.findById.mockResolvedValueOnce({ _id: superAdminId }).mockResolvedValueOnce({
+            _id: 'other-sa',
+            role: UserRole.SUPER_ADMIN,
+            isVerified: true,
+            isBlocked: false,
+        });
         await expect(
             service.impersonateCompanyUser(
                 { userId: superAdminId, role: UserRole.SUPER_ADMIN, sessionId: 'sess-1' },
@@ -113,14 +111,12 @@ describe('SuperAdmin Impersonation & Activity Logs', () => {
             ),
         ).rejects.toThrow(/superAdmin/i);
 
-        companyUserRepository.findById
-            .mockResolvedValueOnce({ _id: superAdminId })
-            .mockResolvedValueOnce({
-                _id: branchAdminId,
-                role: UserRole.BRANCH_ADMIN,
-                isVerified: true,
-                isBlocked: true,
-            });
+        companyUserRepository.findById.mockResolvedValueOnce({ _id: superAdminId }).mockResolvedValueOnce({
+            _id: branchAdminId,
+            role: UserRole.BRANCH_ADMIN,
+            isVerified: true,
+            isBlocked: true,
+        });
         await expect(
             service.impersonateCompanyUser(
                 { userId: superAdminId, role: UserRole.SUPER_ADMIN, sessionId: 'sess-1' },

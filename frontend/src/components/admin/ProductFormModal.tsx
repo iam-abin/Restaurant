@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import FastfoodOutlinedIcon from '@mui/icons-material/FastfoodOutlined';
 import { createAdminProductApi, updateAdminProductApi } from '../../api/apiMethods/menu';
+import { uploadFileDirectlyToS3 } from '../../api/apiMethods/storage';
 import { IAdminProductItem, ICategoryTreeItem } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { getGlobalProductSchema, validateWithSchema } from '../../schema';
@@ -108,23 +109,29 @@ const ProductFormModal: React.FC<IProductFormModalProps> = ({
         }
 
         const data = validation.data;
-        const payload = new FormData();
-        payload.append('name', data.name);
-        payload.append('description', data.description);
-        if (data.cuisine) {
-            payload.append('cuisine', data.cuisine);
-        }
-        payload.append('categoryId', data.categoryId ?? '');
-        payload.append('subCategoryId', data.subCategoryId ?? '');
-        payload.append('price', String(data.price));
-        payload.append('salePrice', String(data.salePrice));
-        payload.append('featured', String(data.featured));
-        if (data.image) {
-            payload.append('image', data.image);
-        }
-
         setIsSubmitting(true);
         try {
+            let uploadedImageUrl = '';
+            if (data.image) {
+                const s3Result = await uploadFileDirectlyToS3('menus', data.image);
+                uploadedImageUrl = s3Result.fileUrl;
+            }
+
+            const payload = new FormData();
+            payload.append('name', data.name);
+            payload.append('description', data.description);
+            if (data.cuisine) {
+                payload.append('cuisine', data.cuisine);
+            }
+            payload.append('categoryId', data.categoryId ?? '');
+            payload.append('subCategoryId', data.subCategoryId ?? '');
+            payload.append('price', String(data.price));
+            payload.append('salePrice', String(data.salePrice));
+            payload.append('featured', String(data.featured));
+            if (uploadedImageUrl) {
+                payload.append('imageUrl', uploadedImageUrl);
+            }
+
             const res = editingProduct
                 ? await updateAdminProductApi(editingProduct._id, payload)
                 : await createAdminProductApi(payload);

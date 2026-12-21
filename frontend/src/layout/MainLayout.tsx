@@ -8,6 +8,7 @@ import { IUser, UserRole } from '../types';
 import { checkRole } from '../utils';
 import PageTransition from '../components/framer-motion/PageTransition';
 import ImpersonationBanner from '../components/common/ImpersonationBanner';
+import CustomerChatbotWidget from '../components/chatbot/CustomerChatbotWidget';
 import { RouteContentSkeleton } from '../components/shimmer';
 
 const MainLayout = () => {
@@ -52,6 +53,7 @@ const MainLayout = () => {
             <footer className="bg-slate-950">
                 <Footer />
             </footer>
+            <CustomerChatbotWidget currentUser={currentUser} />
         </div>
     );
 };

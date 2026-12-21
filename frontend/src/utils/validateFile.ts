@@ -1,9 +1,9 @@
-export const SUPPORTED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png'] as const;
-export const SUPPORTED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
-export const SUPPORTED_IMAGE_FORMATS_LABEL = 'JPG, JPEG, PNG';
+export const SUPPORTED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
+export const SUPPORTED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const SUPPORTED_IMAGE_FORMATS_LABEL = 'JPG, JPEG, PNG, WEBP';
 export const MAX_IMAGE_SIZE_MB = 10;
 export const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
-export const IMAGE_ACCEPT_ATTR = '.jpg,.jpeg,.png,image/jpeg,image/png';
+export const IMAGE_ACCEPT_ATTR = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 
 /**
  * Checks if a file type matches the specified type.

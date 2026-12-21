@@ -17,6 +17,7 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import { createBlogApi, updateBlogApi } from '../../api/apiMethods/blog';
+import { uploadFileDirectlyToS3 } from '../../api/apiMethods/storage';
 import { BlogStatus, BlogTemplate, IBlogPost } from '../../types';
 import { hotToastMessage } from '../../utils';
 import { BLOG_TEMPLATE_CONFIGS, getBlogTemplateConfig, stripHtmlText } from '../blog/blogTemplates';
@@ -130,25 +131,31 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
             .filter(Boolean)
             .slice(0, 10);
 
-        const payload = new FormData();
-        payload.append('title', title.trim());
-        payload.append('excerpt', excerpt.trim());
-        payload.append('content', content);
-        payload.append('template', template);
-        payload.append('category', category.trim() || 'Stories');
-        payload.append('tags', JSON.stringify(tags));
-        payload.append('status', finalStatus);
-        if (highlightText.trim()) {
-            payload.append('highlightText', highlightText.trim());
-        }
-        if (imageFile) {
-            payload.append('image', imageFile);
-        } else if (coverImageUrl.trim()) {
-            payload.append('coverImageUrl', coverImageUrl.trim());
-        }
-
         setIsSaving(true);
         try {
+            let nextCoverUrl = coverImageUrl.trim();
+            if (imageFile) {
+                const s3Result = await uploadFileDirectlyToS3('blogs', imageFile);
+                nextCoverUrl = s3Result.fileUrl;
+            }
+
+            const payload = new FormData();
+            payload.append('title', title.trim());
+            payload.append('excerpt', excerpt.trim());
+            payload.append('content', content);
+            payload.append('template', template);
+            payload.append('category', category.trim() || 'Stories');
+            payload.append('tags', JSON.stringify(tags));
+            payload.append('status', finalStatus);
+            if (highlightText.trim()) {
+                payload.append('highlightText', highlightText.trim());
+            }
+            if (nextCoverUrl) {
+                payload.append('coverImageUrl', nextCoverUrl);
+            } else if (editingBlog?.coverImageUrl) {
+                payload.append('clearCoverImage', 'true');
+            }
+
             const res = editingBlog
                 ? await updateBlogApi(editingBlog._id, payload)
                 : await createBlogApi(payload);

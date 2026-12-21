@@ -1,6 +1,6 @@
+import { DEFAULT_PLATFORM_FEATURES } from '../../src/constants';
 import {
     assertCheckoutAndPaymentAllowed,
-    DEFAULT_PLATFORM_FEATURES,
     normalizePlatformFeatures,
     resolveEffectiveBranchFeatures,
 } from '../../src/helpers/feature-settings.helper';

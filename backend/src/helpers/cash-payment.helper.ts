@@ -7,6 +7,7 @@ import {
     RestaurantRepository,
     UserRepository,
 } from '../database/repositories';
+import { EMAIL_PATTERN } from '../constants';
 import { BadRequestError, NotFoundError } from '../errors';
 import { IOrderSnapshotItem, OrderStatus, OrderType } from '../types';
 import { executeTransaction } from '../utils';
@@ -17,8 +18,6 @@ import {
     resolveEffectiveUnitPrice,
 } from './order-payment.helper';
 import { dispatchOrderReceiptEmailJob, mapSnapshotItemsToReceiptItems } from './order-receipt.helper';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const isEmailContact = (value: string): boolean => EMAIL_PATTERN.test(value.trim());
 

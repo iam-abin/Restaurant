@@ -1,16 +1,6 @@
 import otpGenerator from 'otp-generator';
 import { OtpConfig } from '../types';
-import { OTP_LENGTH } from '../constants';
-
-// Configuration for OTP generation
-const OTP_CONFIG: OtpConfig = {
-    digits: true,
-    lowerCaseAlphabets: false,
-    upperCaseAlphabets: false,
-    specialChars: false,
-};
-
-const DEFAULT_OTP_RESEND_THRESHOLD: number = 60 * 1000; // 1 minute(in milliseconds)
+import { DEFAULT_OTP_RESEND_THRESHOLD, OTP_CONFIG, OTP_LENGTH } from '../constants';
 
 /**
  * Generates a one-time password (OTP) based on the predefined configuration.

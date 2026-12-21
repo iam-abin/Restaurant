@@ -20,7 +20,8 @@ import {
     IMenuDocument,
     RestaurantModel,
 } from '../database/models';
-import { getPaginationSkipValue, getPaginationTotalNumberOfPages, uploadImageOnCloudinary } from '../utils';
+import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, NotFoundError } from '../errors';
 
 @autoInjectable()
@@ -31,6 +32,7 @@ export class GlobalProductService {
         private readonly restaurantRepository: RestaurantRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
         private readonly categoryRepository?: CategoryRepository,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     private resolveProductCategories = async (
@@ -204,12 +206,13 @@ export class GlobalProductService {
         dto: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
         file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
-        if (!file) throw new BadRequestError('Product image file is required');
+        const providedUrl = (dto as { imageUrl?: string }).imageUrl?.trim() || dto.image?.trim();
+        if (!file && !providedUrl) throw new BadRequestError('Product image file is required');
         const resolvedCategories = await this.resolveProductCategories(dto.categoryId, dto.subCategoryId);
         const cuisineLabel = dto.cuisine?.trim() || resolvedCategories.categoryName || 'general';
         const [cuisineDoc, imageUrl] = await Promise.all([
             this.resolveCuisine(cuisineLabel),
-            uploadImageOnCloudinary(file),
+            file ? this.s3Helper.uploadMulterFile(file, 'menus') : Promise.resolve(providedUrl as string),
         ]);
 
         const created = await this.menuRepository.createMenuItem({
@@ -262,7 +265,15 @@ export class GlobalProductService {
             const cuisineDoc = await this.resolveCuisine(dto.cuisine);
             cuisineId = cuisineDoc._id.toString();
         }
-        const imageUrl = file ? await uploadImageOnCloudinary(file) : undefined;
+        let imageUrl: string | undefined;
+        if (dto.clearImage) {
+            imageUrl = '';
+        } else if (file) {
+            imageUrl = await this.s3Helper.uploadMulterFile(file, 'menus');
+        } else {
+            const candidate = dto.imageUrl?.trim() || dto.image?.trim();
+            if (candidate) imageUrl = candidate;
+        }
 
         const updated = await this.menuRepository.updateMenuItem(menuItemId, {
             ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -279,9 +290,12 @@ export class GlobalProductService {
                   }
                 : {}),
             ...(cuisineId ? { cuisineId } : {}),
-            ...(imageUrl ? { imageUrl } : {}),
+            ...(imageUrl !== undefined ? { imageUrl } : {}),
         });
         if (!updated) throw new NotFoundError('Global product not found');
+        if (imageUrl !== undefined) {
+            await this.s3Helper.deleteIfReplaced(existing.imageUrl, imageUrl);
+        }
         return updated;
     };
 

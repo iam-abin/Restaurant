@@ -1,5 +1,5 @@
 import path from 'path';
-import { buildRotateTransportOptions, getLogDirectories } from '../../src/utils';
+import { buildRotateTransportOptions, formatErrorReason, getLogDirectories } from '../../src/utils';
 
 describe('winston logger directory structure & rotation', () => {
     it('places error-logs and app-logs inside backend logs directory', () => {
@@ -8,6 +8,21 @@ describe('winston logger directory structure & rotation', () => {
         expect(dirs.logsBaseDir.endsWith(path.join('backend', 'logs'))).toBe(true);
         expect(dirs.errorLogsDir).toBe(path.join(dirs.logsBaseDir, 'error-logs'));
         expect(dirs.appLogsDir).toBe(path.join(dirs.logsBaseDir, 'app-logs'));
+    });
+
+    it('formats nested fetch causes so ECONNREFUSED reasons appear in error logs', () => {
+        const rootCause = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:6333'), {
+            code: 'ECONNREFUSED',
+            address: '127.0.0.1',
+            port: 6333,
+        });
+        const outer = new TypeError('fetch failed');
+        (outer as Error & { cause?: unknown }).cause = rootCause;
+
+        const formatted = formatErrorReason(outer);
+        expect(formatted).toContain('fetch failed');
+        expect(formatted).toContain('code=ECONNREFUSED');
+        expect(formatted).toContain('target=127.0.0.1:6333');
     });
 
     it('configures date-wise subfolders, zip archiving on daily/20m rotation, and 14d deletion', () => {

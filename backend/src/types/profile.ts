@@ -7,9 +7,12 @@ export interface IProfile {
     addressId: string;
     image: string;
     imageUrl?: string;
+    clearImage?: boolean;
 }
 
-export type ProfileUpdate = Partial<Pick<IProfile, 'image'> & Pick<IUser, 'name'> & Omit<IAddress, 'userId'>>;
+export type ProfileUpdate = Partial<
+    Pick<IProfile, 'image' | 'imageUrl' | 'clearImage'> & Pick<IUser, 'name'> & Omit<IAddress, 'userId'>
+>;
 
 export interface IProfilesData {
     profiles: IProfileDocument[];

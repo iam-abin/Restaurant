@@ -8,6 +8,7 @@ import AppDialog from '../common/AppDialog';
 import { MenuFormSchema, menuSchema, validateWithSchema } from '../../schema';
 import { IResponse } from '../../types/api';
 import { addMenuItemApi } from '../../api/apiMethods/menu';
+import { uploadFileDirectlyToS3 } from '../../api/apiMethods/storage';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { searchCuisineApi } from '../../api/apiMethods/cuisine';
 import { ICuisineResponse1, IMenu } from '../../types';
@@ -114,6 +115,12 @@ const MenuModal: React.FC<IMenuModalProps> = ({
         const validated = validation.data;
         setIsLoading(true);
         try {
+            let uploadedImageUrl = '';
+            if (validated.image) {
+                const s3Result = await uploadFileDirectlyToS3('menus', validated.image);
+                uploadedImageUrl = s3Result.fileUrl;
+            }
+
             const formData = new FormData();
             formData.append('name', validated.name);
             if (validated.description) {
@@ -123,7 +130,7 @@ const MenuModal: React.FC<IMenuModalProps> = ({
             formData.append('price', validated.price.toString());
             formData.append('salePrice', (validated.salePrice ?? 0).toString());
             formData.append('featured', validated.featured.toString());
-            if (validated.image) formData.append('image', validated.image);
+            if (uploadedImageUrl) formData.append('imageUrl', uploadedImageUrl);
 
             const restaurantId = restaurantData?.restaurant._id;
             if (!restaurantId) {

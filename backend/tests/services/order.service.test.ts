@@ -433,65 +433,17 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
         });
     });
 
-    test('createOrder (COD) confirms order and enqueues receipt email job', async () => {
-        const { service, orderRepository, restaurantRepository, cartRepository, addressRepository } =
-            createMocks();
-        const enqueueSpy = jest.spyOn(orderEmailQueue, 'enqueueOrderReceiptEmail').mockResolvedValue(true);
+    test('createOrder rejects cash/COD payment from customer checkout and allows only online payment', async () => {
+        const { service, orderRepository } = createMocks();
 
-        restaurantRepository.findRestaurantById.mockResolvedValue({
-            _id: 'rest-1',
-            name: 'Restro Flagship',
-            isBlocked: false,
-        });
-        cartRepository.findCartItemsByRestaurant.mockResolvedValue([
-            {
-                _id: 'cart-1',
-                quantity: 2,
-                itemId: {
-                    _id: 'menu-1',
-                    name: 'Margherita Pizza',
-                    price: 250,
-                    isGlobal: false,
-                    isClosed: false,
-                },
-            },
-        ]);
-        addressRepository.findAddressByUserId.mockResolvedValue(null);
-        orderRepository.createOrder.mockResolvedValue({
-            _id: 'order-cod-1',
-            userId: 'user-1',
-            restaurantId: 'rest-1',
-            orderType: 'dine_in',
-            totalAmount: 500,
-            status: OrderStatus.CONFIRMED,
-            paymentMethod: 'cod',
-            paymentStatus: 'pending',
-            createdAt: new Date('2026-12-17T12:00:00.000Z'),
-        });
+        await expect(
+            service.createOrder('user-1', {
+                restaurantId: 'rest-1',
+                paymentMethod: 'cod',
+                orderType: 'dine_in',
+            }),
+        ).rejects.toThrow(/online payment/i);
 
-        const result = await service.createOrder('user-1', {
-            restaurantId: 'rest-1',
-            paymentMethod: 'cod',
-            orderType: 'dine_in',
-        });
-
-        expect(result).toEqual({
-            orderId: 'order-cod-1',
-            paymentMethod: 'cod',
-            orderType: 'dine_in',
-        });
-        expect(enqueueSpy).toHaveBeenCalledTimes(1);
-        expect(enqueueSpy).toHaveBeenCalledWith({
-            orderId: 'order-cod-1',
-            customerName: 'Abin Varghese',
-            recipientEmail: 'abin@example.com',
-            branchName: 'Restro Flagship',
-            orderType: 'dine_in',
-            paymentMethod: 'cod',
-            paymentStatus: 'pending',
-            totalAmount: 500,
-            placedAt: '2026-12-17T12:00:00.000Z',
-            items: [{ name: 'Margherita Pizza', quantity: 2, unitPrice: 250 }],
-        });
+        expect(orderRepository.createOrder).not.toHaveBeenCalled();
     });
 });

@@ -125,7 +125,55 @@ describe('Order, Cart & Stripe Webhook Routes (Supertest)', () => {
         expect(okRes.body.data._id).toBe('cart-1');
     });
 
-    test('POST /api/v1/order/payment/checkout supports COD & Stripe and rejects invalid payment methods', async () => {
+    test('POST /api/v1/cart rejects non-customer roles (admin, branchAdmin, branchExecutive) with 403', async () => {
+        for (const blockedRole of [
+            UserRole.SUPER_ADMIN,
+            UserRole.ADMIN,
+            UserRole.BRANCH_ADMIN,
+            UserRole.BRANCH_EXECUTIVE,
+        ]) {
+            const token = createJwtAccessToken({
+                userId: '507f1f77bcf86cd799439022',
+                role: blockedRole,
+                userType: 'company',
+                sessionId: `sess-${blockedRole}`,
+            });
+            mockCompanyUserRepo.findById.mockResolvedValueOnce({
+                _id: '507f1f77bcf86cd799439022',
+                name: 'Company User',
+                email: 'company@test.com',
+                isVerified: true,
+                isBlocked: false,
+            });
+
+            const res = await request(app)
+                .post('/api/v1/cart')
+                .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+                .send({ itemId: orderId, restaurantId });
+            expect(res.status).toBe(403);
+        }
+    });
+
+    test('POST /api/v1/order/payment/checkout allows only customers, enforces take_home/dine_in & Stripe-only payment', async () => {
+        const companyToken = createJwtAccessToken({
+            userId: '507f1f77bcf86cd799439022',
+            role: UserRole.ADMIN,
+            userType: 'company',
+            sessionId: 'sess-admin',
+        });
+        mockCompanyUserRepo.findById.mockResolvedValueOnce({
+            _id: '507f1f77bcf86cd799439022',
+            name: 'Admin',
+            email: 'admin@test.com',
+            isVerified: true,
+            isBlocked: false,
+        });
+        const nonCustomerRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${companyToken}`])
+            .send({ restaurantId, orderType: 'take_home', paymentMethod: 'stripe' });
+        expect(nonCustomerRes.status).toBe(403);
+
         const token = createJwtAccessToken({
             userId: customerId,
             role: UserRole.USER,
@@ -141,19 +189,30 @@ describe('Order, Cart & Stripe Webhook Routes (Supertest)', () => {
         });
         mockRbacService.getEffectivePermissionsForAccount.mockResolvedValue([PERMISSIONS.ORDER_CREATE]);
 
-        const badPaymentRes = await request(app)
-            .post('/api/v1/order/payment/checkout')
-            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
-            .send({ restaurantId, paymentMethod: 'crypto' });
-        expect(badPaymentRes.status).toBe(400);
-
-        mockOrderService.createOrder.mockResolvedValueOnce({ orderId, paymentMethod: 'cod' });
-        const codRes = await request(app)
+        const codRejectedRes = await request(app)
             .post('/api/v1/order/payment/checkout')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
             .send({ restaurantId, paymentMethod: 'cod' });
-        expect(codRes.status).toBe(201);
-        expect(codRes.body.data.paymentMethod).toBe('cod');
+        expect(codRejectedRes.status).toBe(400);
+
+        const invalidTypeRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+            .send({ restaurantId, orderType: 'delivery', paymentMethod: 'stripe' });
+        expect(invalidTypeRes.status).toBe(400);
+
+        mockOrderService.createOrder.mockResolvedValueOnce({
+            orderId,
+            paymentMethod: 'stripe',
+            orderType: 'dine_in',
+            stripePaymentUrl: 'https://checkout.stripe.com/pay/cs_ok_1',
+        });
+        const okRes = await request(app)
+            .post('/api/v1/order/payment/checkout')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
+            .send({ restaurantId, orderType: 'dine_in', paymentMethod: 'stripe' });
+        expect(okRes.status).toBe(201);
+        expect(okRes.body.data.paymentMethod).toBe('stripe');
     });
 
     test('PATCH /api/v1/order/restaurant/status/:orderId rejects outfordelivery and allows preparing/delivered', async () => {
@@ -433,7 +492,7 @@ describe('Order, Cart & Stripe Webhook Routes (Supertest)', () => {
             .post('/api/v1/order/payment/checkout')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${token}`])
             .set('Idempotency-Key', 'route-idem-key-1234')
-            .send({ restaurantId, paymentMethod: 'cod' });
+            .send({ restaurantId, paymentMethod: 'stripe', orderType: 'dine_in' });
         expect(conflictRes.status).toBe(409);
     });
 });

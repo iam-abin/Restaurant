@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
 import { MenuModel } from '../../src/database/models';
 import { LandingShowcaseService } from '../../src/services/landing-showcase.service';
-import * as utils from '../../src/utils';
 import { UserRole } from '../../src/types';
 
 jest.mock('../../src/database/models', () => ({
@@ -18,22 +17,18 @@ jest.mock('../../src/database/models', () => ({
     },
 }));
 
-jest.mock('../../src/utils', () => {
-    const actual = jest.requireActual('../../src/utils');
-    return {
-        ...actual,
-        uploadImageOnCloudinary: jest.fn(),
-    };
-});
-
 describe('LandingShowcaseService', () => {
     const createService = () => {
         const platformSettingsRepository = {
-            getSettings: jest.fn(),
+            getSettings: jest.fn().mockResolvedValue(null),
             upsertLandingShowcase: jest.fn(),
         };
-        const service = new LandingShowcaseService(platformSettingsRepository as never);
-        return { service, platformSettingsRepository };
+        const s3Helper = {
+            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/new-banner.jpg'),
+            deleteByUrlOrKey: jest.fn().mockResolvedValue(true),
+        };
+        const service = new LandingShowcaseService(platformSettingsRepository as never, s3Helper as never);
+        return { service, platformSettingsRepository, s3Helper };
     };
 
     beforeEach(() => {
@@ -95,14 +90,20 @@ describe('LandingShowcaseService', () => {
         expect(platformSettingsRepository.upsertLandingShowcase).not.toHaveBeenCalled();
     });
 
-    test('updateLandingShowcase uploads new files, preserves slot order, and saves spotlight dishes', async () => {
-        const { service, platformSettingsRepository } = createService();
+    test('updateLandingShowcase uploads new files, preserves slot order, deletes removed banners, and saves spotlight dishes', async () => {
+        const { service, platformSettingsRepository, s3Helper } = createService();
         const dishId = '507f1f77bcf86cd799439011';
 
         (MenuModel.countDocuments as jest.Mock).mockResolvedValue(1);
-        (utils.uploadImageOnCloudinary as jest.Mock).mockResolvedValue(
-            'https://cdn.example.com/new-banner.jpg',
-        );
+        platformSettingsRepository.getSettings.mockResolvedValueOnce({
+            landingShowcase: {
+                bannerImages: [
+                    'https://cdn.example.com/old-existing.jpg',
+                    'https://cdn.example.com/removed-banner.jpg',
+                ],
+                spotlightProductIds: [],
+            },
+        });
         platformSettingsRepository.upsertLandingShowcase.mockResolvedValue({});
 
         const menuChain = {
@@ -157,6 +158,7 @@ describe('LandingShowcaseService', () => {
             'https://cdn.example.com/existing-1.jpg',
             'https://cdn.example.com/new-banner.jpg',
         ]);
+        expect(s3Helper.deleteByUrlOrKey).toHaveBeenCalledWith('https://cdn.example.com/removed-banner.jpg');
         expect(result.spotlightProductIds).toEqual([dishId]);
         expect(result.spotlightProducts).toHaveLength(1);
     });

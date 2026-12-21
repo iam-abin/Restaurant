@@ -4,8 +4,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { errorHandler } from '../../src/middlewares/error.handler';
-import { PERMISSIONS } from '../../src/constants';
-import { DEFAULT_PLATFORM_FEATURES } from '../../src/helpers/feature-settings.helper';
+import { DEFAULT_PLATFORM_FEATURES, PERMISSIONS } from '../../src/constants';
 import { TokenType, UserRole } from '../../src/types';
 import { createJwtAccessToken } from '../../src/utils';
 

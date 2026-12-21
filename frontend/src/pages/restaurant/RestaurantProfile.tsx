@@ -5,10 +5,12 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { RestaurantFormSchema, restaurantFromSchema, validateWithSchema } from '../../schema';
-import { updateRestaurantApi } from '../../api/apiMethods';
+import { updateRestaurantApi, uploadFileDirectlyToS3 } from '../../api/apiMethods';
 import { IResponse, ICuisineResponse, IRestaurant, IUser } from '../../types';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { fetchMyRestaurant } from '../../redux/thunk/restaurantThunk';
@@ -22,7 +24,14 @@ import BranchFeatureSettingsCard from '../../components/common/BranchFeatureSett
 import SettingsSubTabs, { ISettingsSubTabItem } from '../../components/settings/SettingsSubTabs';
 import AppearanceSettingsPanel from '../../components/settings/AppearanceSettingsPanel';
 
-type BranchSettingsTab = 'general' | 'appearance';
+type BranchSettingsTab = 'general' | 'appearance' | 'hours' | 'features';
+
+const resolveTabFromParam = (tabParam: string | null): BranchSettingsTab => {
+    if (tabParam === 'appearance') return 'appearance';
+    if (tabParam === 'hours') return 'hours';
+    if (tabParam === 'features') return 'features';
+    return 'general';
+};
 
 const getInitialBranchForm = (restaurant: IRestaurant | null): RestaurantFormSchema => ({
     name: restaurant?.name || restaurant?.ownerId?.name || '',
@@ -44,12 +53,13 @@ const RestaurantProfile: React.FC = () => {
     const dispatch = useAppDispatch();
     const { showConfirmation } = useConfirmationContext();
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab: BranchSettingsTab = searchParams.get('tab') === 'appearance' ? 'appearance' : 'general';
-    const [activeTab, setActiveTab] = useState<BranchSettingsTab>(initialTab);
+    const [activeTab, setActiveTab] = useState<BranchSettingsTab>(() =>
+        resolveTabFromParam(searchParams.get('tab')),
+    );
 
     const handleTabChange = (nextTab: BranchSettingsTab): void => {
         setActiveTab(nextTab);
-        setSearchParams(nextTab === 'appearance' ? { tab: 'appearance' } : {}, { replace: true });
+        setSearchParams(nextTab === 'general' ? {} : { tab: nextTab }, { replace: true });
     };
 
     const {
@@ -63,6 +73,7 @@ const RestaurantProfile: React.FC = () => {
 
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [removeExistingImage, setRemoveExistingImage] = useState<boolean>(false);
     const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined);
     const [input, setInput] = useState<RestaurantFormSchema>(() => getInitialBranchForm(restaurant));
     const [errors, setErrors] = useState<Partial<Record<keyof RestaurantFormSchema, string>>>({});
@@ -75,22 +86,24 @@ const RestaurantProfile: React.FC = () => {
         if (!restaurant) return;
         setInput(getInitialBranchForm(restaurant));
         setSelectedFile(null);
+        setRemoveExistingImage(false);
     }, [restaurant]);
 
     useEffect(() => {
         if (!selectedFile) {
-            setPreviewUrl(restaurant?.imageUrl || undefined);
+            setPreviewUrl(removeExistingImage ? undefined : restaurant?.imageUrl || undefined);
             return;
         }
         const objectUrl = URL.createObjectURL(selectedFile);
         setPreviewUrl(objectUrl);
         return () => URL.revokeObjectURL(objectUrl);
-    }, [selectedFile, restaurant?.imageUrl]);
+    }, [selectedFile, restaurant?.imageUrl, removeExistingImage]);
 
     const baseline = useMemo(() => getInitialBranchForm(restaurant), [restaurant]);
 
     const hasUnsavedChanges =
         Boolean(selectedFile) ||
+        removeExistingImage ||
         input.name !== baseline.name ||
         input.city !== baseline.city ||
         input.country !== baseline.country ||
@@ -120,12 +133,14 @@ const RestaurantProfile: React.FC = () => {
 
     const handleImageSelect = (file: File): void => {
         setSelectedFile(file);
+        setRemoveExistingImage(false);
         setInput((prev) => ({ ...prev, image: file }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
 
     const handleClearImage = (): void => {
         setSelectedFile(null);
+        if (!selectedFile) setRemoveExistingImage(true);
         setInput((prev) => ({ ...prev, image: undefined }));
         setErrors((prev) => ({ ...prev, image: undefined }));
     };
@@ -142,6 +157,7 @@ const RestaurantProfile: React.FC = () => {
     const handleResetChanges = (): void => {
         setInput(baseline);
         setSelectedFile(null);
+        setRemoveExistingImage(false);
         setErrors({});
     };
 
@@ -164,19 +180,28 @@ const RestaurantProfile: React.FC = () => {
 
         setIsSaving(true);
         try {
+            let uploadedImageUrl = '';
+            if (validated.image) {
+                const s3Result = await uploadFileDirectlyToS3('restaurants', validated.image);
+                uploadedImageUrl = s3Result.fileUrl;
+            }
+
             const formData = new FormData();
             formData.append('name', validated.name);
             formData.append('city', validated.city);
             formData.append('country', validated.country);
             formData.append('deliveryTime', validated.deliveryTime.toString());
             formData.append('phone', validated.phone);
-            if (validated.image) {
-                formData.append('image', validated.image);
+            if (uploadedImageUrl) {
+                formData.append('imageUrl', uploadedImageUrl);
+            } else if (removeExistingImage) {
+                formData.append('clearImage', 'true');
             }
 
             const response: IResponse = await updateRestaurantApi(formData);
             hotToastMessage(response.message, 'success');
             setSelectedFile(null);
+            setRemoveExistingImage(false);
             await dispatch(fetchMyRestaurant());
         } catch (error: unknown) {
             hotToastMessage((error as Error).message, 'error');
@@ -200,7 +225,7 @@ const RestaurantProfile: React.FC = () => {
     const branchTabs: ISettingsSubTabItem<BranchSettingsTab>[] = [
         {
             id: 'general',
-            label: 'Branch Profile & Controls',
+            label: 'Branch Profile',
             icon: <StorefrontOutlinedIcon sx={{ fontSize: 17 }} />,
             ...(hasUnsavedChanges ? { badge: 'Unsaved' } : {}),
         },
@@ -209,23 +234,21 @@ const RestaurantProfile: React.FC = () => {
             label: 'Appearance & Themes',
             icon: <PaletteOutlinedIcon sx={{ fontSize: 17 }} />,
         },
+        {
+            id: 'hours',
+            label: 'Hours & Holidays',
+            icon: <ScheduleOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
+        {
+            id: 'features',
+            label: 'Features & Payments',
+            icon: <TuneOutlinedIcon sx={{ fontSize: 17 }} />,
+        },
     ];
 
     const renderGeneralTab = () => {
-        if (!restaurantData && restaurantStatus === 'loading') {
-            return <BranchSettingsSkeleton />;
-        }
-
-        if (!restaurantData && restaurantStatus === 'failed') {
-            return (
-                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
-                    <ApiErrorState
-                        message={restaurantError || 'Unable to load branch settings.'}
-                        onRetry={() => dispatch(fetchMyRestaurant())}
-                    />
-                </div>
-            );
-        }
+        const fallback = renderBranchStatusFallback();
+        if (fallback) return fallback;
 
         const locationLine = [input.city, input.country].filter(Boolean).join(', ');
 
@@ -261,7 +284,7 @@ const RestaurantProfile: React.FC = () => {
                         selectedFileName={selectedFile?.name}
                         imageError={errors.image}
                         onImageSelect={handleImageSelect}
-                        onImageClear={selectedFile ? handleClearImage : undefined}
+                        onImageClear={selectedFile || previewUrl ? handleClearImage : undefined}
                         readinessFields={readinessFields}
                         completedCount={completedCount}
                         isProfileIncomplete={isProfileIncomplete}
@@ -452,26 +475,57 @@ const RestaurantProfile: React.FC = () => {
                         </div>
                     </div>
                 </form>
-
-                {restaurant?._id && (
-                    <div className="pt-2 space-y-6">
-                        <BranchTimingHolidayPanel
-                            restaurantId={restaurant._id}
-                            branchName={restaurant.name}
-                            accentColor="emerald"
-                            onUpdated={() => {
-                                void dispatch(fetchMyRestaurant());
-                            }}
-                        />
-                        <BranchFeatureSettingsCard
-                            restaurantId={restaurant._id}
-                            branchName={restaurant.name}
-                            accentColor="emerald"
-                        />
-                    </div>
-                )}
             </div>
         );
+    };
+
+    const renderBranchStatusFallback = () => {
+        if (!restaurantData && restaurantStatus === 'loading') {
+            return <BranchSettingsSkeleton />;
+        }
+        if (!restaurantData && restaurantStatus === 'failed') {
+            return (
+                <div className="bg-white rounded-2xl border border-rose-200/90 shadow-sm my-4">
+                    <ApiErrorState
+                        message={restaurantError || 'Unable to load branch settings.'}
+                        onRetry={() => dispatch(fetchMyRestaurant())}
+                    />
+                </div>
+            );
+        }
+        return null;
+    };
+
+    const renderActiveTab = () => {
+        if (activeTab === 'appearance') {
+            return <AppearanceSettingsPanel accentColor="emerald" />;
+        }
+        if (activeTab === 'hours') {
+            const fallback = renderBranchStatusFallback();
+            if (fallback || !restaurant?._id) return fallback;
+            return (
+                <BranchTimingHolidayPanel
+                    restaurantId={restaurant._id}
+                    branchName={restaurant.name}
+                    accentColor="emerald"
+                    onUpdated={() => {
+                        void dispatch(fetchMyRestaurant());
+                    }}
+                />
+            );
+        }
+        if (activeTab === 'features') {
+            const fallback = renderBranchStatusFallback();
+            if (fallback || !restaurant?._id) return fallback;
+            return (
+                <BranchFeatureSettingsCard
+                    restaurantId={restaurant._id}
+                    branchName={restaurant.name}
+                    accentColor="emerald"
+                />
+            );
+        }
+        return renderGeneralTab();
     };
 
     return (
@@ -483,11 +537,7 @@ const RestaurantProfile: React.FC = () => {
                 accentColor="emerald"
             />
 
-            {activeTab === 'appearance' ? (
-                <AppearanceSettingsPanel accentColor="emerald" />
-            ) : (
-                renderGeneralTab()
-            )}
+            {renderActiveTab()}
         </div>
     );
 };

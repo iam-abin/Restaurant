@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { mongoIdSchema, trimmedString } from './common.validation';
-
-const OTP_LENGTH = 6;
+import { OTP_LENGTH } from './validation-limits';
 
 export const verifyOtpSchema = z
     .object({

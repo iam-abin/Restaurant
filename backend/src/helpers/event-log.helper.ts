@@ -1,22 +1,12 @@
 import { appConfig } from '../config/app-config';
-import { ActionResolution, BLOCK_TOGGLE_RULES, STATIC_ACTION_RULES } from './event-log.rules';
+import {
+    ActionResolution,
+    BLOCK_TOGGLE_RULES,
+    EVENT_LOG_SENSITIVE_KEYS,
+    STATIC_ACTION_RULES,
+} from '../constants';
 
 export type { ActionResolution };
-
-const SENSITIVE_KEYS = new Set([
-    'password',
-    'newPassword',
-    'confirmPassword',
-    'token',
-    'jwtAccessToken',
-    'jwtRefreshToken',
-    'resetToken',
-    'otp',
-    'secret',
-    'image',
-    'imageBase64',
-    'credential',
-]);
 
 type Dict = Record<string, unknown>;
 
@@ -337,7 +327,7 @@ const sanitizeValue = (value: unknown, depth = 0): unknown => {
     if (typeof value === 'object') {
         const sanitized: Record<string, unknown> = {};
         for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-            if (SENSITIVE_KEYS.has(key)) {
+            if (EVENT_LOG_SENSITIVE_KEYS.has(key)) {
                 sanitized[key] = '[REDACTED]';
                 continue;
             }

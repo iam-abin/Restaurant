@@ -1,18 +1,7 @@
+import { DEFAULT_PLATFORM_FEATURES } from '../constants';
 import { IBranchFeatureSettings, IPlatformFeatureSettings, PaymentMethodType } from '../types';
 import { IRestaurantDocument } from '../database/models';
 import { BadRequestError } from '../errors';
-
-export const DEFAULT_PLATFORM_FEATURES: IPlatformFeatureSettings = {
-    checkoutEnabled: true,
-    cartEnabled: true,
-    paymentMethods: {
-        stripe: true,
-        cod: true,
-    },
-    ratingsEnabled: true,
-    blogsEnabled: true,
-    supportTicketsEnabled: true,
-};
 
 export const normalizePlatformFeatures = (
     raw?: Partial<IPlatformFeatureSettings> | null,
@@ -43,6 +32,10 @@ export const normalizePlatformFeatures = (
         typeof raw?.supportTicketsEnabled === 'boolean'
             ? raw.supportTicketsEnabled
             : DEFAULT_PLATFORM_FEATURES.supportTicketsEnabled,
+    chatbotEnabled:
+        typeof raw?.chatbotEnabled === 'boolean'
+            ? raw.chatbotEnabled
+            : DEFAULT_PLATFORM_FEATURES.chatbotEnabled,
 });
 
 export const pickBranchFeatures = (features: IPlatformFeatureSettings): IBranchFeatureSettings => ({

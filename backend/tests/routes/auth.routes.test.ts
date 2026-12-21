@@ -163,6 +163,33 @@ describe('Auth Routes (Supertest)', () => {
         expect(blocked.status).toBe(429);
     });
 
+    test('POST /api/v1/auth/signup blocks disposable emails using fakeout and allows normal emails', async () => {
+        const blockedRes = await request(app).post('/api/v1/auth/signup').send({
+            name: 'Temp User',
+            email: 'tempuser@mailinator.com',
+            phone: '9876543210',
+            password: 'password123',
+            role: UserRole.USER,
+        });
+        expect(blockedRes.status).toBe(400);
+        expect(mockUserService.signUp).not.toHaveBeenCalled();
+
+        mockUserService.signUp.mockResolvedValueOnce({
+            user: { _id: 'cust-new', name: 'Real User', email: 'realuser@gmail.com', role: UserRole.USER },
+            otpOrTokenExpiresAt: new Date(),
+        });
+
+        const okRes = await request(app).post('/api/v1/auth/signup').send({
+            name: 'Real User',
+            email: 'realuser@gmail.com',
+            phone: '9876543210',
+            password: 'password123',
+            role: UserRole.USER,
+        });
+        expect(okRes.status).toBe(201);
+        expect(mockUserService.signUp).toHaveBeenCalledTimes(1);
+    });
+
     test('GET /api/v1/auth/sessions returns 401 without token and 200 with valid session cookie', async () => {
         const unauthRes = await request(app).get('/api/v1/auth/sessions');
         expect(unauthRes.status).toBe(401);

@@ -104,6 +104,9 @@ const AppDialog: React.FC<AppDialogProps> = ({
             <DialogContent
                 dividers
                 sx={{
+                    flex: '1 1 auto',
+                    minHeight: 0,
+                    overflowY: 'auto',
                     p: { xs: 2.5, sm: 3 },
                     ...(surfaceContent
                         ? {
@@ -153,11 +156,14 @@ const AppDialog: React.FC<AppDialogProps> = ({
                     borderRadius: '20px',
                     boxShadow: '0 24px 56px -12px rgba(2, 6, 23, 0.35)',
                     overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    maxHeight: 'calc(100dvh - 48px)',
                 },
             }}
         >
             {onSubmit ? (
-                <form noValidate onSubmit={onSubmit}>
+                <form noValidate onSubmit={onSubmit} className="flex flex-col min-h-0 flex-1 overflow-hidden">
                     {inner}
                 </form>
             ) : (

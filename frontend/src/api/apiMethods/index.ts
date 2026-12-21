@@ -1,6 +1,7 @@
 export * from './auth';
 export * from './blog';
 export * from './cart';
+export * from './chatbot';
 export * from './cuisine';
 export * from './dashboard';
 export * from './event-log';
@@ -11,4 +12,5 @@ export * from './profile';
 export * from './rating';
 export * from './rbac';
 export * from './restaurant';
+export * from './storage';
 export * from './support';

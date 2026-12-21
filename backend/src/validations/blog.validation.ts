@@ -3,10 +3,29 @@ import { BLOG_STATUSES, BLOG_TEMPLATES } from '../types';
 import {
     emptyToUndefined,
     enumSchema,
+    optionalBooleanFromInput,
     optionalTrimmedString,
     paginationQuerySchema,
     trimmedString,
 } from './common.validation';
+import {
+    BLOG_CATEGORY_MAX_LENGTH,
+    BLOG_CATEGORY_MIN_LENGTH,
+    BLOG_CONTENT_MAX_LENGTH,
+    BLOG_CONTENT_MIN_LENGTH,
+    BLOG_EXCERPT_MAX_LENGTH,
+    BLOG_EXCERPT_MIN_LENGTH,
+    BLOG_HIGHLIGHT_MAX_LENGTH,
+    BLOG_MAX_TAGS,
+    BLOG_SLUG_MAX_LENGTH,
+    BLOG_SLUG_MIN_LENGTH,
+    BLOG_TAG_MAX_LENGTH,
+    BLOG_TAG_MIN_LENGTH,
+    BLOG_TITLE_MAX_LENGTH,
+    BLOG_TITLE_MIN_LENGTH,
+    MAX_SEARCH_LENGTH,
+    MAX_URL_LENGTH,
+} from './validation-limits';
 
 const parseTagsInput = (val: unknown): unknown => {
     if (val === undefined || val === null || val === '') return undefined;
@@ -31,46 +50,55 @@ const parseTagsInput = (val: unknown): unknown => {
 
 const optionalTagsSchema = z.preprocess(
     parseTagsInput,
-    z.array(z.string().trim().min(1).max(30)).max(10, 'Maximum 10 tags allowed').optional(),
+    z
+        .array(z.string().trim().min(BLOG_TAG_MIN_LENGTH).max(BLOG_TAG_MAX_LENGTH))
+        .max(BLOG_MAX_TAGS, `Maximum ${BLOG_MAX_TAGS} tags allowed`)
+        .optional(),
 );
 
 const blogContentSchema = z
     .string({ error: 'Blog content is required' })
     .trim()
-    .min(10, 'Blog content must be at least 10 characters long')
-    .max(50000, 'Blog content must not exceed 50000 characters');
+    .min(BLOG_CONTENT_MIN_LENGTH, `Blog content must be at least ${BLOG_CONTENT_MIN_LENGTH} characters long`)
+    .max(BLOG_CONTENT_MAX_LENGTH, `Blog content must not exceed ${BLOG_CONTENT_MAX_LENGTH} characters`);
 
 export const createBlogSchema = z
     .object({
-        title: trimmedString('Blog title', 3, 160),
-        excerpt: trimmedString('Excerpt', 10, 400),
+        title: trimmedString('Blog title', BLOG_TITLE_MIN_LENGTH, BLOG_TITLE_MAX_LENGTH),
+        excerpt: trimmedString('Excerpt', BLOG_EXCERPT_MIN_LENGTH, BLOG_EXCERPT_MAX_LENGTH),
         content: blogContentSchema,
         template: enumSchema(BLOG_TEMPLATES, 'Template is required', 'Invalid blog template'),
-        category: optionalTrimmedString('Category', 50, 2),
+        category: optionalTrimmedString('Category', BLOG_CATEGORY_MAX_LENGTH, BLOG_CATEGORY_MIN_LENGTH),
         tags: optionalTagsSchema,
-        coverImageUrl: optionalTrimmedString('Cover image URL', 2048),
-        highlightText: optionalTrimmedString('Highlight text', 300),
+        coverImageUrl: optionalTrimmedString('Cover image URL', MAX_URL_LENGTH),
+        clearCoverImage: optionalBooleanFromInput('clearCoverImage'),
+        highlightText: optionalTrimmedString('Highlight text', BLOG_HIGHLIGHT_MAX_LENGTH),
         status: emptyToUndefined(z.enum(BLOG_STATUSES).optional()),
     })
     .strict();
 
 export const updateBlogSchema = z
     .object({
-        title: emptyToUndefined(trimmedString('Blog title', 3, 160).optional()),
-        excerpt: emptyToUndefined(trimmedString('Excerpt', 10, 400).optional()),
+        title: emptyToUndefined(
+            trimmedString('Blog title', BLOG_TITLE_MIN_LENGTH, BLOG_TITLE_MAX_LENGTH).optional(),
+        ),
+        excerpt: emptyToUndefined(
+            trimmedString('Excerpt', BLOG_EXCERPT_MIN_LENGTH, BLOG_EXCERPT_MAX_LENGTH).optional(),
+        ),
         content: emptyToUndefined(blogContentSchema.optional()),
         template: emptyToUndefined(z.enum(BLOG_TEMPLATES).optional()),
-        category: optionalTrimmedString('Category', 50, 2),
+        category: optionalTrimmedString('Category', BLOG_CATEGORY_MAX_LENGTH, BLOG_CATEGORY_MIN_LENGTH),
         tags: optionalTagsSchema,
-        coverImageUrl: optionalTrimmedString('Cover image URL', 2048),
-        highlightText: optionalTrimmedString('Highlight text', 300),
+        coverImageUrl: optionalTrimmedString('Cover image URL', MAX_URL_LENGTH),
+        clearCoverImage: optionalBooleanFromInput('clearCoverImage'),
+        highlightText: optionalTrimmedString('Highlight text', BLOG_HIGHLIGHT_MAX_LENGTH),
         status: emptyToUndefined(z.enum(BLOG_STATUSES).optional()),
     })
     .strict();
 
 export const getAdminBlogsQuerySchema = paginationQuerySchema
     .extend({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         template: emptyToUndefined(z.enum(BLOG_TEMPLATES).optional()),
         status: emptyToUndefined(z.enum(BLOG_STATUSES).optional()),
     })
@@ -78,13 +106,13 @@ export const getAdminBlogsQuerySchema = paginationQuerySchema
 
 export const getPublicBlogsQuerySchema = paginationQuerySchema
     .extend({
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
         template: emptyToUndefined(z.enum(BLOG_TEMPLATES).optional()),
     })
     .strict();
 
 export const blogSlugParamsSchema = z
     .object({
-        slug: trimmedString('Blog slug', 1, 200),
+        slug: trimmedString('Blog slug', BLOG_SLUG_MIN_LENGTH, BLOG_SLUG_MAX_LENGTH),
     })
     .strict();

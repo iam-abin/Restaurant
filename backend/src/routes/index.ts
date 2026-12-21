@@ -1,6 +1,7 @@
 export * from './auth.routes';
 export * from './blog.routes';
 export * from './cart.routes';
+export * from './chatbot.routes';
 export * from './cuisine.routes';
 export * from './dashboard.routes';
 export * from './event-log.routes';
@@ -11,4 +12,5 @@ export * from './profile.routes';
 export * from './rating.routes';
 export * from './rbac.routes';
 export * from './restaurant.routes';
+export * from './storage.routes';
 export * from './support.routes';

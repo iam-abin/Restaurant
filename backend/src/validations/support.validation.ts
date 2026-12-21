@@ -14,14 +14,25 @@ import {
     paginationQuerySchema,
     trimmedString,
 } from './common.validation';
+import {
+    MAX_SEARCH_LENGTH,
+    SUPPORT_ADMIN_NOTE_MAX_LENGTH,
+    SUPPORT_MESSAGE_MAX_LENGTH,
+    SUPPORT_MESSAGE_MIN_LENGTH,
+    SUPPORT_NAME_MAX_LENGTH,
+    SUPPORT_NAME_MIN_LENGTH,
+    SUPPORT_ORDER_REF_MAX_LENGTH,
+    SUPPORT_SUBJECT_MAX_LENGTH,
+    SUPPORT_SUBJECT_MIN_LENGTH,
+} from './validation-limits';
 
 export const createContactUsSchema = z
     .object({
-        name: trimmedString('Name', 2, 80),
+        name: trimmedString('Name', SUPPORT_NAME_MIN_LENGTH, SUPPORT_NAME_MAX_LENGTH),
         email: emailSchema('Email'),
         phone: optionalPhone10DigitSchema.transform((val) => (val !== undefined ? String(val) : undefined)),
-        subject: trimmedString('Subject', 3, 120),
-        message: trimmedString('Message', 10, 2000),
+        subject: trimmedString('Subject', SUPPORT_SUBJECT_MIN_LENGTH, SUPPORT_SUBJECT_MAX_LENGTH),
+        message: trimmedString('Message', SUPPORT_MESSAGE_MIN_LENGTH, SUPPORT_MESSAGE_MAX_LENGTH),
     })
     .strict();
 
@@ -38,9 +49,9 @@ export const createSupportTicketSchema = z
                 .optional()
                 .default('medium'),
         ),
-        orderReference: optionalTrimmedString('Order reference', 60),
-        subject: trimmedString('Subject', 3, 120),
-        message: trimmedString('Message', 10, 2000),
+        orderReference: optionalTrimmedString('Order reference', SUPPORT_ORDER_REF_MAX_LENGTH),
+        subject: trimmedString('Subject', SUPPORT_SUBJECT_MIN_LENGTH, SUPPORT_SUBJECT_MAX_LENGTH),
+        message: trimmedString('Message', SUPPORT_MESSAGE_MIN_LENGTH, SUPPORT_MESSAGE_MAX_LENGTH),
     })
     .strict();
 
@@ -54,7 +65,7 @@ export const adminListSupportQuerySchema = paginationQuerySchema
     .extend({
         type: emptyToUndefined(z.enum(SUPPORT_REQUEST_TYPES as [string, ...string[]]).optional()),
         status: emptyToUndefined(z.enum(SUPPORT_REQUEST_STATUSES as [string, ...string[]]).optional()),
-        search: optionalTrimmedString('Search', 100),
+        search: optionalTrimmedString('Search', MAX_SEARCH_LENGTH),
     })
     .strict();
 
@@ -65,6 +76,6 @@ export const updateSupportStatusSchema = z
             'Status is required',
             `Status must be one of ${SUPPORT_REQUEST_STATUSES.join(', ')}`,
         ),
-        adminNote: optionalTrimmedString('Admin note', 1000),
+        adminNote: optionalTrimmedString('Admin note', SUPPORT_ADMIN_NOTE_MAX_LENGTH),
     })
     .strict();

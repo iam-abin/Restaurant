@@ -1,6 +1,7 @@
 export * from './auth.controller';
 export * from './blog.controller';
 export * from './cart.controller';
+export * from './chatbot.controller';
 export * from './cuisine.controller';
 export * from './dashboard.controller';
 export * from './event-log.controller';
@@ -11,4 +12,5 @@ export * from './profile.controller';
 export * from './rating.controller';
 export * from './rbac.controller';
 export * from './restaurant.controller';
+export * from './storage.controller';
 export * from './support.controller';

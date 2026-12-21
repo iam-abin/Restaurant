@@ -1,6 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 import { IMenu } from '../../types';
 import { omitDocFields } from '../../utils';
+import { MIN_MENU_PRICE } from '../../validations/validation-limits';
 import { IRestaurantDocument } from './restaurant.model';
 
 export interface IMenuDocument
@@ -29,11 +30,11 @@ const menuSchema = new Schema<IMenuDocument>(
         price: {
             type: Number,
             required: true,
-            min: [0, 'Price cannot be less than zero'],
+            min: [MIN_MENU_PRICE, 'Price cannot be less than zero'],
         },
         salePrice: {
             type: Number,
-            min: [0, 'Price cannot be less than zero'],
+            min: [MIN_MENU_PRICE, 'Price cannot be less than zero'],
             validate: {
                 validator: function (value: number) {
                     return value <= this.price;

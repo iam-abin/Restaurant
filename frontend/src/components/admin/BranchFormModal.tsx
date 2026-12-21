@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, TextField } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { createBranchApi, updateBranchApi } from '../../api/apiMethods/restaurant';
+import { uploadFileDirectlyToS3 } from '../../api/apiMethods/storage';
 import { IBranchListItem } from '../../types';
 import { hotToastMessage, IDetectedLocation } from '../../utils';
 import { BranchFormSchema, branchFormSchema, validateWithSchema } from '../../schema';
@@ -38,12 +39,14 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
     const [form, setForm] = useState<IBranchFormState>(INITIAL_STATE);
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string>('');
+    const [removeExistingImage, setRemoveExistingImage] = useState<boolean>(false);
     const [errors, setErrors] = useState<Partial<Record<keyof BranchFormSchema, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
         if (!open) return;
         setErrors({});
+        setRemoveExistingImage(false);
         if (editingBranch) {
             setForm({
                 name: editingBranch.name || '',
@@ -63,6 +66,7 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
 
     const handleFileSelect = (file: File): void => {
         setImageFile(file);
+        setRemoveExistingImage(false);
         setPreviewUrl(URL.createObjectURL(file));
         if (errors.image) setErrors((prev) => ({ ...prev, image: undefined }));
     };
@@ -81,23 +85,31 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
         }
 
         const data = validation.data;
-        const payload = new FormData();
-        payload.append('name', data.name);
-        payload.append('address', data.address);
-        payload.append('city', data.city);
-        payload.append('country', data.country);
-        if (data.deliveryTime !== undefined) {
-            payload.append('deliveryTime', String(data.deliveryTime));
-        }
-        if (data.phone) {
-            payload.append('phone', data.phone);
-        }
-        if (data.image) {
-            payload.append('image', data.image);
-        }
-
         setIsSubmitting(true);
         try {
+            let uploadedImageUrl = '';
+            if (data.image) {
+                const s3Result = await uploadFileDirectlyToS3('restaurants', data.image);
+                uploadedImageUrl = s3Result.fileUrl;
+            }
+
+            const payload = new FormData();
+            payload.append('name', data.name);
+            payload.append('address', data.address);
+            payload.append('city', data.city);
+            payload.append('country', data.country);
+            if (data.deliveryTime !== undefined) {
+                payload.append('deliveryTime', String(data.deliveryTime));
+            }
+            if (data.phone) {
+                payload.append('phone', data.phone);
+            }
+            if (uploadedImageUrl) {
+                payload.append('imageUrl', uploadedImageUrl);
+            } else if (editingBranch && removeExistingImage) {
+                payload.append('clearImage', 'true');
+            }
+
             const res = editingBranch
                 ? await updateBranchApi(editingBranch._id, payload)
                 : await createBranchApi(payload);
@@ -170,10 +182,15 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
                     previewAlt={form.name || 'Branch cover preview'}
                     onFileSelect={handleFileSelect}
                     onClear={
-                        imageFile
+                        imageFile || previewUrl
                             ? () => {
-                                  setImageFile(null);
-                                  setPreviewUrl(editingBranch?.imageUrl || '');
+                                  if (imageFile) {
+                                      setImageFile(null);
+                                      setPreviewUrl(removeExistingImage ? '' : editingBranch?.imageUrl || '');
+                                  } else {
+                                      setPreviewUrl('');
+                                      setRemoveExistingImage(true);
+                                  }
                               }
                             : undefined
                     }

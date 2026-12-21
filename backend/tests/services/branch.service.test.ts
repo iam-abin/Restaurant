@@ -10,7 +10,6 @@ jest.mock('../../src/utils', () => {
         executeTransaction: jest.fn(async (cb: (session: unknown) => Promise<unknown>) =>
             cb({ id: 'mock-session' }),
         ),
-        uploadImageOnCloudinary: jest.fn().mockResolvedValue('https://cdn.example.com/branch.jpg'),
     };
 });
 
@@ -42,6 +41,10 @@ describe('BranchService', () => {
         const sessionService = {
             revokeAllUserSessions: jest.fn().mockResolvedValue(2),
         };
+        const s3Helper = {
+            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/branch.jpg'),
+            deleteIfReplaced: jest.fn().mockResolvedValue(undefined),
+        };
 
         const service = new BranchService(
             companyUserRepository as never,
@@ -50,6 +53,7 @@ describe('BranchService', () => {
             roleRepository as never,
             platformTimingRepository as never,
             sessionService as never,
+            s3Helper as never,
         );
 
         return {

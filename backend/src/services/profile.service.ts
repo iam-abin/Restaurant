@@ -14,12 +14,8 @@ import {
     IUser,
 } from '../types';
 import { CustomerStatusFilter } from '../database/repositories/customer-admin.helper';
-import {
-    executeTransaction,
-    getPaginationSkipValue,
-    getPaginationTotalNumberOfPages,
-    uploadImageOnCloudinary,
-} from '../utils';
+import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { S3Helper } from '../helpers/s3.helper';
 
 @autoInjectable()
 export class ProfileService {
@@ -27,6 +23,7 @@ export class ProfileService {
         private readonly profileRepository: ProfileRepository,
         private readonly addressRepository: AddressRepository,
         private readonly userRepository: UserRepository,
+        private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
     public getProfile = async (userId: string): Promise<IProfileDocument | null> => {
@@ -89,14 +86,34 @@ export class ProfileService {
 
     public updateProfile = async (
         userId: string,
-        updateData: Partial<Pick<IUser, 'name' | 'phone'> & IAddress & Pick<IProfile, 'image'>>,
+        updateData: Partial<
+            Pick<IUser, 'name' | 'phone'> & IAddress & Pick<IProfile, 'image' | 'imageUrl' | 'clearImage'>
+        >,
     ): Promise<IProfileDocument | null> => {
-        const { name, phone, city, country, address, image } = updateData;
+        const {
+            name,
+            phone,
+            city,
+            country,
+            address,
+            image,
+            imageUrl: providedImageUrl,
+            clearImage,
+        } = updateData;
+        const existingProfile = await this.profileRepository.findProfileByUserId(userId);
+        const previousImageUrl = existingProfile?.imageUrl;
 
-        return executeTransaction(async (session) => {
-            let imageUrl: string | undefined;
-            if (image) {
-                imageUrl = await uploadImageOnCloudinary(image);
+        const updatedProfile = await executeTransaction(async (session) => {
+            let nextImageUrl: string | undefined;
+            if (clearImage) {
+                nextImageUrl = '';
+            } else if (providedImageUrl?.trim()) {
+                nextImageUrl = providedImageUrl.trim();
+            } else if (image?.trim()) {
+                const trimmed = image.trim();
+                nextImageUrl = trimmed.startsWith('data:image/')
+                    ? await this.s3Helper.uploadBase64Image(trimmed, 'profiles')
+                    : trimmed;
             }
 
             await this.userRepository.updateUser(userId, { name, phone }, session);
@@ -112,13 +129,19 @@ export class ProfileService {
                 {
                     userId,
                     ...(addressData?._id ? { addressId: addressData._id.toString() } : {}),
-                    ...(imageUrl ? { imageUrl } : {}),
+                    ...(nextImageUrl !== undefined ? { imageUrl: nextImageUrl } : {}),
                 },
                 session,
             );
 
-            return profile;
+            return { profile, nextImageUrl };
         });
+
+        if (updatedProfile.nextImageUrl !== undefined) {
+            await this.s3Helper.deleteIfReplaced(previousImageUrl, updatedProfile.nextImageUrl);
+        }
+
+        return updatedProfile.profile;
     };
 
     public getCustomersAdminPaginated = async (options: {

@@ -7,6 +7,7 @@ import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import StarOutlineRoundedIcon from '@mui/icons-material/StarOutlineRounded';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { IBranchFeatureSettings, IPlatformFeatureSettings } from '../../types';
 
@@ -87,8 +88,9 @@ const FeatureTogglesPanel: React.FC<FeatureTogglesPanelProps> = ({
         {
             key: 'cod',
             group: 'Payment Methods',
-            title: 'Cash Payment (At Counter)',
-            description: 'Allow customers to confirm Take-Home or Dine-In orders and pay with cash.',
+            title: 'Counter Cash Payment (Branch Admin)',
+            description:
+                'Allow Branch Admin to create and record counter cash orders after entering customer details.',
             icon: <PaymentsOutlinedIcon fontSize="small" />,
             checked: features.paymentMethods.cod,
             lockedGlobally: isBranch && globalFeatures ? !globalFeatures.paymentMethods.cod : false,
@@ -125,6 +127,16 @@ const FeatureTogglesPanel: React.FC<FeatureTogglesPanelProps> = ({
                       checked: Boolean(platformFeatures.supportTicketsEnabled),
                       lockedGlobally: false,
                       onToggle: (checked: boolean) => updateTopLevel('supportTicketsEnabled', checked),
+                  },
+                  {
+                      key: 'chatbotEnabled',
+                      group: 'Experience' as const,
+                      title: 'AI Assistant Chatbot',
+                      description: 'Show the AI assistant chatbot widget to customers and public visitors.',
+                      icon: <SmartToyOutlinedIcon fontSize="small" />,
+                      checked: Boolean(platformFeatures.chatbotEnabled),
+                      lockedGlobally: false,
+                      onToggle: (checked: boolean) => updateTopLevel('chatbotEnabled', checked),
                   },
               ]
             : []),

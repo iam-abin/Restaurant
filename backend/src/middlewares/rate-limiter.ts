@@ -8,33 +8,15 @@ import rateLimit, {
     Store,
 } from 'express-rate-limit';
 import Redis from 'ioredis';
-import { REDIS_RATE_LIMIT_PREFIX } from '../constants';
+import {
+    DEFAULT_RATE_LIMIT_MAX_REQUESTS,
+    DEFAULT_RATE_LIMIT_WINDOW_MS,
+    RATE_LIMIT_DECREMENT_LUA_SCRIPT,
+    RATE_LIMIT_INCREMENT_LUA_SCRIPT,
+    REDIS_RATE_LIMIT_PREFIX,
+} from '../constants';
 import { isRedisReady, redisClient } from '../config/redis';
 import { winstonLogError } from '../utils';
-
-const DEFAULT_RATE_LIMIT_WINDOW_MS: number = 15 * 60 * 1000; // 15 minutes
-const DEFAULT_RATE_LIMIT_MAX_REQUESTS: number = 100;
-
-const INCREMENT_LUA_SCRIPT = `
-local current = redis.call('INCR', KEYS[1])
-if current == 1 then
-    redis.call('PEXPIRE', KEYS[1], ARGV[1])
-end
-local pttl = redis.call('PTTL', KEYS[1])
-if pttl < 0 then
-    redis.call('PEXPIRE', KEYS[1], ARGV[1])
-    pttl = tonumber(ARGV[1])
-end
-return { current, pttl }
-`;
-
-const DECREMENT_LUA_SCRIPT = `
-local current = tonumber(redis.call('GET', KEYS[1]) or '0')
-if current > 0 then
-    return redis.call('DECR', KEYS[1])
-end
-return 0
-`;
 
 /**
  * Hybrid Store for express-rate-limit:
@@ -99,7 +81,7 @@ export class RedisRateLimitStore implements Store {
 
         try {
             const result = (await this.client.eval(
-                INCREMENT_LUA_SCRIPT,
+                RATE_LIMIT_INCREMENT_LUA_SCRIPT,
                 1,
                 prefixedKey,
                 this.windowMs.toString(),
@@ -125,7 +107,7 @@ export class RedisRateLimitStore implements Store {
         }
 
         try {
-            await this.client.eval(DECREMENT_LUA_SCRIPT, 1, prefixedKey);
+            await this.client.eval(RATE_LIMIT_DECREMENT_LUA_SCRIPT, 1, prefixedKey);
         } catch (error: unknown) {
             winstonLogError(error instanceof Error ? error : new Error(String(error)));
             await this.memoryStore.decrement(prefixedKey);

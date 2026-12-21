@@ -9,7 +9,6 @@ jest.mock('../../src/utils', () => {
         executeTransaction: jest.fn(async (cb: (session: unknown) => Promise<unknown>) =>
             cb({ id: 'mock-session' }),
         ),
-        uploadImageOnCloudinary: jest.fn().mockResolvedValue('https://cdn.example.com/dish.jpg'),
     };
 });
 
@@ -42,6 +41,10 @@ describe('MenuService', () => {
             findOneByRestaurantAndMenu: jest.fn(),
             upsertOverride: jest.fn().mockResolvedValue({}),
         };
+        const s3Helper = {
+            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/dish.jpg'),
+            deleteIfReplaced: jest.fn().mockResolvedValue(undefined),
+        };
 
         const service = new MenuService(
             menuRepository as never,
@@ -50,6 +53,7 @@ describe('MenuService', () => {
             restaurantCuisineRepository as never,
             addressRepository as never,
             branchMenuOverrideRepository as never,
+            s3Helper as never,
         );
 
         return {

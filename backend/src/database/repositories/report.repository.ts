@@ -1,10 +1,8 @@
 import { singleton } from 'tsyringe';
+import { MAX_REPORT_ORDER_ROWS, PAID_FULFILLABLE_ORDER_STATUSES } from '../../constants';
 import { OrderModel, RestaurantModel, UserModel } from '../models';
 import { IAdminReportSummary, IReportBranchRow, IReportOrderRow, OrderStatus, UserRole } from '../../types';
-import { PAID_FULFILLABLE_ORDER_STATUSES } from './order-aggregation.helper';
 import { RawBucketCount, ResolvedReportRange } from '../../helpers/report-range.helper';
-
-const MAX_REPORT_ORDER_ROWS = 2000;
 
 @singleton()
 export class ReportRepository {
