@@ -111,6 +111,31 @@ describe('Support & RBAC Routes (Supertest)', () => {
         expect(blocked.status).toBe(429);
     });
 
+    test('POST /api/v1/support/contact blocks disposable emails using fakeout and allows normal emails', async () => {
+        const blockedRes = await request(app).post('/api/v1/support/contact').send({
+            name: 'Temp Visitor',
+            email: 'tempcontact@mailinator.com',
+            subject: 'Question',
+            message: 'Testing disposable email check on contact us.',
+        });
+        expect(blockedRes.status).toBe(400);
+        expect(mockSupportService.submitContactUs).not.toHaveBeenCalled();
+
+        mockSupportService.submitContactUs.mockResolvedValueOnce({
+            _id: 'msg-valid',
+            ticketNumber: 'CNT-123456',
+            email: 'realcontact@gmail.com',
+        });
+        const okRes = await request(app).post('/api/v1/support/contact').send({
+            name: 'Real Visitor',
+            email: 'realcontact@gmail.com',
+            subject: 'Question',
+            message: 'Testing normal email on contact us.',
+        });
+        expect(okRes.status).toBe(201);
+        expect(mockSupportService.submitContactUs).toHaveBeenCalledTimes(1);
+    });
+
     test('POST /api/v1/support/tickets enforces customer role and 3-per-10-min limit', async () => {
         const branchToken = createJwtAccessToken({
             userId: '507f1f77bcf86cd799439022',
