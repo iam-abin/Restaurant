@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+import { RAG_DEFAULT_GEMINI_MODEL } from '../../constants';
 import { IBranchFeatureSettings, IPaymentMethodFlags, IPlatformFeatureSettings } from '../../types';
 import { omitDocFields } from '../../utils';
 
@@ -12,6 +13,7 @@ export interface IPlatformSettingsDocument extends Document {
     key: 'default';
     features: IPlatformFeatureSettings;
     landingShowcase?: ILandingShowcaseSubdoc;
+    geminiModel?: string;
     updatedBy?: Types.ObjectId;
 }
 
@@ -96,6 +98,12 @@ const platformSettingsSchema = new Schema<IPlatformSettingsDocument>(
                 bannerImages: [],
                 spotlightProductIds: [],
             }),
+        },
+        geminiModel: {
+            type: String,
+            required: true,
+            trim: true,
+            default: RAG_DEFAULT_GEMINI_MODEL,
         },
         updatedBy: {
             type: Schema.Types.ObjectId,

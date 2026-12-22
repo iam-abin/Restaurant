@@ -106,3 +106,13 @@ export const syncCatalogToKnowledgeBaseApi = async (): Promise<
         chatbotApiUrls.adminSyncCatalogUrl,
     );
 };
+
+export const updateChatbotModelApi = async (
+    model: string,
+): Promise<IResponse<{ geminiModel: string; availableModels: { value: string; label: string }[] }>> => {
+    return await makeApiCall<{ geminiModel: string; availableModels: { value: string; label: string }[] }>(
+        'patch',
+        chatbotApiUrls.adminModelUrl,
+        { model },
+    );
+};

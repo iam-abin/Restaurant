@@ -16,6 +16,7 @@ import {
     knowledgeBaseQuerySchema,
     mongoIdParamsSchema,
     parseKnowledgeFileBodySchema,
+    updateGeminiModelSchema,
     updateKnowledgeDocumentSchema,
 } from '../validations';
 
@@ -102,6 +103,16 @@ router.post(
     auth(PERMISSIONS.KNOWLEDGE_BASE_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 20 }),
     chatbotController.syncCatalog,
+);
+
+// Update active Gemini model for RAG answers
+router.patch(
+    '/admin/model',
+    checkCurrentUser,
+    auth(PERMISSIONS.KNOWLEDGE_BASE_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
+    rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
+    validateRequest({ body: updateGeminiModelSchema }),
+    chatbotController.updateGeminiModel,
 );
 
 // Update document content or toggle active status in MongoDB and Qdrant

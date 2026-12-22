@@ -47,7 +47,6 @@ const appConfig: Readonly<IAppConfig> = Object.freeze({
     SUPER_ADMIN_PHONE: process.env.SUPER_ADMIN_PHONE || '',
 
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-    GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
 
     QDRANT_URL: process.env.QDRANT_URL || 'http://localhost:6333',
     QDRANT_API_KEY: process.env.QDRANT_API_KEY || '',
@@ -68,7 +67,6 @@ const optionalEnvVariables: string[] = [
     'SUPER_ADMIN_NAME',
     'SUPER_ADMIN_PHONE',
     'GEMINI_API_KEY',
-    'GEMINI_MODEL',
     'QDRANT_URL',
     'QDRANT_API_KEY',
     'QDRANT_COLLECTION_NAME',

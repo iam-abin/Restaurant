@@ -18,6 +18,7 @@ import {
     reindexKnowledgeBaseApi,
     seedStarterKnowledgeBaseApi,
     syncCatalogToKnowledgeBaseApi,
+    updateChatbotModelApi,
     updateKnowledgeBaseDocApi,
 } from '../../api/apiMethods';
 import {
@@ -61,6 +62,8 @@ const KnowledgeBase: React.FC = () => {
     const [testQuery, setTestQuery] = useState<string>('');
     const [testingBot, setTestingBot] = useState<boolean>(false);
     const [testResult, setTestResult] = useState<IChatbotAskResponse | null>(null);
+    const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
+    const [savingModel, setSavingModel] = useState<boolean>(false);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -85,6 +88,9 @@ const KnowledgeBase: React.FC = () => {
                 setDocuments(res.data.documents ?? []);
                 setTotalPages(Math.max(res.data.numberOfPages || 1, 1));
                 setStats(res.data.stats);
+                if (res.data.stats?.geminiModel) {
+                    setSelectedModel(res.data.stats.geminiModel);
+                }
             }
         } catch (error: unknown) {
             setLoadError((error as Error).message || 'Failed to load knowledge base');
@@ -178,6 +184,22 @@ const KnowledgeBase: React.FC = () => {
         }
     };
 
+    const handleSaveModel = async (): Promise<void> => {
+        if (!selectedModel || savingModel) return;
+        setSavingModel(true);
+        try {
+            const res = await updateChatbotModelApi(selectedModel);
+            const updatedModel = res.data?.geminiModel || selectedModel;
+            setSelectedModel(updatedModel);
+            setStats((prev) => ({ ...prev, geminiModel: updatedModel }));
+            hotToastMessage(res.message || `Gemini model updated to ${updatedModel}`, 'success');
+        } catch (error: unknown) {
+            hotToastMessage((error as Error).message || 'Failed to update Gemini model', 'error');
+        } finally {
+            setSavingModel(false);
+        }
+    };
+
     const handleTestQuery = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
         if (testQuery.trim().length < 2) return;
@@ -216,7 +238,9 @@ const KnowledgeBase: React.FC = () => {
                 />
                 <StatSummaryCard
                     title="Answer Engine"
-                    value={stats.llmEnabled ? 'LangChain + Gemini' : 'GEMINI_API_KEY Missing'}
+                    value={
+                        stats.llmEnabled ? stats.geminiModel || 'gemini-2.5-flash' : 'GEMINI_API_KEY Missing'
+                    }
                     subtitle={
                         stats.llmEnabled
                             ? 'Qdrant vector search + Gemini LLM'
@@ -323,11 +347,59 @@ const KnowledgeBase: React.FC = () => {
                 </div>
             </div>
 
-            {/* RAG Sandbox Tester */}
+            {/* RAG Sandbox Tester & Gemini Model Selection */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-                <div className="flex items-center gap-2">
-                    <SmartToyOutlinedIcon className="text-indigo-600" fontSize="small" />
-                    <h3 className="text-sm font-bold text-slate-900">Test RAG Chatbot Retrieval</h3>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <SmartToyOutlinedIcon className="text-indigo-600" fontSize="small" />
+                        <h3 className="text-sm font-bold text-slate-900">
+                            Test RAG Chatbot Retrieval &amp; Model Settings
+                        </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label htmlFor="gemini-model-select" className="text-xs font-semibold text-slate-600">
+                            Gemini Model
+                        </label>
+                        <select
+                            id="gemini-model-select"
+                            value={selectedModel}
+                            onChange={(e) => setSelectedModel(e.target.value)}
+                            disabled={isLoading || savingModel}
+                            className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-indigo-500"
+                        >
+                            {(
+                                stats.availableModels ?? [
+                                    {
+                                        value: 'gemini-2.5-flash',
+                                        label: 'Gemini 2.5 Flash (Fast & Recommended)',
+                                    },
+                                ]
+                            ).map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                        <Button
+                            type="button"
+                            size="small"
+                            variant="outlined"
+                            onClick={() => void handleSaveModel()}
+                            disabled={
+                                isLoading ||
+                                savingModel ||
+                                selectedModel === (stats.geminiModel || 'gemini-2.5-flash')
+                            }
+                            sx={{
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                borderRadius: '8px',
+                                fontSize: '12px',
+                            }}
+                        >
+                            {savingModel ? 'Saving...' : 'Save Model'}
+                        </Button>
+                    </div>
                 </div>
                 <form onSubmit={handleTestQuery} className="flex flex-col sm:flex-row gap-2.5">
                     <input

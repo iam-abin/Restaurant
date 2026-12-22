@@ -10,7 +10,6 @@ jest.mock('../../src/config/app-config', () => ({
     appConfig: {
         NODE_ENVIRONMENT: 'test',
         GEMINI_API_KEY: 'AIzaSyTestEnvGeminiKey',
-        GEMINI_MODEL: 'gemini-2.0-flash',
         QDRANT_URL: 'http://localhost:6333',
         QDRANT_API_KEY: '',
         QDRANT_COLLECTION_NAME: 'restro_knowledge_base',
@@ -60,13 +59,26 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         const featureSettingsService = {
             getPlatformFeatures: jest.fn().mockResolvedValue({ chatbotEnabled: true }),
         };
+        const platformSettingsRepository = {
+            getSettings: jest.fn().mockResolvedValue({ geminiModel: 'gemini-2.5-flash' }),
+            upsertGeminiModel: jest.fn().mockImplementation(async (model: string) => ({
+                geminiModel: model,
+            })),
+        };
         const service = new ChatbotService(
             knowledgeBaseRepository as never,
             ragPipeline as never,
             undefined,
             featureSettingsService as never,
+            platformSettingsRepository as never,
         );
-        return { service, knowledgeBaseRepository, ragPipeline, featureSettingsService };
+        return {
+            service,
+            knowledgeBaseRepository,
+            ragPipeline,
+            featureSettingsService,
+            platformSettingsRepository,
+        };
     };
 
     test('keeps KNOWLEDGE_BASE permissions strictly superAdmin-only by default', () => {
@@ -77,7 +89,7 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
     });
 
     test('blocks customer/public chatbot requests when chatbotEnabled is false while allowing SuperAdmin test', async () => {
-        const { knowledgeBaseRepository, ragPipeline } = createServiceMocks();
+        const { knowledgeBaseRepository, ragPipeline, platformSettingsRepository } = createServiceMocks();
         const featureSettingsService = {
             getPlatformFeatures: jest.fn().mockResolvedValue({ chatbotEnabled: false }),
         };
@@ -86,6 +98,7 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
             ragPipeline as never,
             undefined,
             featureSettingsService as never,
+            platformSettingsRepository as never,
         );
 
         await expect(gatedService.getSuggestedQuestions()).rejects.toThrow(BadRequestError);
@@ -187,8 +200,48 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         });
     });
 
+    test('RagPipelineHelper rejects empty embedding vectors instead of upserting empty vectors to Qdrant', async () => {
+        const client = {
+            collectionExists: jest.fn().mockResolvedValue({ exists: true }),
+            getCollection: jest.fn().mockResolvedValue({
+                points_count: 1,
+                config: { params: { vectors: { size: 3072, distance: 'Cosine' } } },
+            }),
+            createPayloadIndex: jest.fn().mockResolvedValue({}),
+        };
+        const embeddings = {
+            embedDocuments: jest.fn().mockResolvedValue([[]]),
+            embedQuery: jest
+                .fn()
+                .mockRejectedValue(new Error('[429 Too Many Requests] Quota exceeded for embed_content')),
+        };
+        const vectorStore = {
+            delete: jest.fn(),
+            addVectors: jest.fn(),
+        };
+
+        const helper = RagPipelineHelper.createForTest({
+            client: client as never,
+            embeddings: embeddings as never,
+            vectorStore: vectorStore as never,
+        });
+
+        await expect(
+            helper.indexDocument({
+                documentId: 'doc-rate-limit',
+                title: 'Large PDF',
+                category: 'general',
+                content: 'Sample knowledge content exceeding rate limit.',
+                isActive: true,
+            }),
+        ).rejects.toThrow(/rate limit/i);
+
+        expect(vectorStore.addVectors).not.toHaveBeenCalled();
+    });
+
     test('ChatbotService orchestrates askQuestion, CRUD, reindex, seedStarter, and syncCatalog', async () => {
-        const { service, knowledgeBaseRepository, ragPipeline } = createServiceMocks();
+        const { service, knowledgeBaseRepository, ragPipeline, platformSettingsRepository } =
+            createServiceMocks();
 
         await expect(service.askQuestion({ message: '   ' })).rejects.toThrow(BadRequestError);
 
@@ -197,6 +250,20 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         expect(askRes.mode).toBe('gemini-rag');
         expect(askRes.vectorStore).toBe('qdrant');
         expect(askRes.suggestedQuestions).toEqual(['Tell me about Payment Methods']);
+        expect(ragPipeline.askQuestion).toHaveBeenCalledWith(
+            expect.objectContaining({
+                query: 'How can I pay?',
+                modelName: 'gemini-2.5-flash',
+            }),
+        );
+
+        const updatedModel = await service.updateGeminiModel('sa-1', 'gemini-3.5-flash-lite');
+        expect(platformSettingsRepository.upsertGeminiModel).toHaveBeenCalledWith(
+            'gemini-3.5-flash-lite',
+            'sa-1',
+        );
+        expect(updatedModel.geminiModel).toBe('gemini-3.5-flash-lite');
+        await expect(service.updateGeminiModel('sa-1', 'invalid-model')).rejects.toThrow(BadRequestError);
 
         knowledgeBaseRepository.createDocument.mockResolvedValueOnce({
             _id: { toString: () => 'doc-1' },

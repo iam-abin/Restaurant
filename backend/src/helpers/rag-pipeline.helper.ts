@@ -14,11 +14,12 @@ import {
     RAG_CHUNK_SIZE,
     RAG_DEFAULT_GEMINI_MODEL,
     RAG_EMBEDDING_MODEL,
+    RAG_EMBED_BATCH_SIZE,
     RAG_MIN_SIMILARITY_SCORE,
 } from '../constants';
 import { BadRequestError } from '../errors';
 import { IChatHistoryMessage, IQdrantStatusSummary, IRagSourceCitation, KnowledgeCategory } from '../types';
-import { formatErrorReason } from '../utils';
+import { formatErrorReason, winstonLogError } from '../utils';
 
 export interface RagIndexDocumentInput {
     documentId: string;
@@ -91,8 +92,8 @@ export class RagPipelineHelper {
         return apiKey;
     };
 
-    private getModelName = (): string => {
-        return appConfig.GEMINI_MODEL?.trim() || RAG_DEFAULT_GEMINI_MODEL;
+    private getModelName = (modelOverride?: string): string => {
+        return modelOverride?.trim() || RAG_DEFAULT_GEMINI_MODEL;
     };
 
     private getBaseUrl = (): string => {
@@ -142,6 +143,7 @@ export class RagPipelineHelper {
         service: 'Qdrant' | 'Gemini',
         action: string,
         fn: () => Promise<T>,
+        modelOverride?: string,
     ): Promise<T> => {
         try {
             return await fn();
@@ -150,7 +152,7 @@ export class RagPipelineHelper {
             const target =
                 service === 'Qdrant'
                     ? `url=${this.getBaseUrl()}, collection=${this.getCollectionName()}`
-                    : `model=${action.includes('embed') ? RAG_EMBEDDING_MODEL : this.getModelName()}`;
+                    : `model=${action.includes('embed') ? RAG_EMBEDDING_MODEL : this.getModelName(modelOverride)}`;
             const detail = formatErrorReason(error);
             const hint =
                 service === 'Qdrant' && detail.includes('ECONNREFUSED')
@@ -250,9 +252,10 @@ export class RagPipelineHelper {
             return 0;
         }
 
-        // Step 3: Turn all text chunks into vector numbers using Gemini Embeddings.
+        // Step 3: Turn chunks into embeddings in paced batches and verify no empty vectors were returned.
+        // (@langchain/google-genai wraps batchEmbedContents with Promise.allSettled and returns [] on 429/errors.)
         const vectors = await this.runWithContext('Gemini', 'embedDocuments', () =>
-            embeddings.embedDocuments(chunks),
+            this.embedChunksWithValidation(embeddings, chunks),
         );
 
         // Step 4: Ensure Qdrant collection exists with matching dimension & indexes.
@@ -269,6 +272,59 @@ export class RagPipelineHelper {
         });
 
         return docs.length;
+    };
+
+    private embedChunksWithValidation = async (
+        embeddings: GoogleGenerativeAIEmbeddings,
+        chunks: string[],
+    ): Promise<number[][]> => {
+        const allVectors: number[][] = [];
+
+        for (let i = 0; i < chunks.length; i += RAG_EMBED_BATCH_SIZE) {
+            const batch = chunks.slice(i, i + RAG_EMBED_BATCH_SIZE);
+            const batchVectors = await embeddings.embedDocuments(batch);
+            const hasEmptyVector =
+                !Array.isArray(batchVectors) ||
+                batchVectors.length !== batch.length ||
+                batchVectors.some((vec) => !Array.isArray(vec) || vec.length === 0);
+
+            if (hasEmptyVector) {
+                await this.throwUnderlyingEmbeddingError(embeddings, batch[0]);
+            }
+
+            allVectors.push(...batchVectors);
+        }
+
+        return allVectors;
+    };
+
+    private throwUnderlyingEmbeddingError = async (
+        embeddings: GoogleGenerativeAIEmbeddings,
+        sampleText: string,
+    ): Promise<never> => {
+        try {
+            if (typeof embeddings.embedQuery === 'function') {
+                await embeddings.embedQuery(sampleText);
+            }
+        } catch (probeError: unknown) {
+            const reason = formatErrorReason(probeError);
+            winstonLogError(new Error(`Gemini embedding failed (model=${RAG_EMBEDDING_MODEL}): ${reason}`));
+            if (reason.includes('429') || reason.toLowerCase().includes('quota')) {
+                throw new BadRequestError(
+                    'Gemini embedding rate limit reached (free tier allows ~100 chunks/min). Please wait ~60 seconds and click Re-index, or split into smaller documents.',
+                );
+            }
+            throw new BadRequestError(`Gemini embedding failed: ${reason}`);
+        }
+
+        winstonLogError(
+            new Error(
+                `Gemini embedDocuments returned empty vector(s) (model=${RAG_EMBEDDING_MODEL}), likely due to rate limit or batch rejection.`,
+            ),
+        );
+        throw new BadRequestError(
+            'Gemini embedding rate limit reached while indexing this document. Please wait ~60 seconds and click Re-index, or split into smaller documents.',
+        );
     };
 
     // Pause or resume a document directly in Qdrant metadata without re-embedding.
@@ -307,17 +363,22 @@ export class RagPipelineHelper {
         question: string;
         context: string;
         history: string;
+        modelName?: string;
     }): Promise<string> => {
         if (this.depsOverride?.invokeLlm) {
             return this.depsOverride.invokeLlm(params);
         }
 
-        // Configure Gemini chat model using API key & model name from .env.
+        const resolvedModel = this.getModelName(params.modelName);
+
+        // Configure Gemini chat model using API key from .env and model selected by SuperAdmin.
+        // Disable thinking budget for Flash models for low-latency Q&A while keeping ample output tokens.
         const llm = new ChatGoogleGenerativeAI({
             apiKey: this.getApiKey(),
-            model: this.getModelName(),
+            model: resolvedModel,
             temperature: 0.2,
-            maxOutputTokens: 400,
+            maxOutputTokens: 1024,
+            ...(resolvedModel.includes('flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         });
 
         // System prompt keeps Gemini grounded strictly in the retrieved Knowledge Base context.
@@ -326,8 +387,9 @@ export class RagPipelineHelper {
                 'system',
                 [
                     'You are Restro Assistant, a helpful customer support assistant for a restaurant ordering platform.',
-                    'Answer the customer question using ONLY the provided Knowledge Base context below.',
-                    'Be concise, friendly, and accurate. If the context does not cover part of the question, clearly say so and suggest using Raise a Ticket or Contact Us.',
+                    'Answer the question directly and completely using ONLY the provided Knowledge Base context below.',
+                    'Never stop after a lead-in phrase like "Here is..." — always include the full answer in clear, concise sentences or short bullet points.',
+                    'If the context does not cover part of the question, clearly say so and suggest using Raise a Ticket or Contact Us.',
                     '',
                     'Knowledge Base Context:',
                     '{context}',
@@ -355,6 +417,7 @@ export class RagPipelineHelper {
     public askQuestion = async (params: {
         query: string;
         history?: IChatHistoryMessage[];
+        modelName?: string;
     }): Promise<RagAnswerResult> => {
         const vectorStore = this.createVectorStore();
         const rawResults = await this.runWithContext('Qdrant', 'similaritySearch', async () => {
@@ -391,12 +454,17 @@ export class RagPipelineHelper {
             .join('\n');
 
         // Step 4: Ask Gemini to answer strictly from the retrieved context.
-        const answer = await this.runWithContext('Gemini', 'generateAnswer', () =>
-            this.invokeRagChain({
-                question: params.query,
-                context,
-                history: recentHistory,
-            }),
+        const answer = await this.runWithContext(
+            'Gemini',
+            'generateAnswer',
+            () =>
+                this.invokeRagChain({
+                    question: params.query,
+                    context,
+                    history: recentHistory,
+                    modelName: params.modelName,
+                }),
+            params.modelName,
         );
 
         // Step 5: Collect unique document citations to show below the chatbot reply.
