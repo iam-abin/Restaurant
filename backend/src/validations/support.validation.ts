@@ -6,9 +6,9 @@ import {
     TICKET_CATEGORIES,
 } from '../types';
 import {
-    emailSchema,
     emptyToUndefined,
     enumSchema,
+    nonDisposableEmailSchema,
     optionalPhone10DigitSchema,
     optionalTrimmedString,
     paginationQuerySchema,
@@ -29,7 +29,7 @@ import {
 export const createContactUsSchema = z
     .object({
         name: trimmedString('Name', SUPPORT_NAME_MIN_LENGTH, SUPPORT_NAME_MAX_LENGTH),
-        email: emailSchema('Email'),
+        email: nonDisposableEmailSchema('Email'),
         phone: optionalPhone10DigitSchema.transform((val) => (val !== undefined ? String(val) : undefined)),
         subject: trimmedString('Subject', SUPPORT_SUBJECT_MIN_LENGTH, SUPPORT_SUBJECT_MAX_LENGTH),
         message: trimmedString('Message', SUPPORT_MESSAGE_MIN_LENGTH, SUPPORT_MESSAGE_MAX_LENGTH),

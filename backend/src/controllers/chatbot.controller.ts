@@ -163,4 +163,14 @@ export class ChatbotController {
             createSuccessResponse('Active branches and menu items synced to knowledge base', result),
         );
     };
+
+    // Update the configured Gemini chat model stored in database
+    public updateGeminiModel = async (req: Request, res: Response): Promise<void> => {
+        if (!req.currentUser?.userId) throw new NotAuthorizedError('Cannot access protected route');
+        const { model } = req.body as { model: string };
+        const result = await this.chatbotService.updateGeminiModel(req.currentUser.userId, model);
+        res.status(HTTP_STATUS_CODE.OK).json(
+            createSuccessResponse('Gemini model updated successfully', result),
+        );
+    };
 }

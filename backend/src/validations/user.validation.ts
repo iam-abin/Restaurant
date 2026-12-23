@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { isDisposableEmail } from 'fakeout';
 import { SIGNIN_ROLES, SIGNUP_ROLES } from '../constants';
 import {
     emailSchema,
     enumSchema,
     mongoIdSchema,
+    nonDisposableEmailSchema,
     passwordSchema,
     phone10DigitSchema,
     trimmedString,
@@ -31,10 +31,7 @@ export const signinSchema = z
 export const signupSchema = z
     .object({
         name: trimmedString('Name', MIN_NAME_LENGTH, MAX_NAME_LENGTH),
-        email: emailSchema('Email').refine(
-            (email) => !isDisposableEmail(email),
-            'Please use a valid email address',
-        ),
+        email: nonDisposableEmailSchema('Email'),
         phone: phone10DigitSchema,
         password: passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'Password'),
         role: enumSchema(SIGNUP_ROLES, 'Role is required', `Role must be one of ${SIGNUP_ROLES.join(', ')}`),

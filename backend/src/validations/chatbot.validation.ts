@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALLOWED_GEMINI_MODELS } from '../constants';
 import { KNOWLEDGE_CATEGORIES } from '../types';
 import {
     emptyToUndefined,
@@ -109,5 +110,15 @@ export const parseKnowledgeFileBodySchema = z
     .object({
         fileKey: optionalTrimmedString('File key', MAX_S3_KEY_LENGTH),
         fileName: optionalTrimmedString('File name', MAX_FILE_NAME_LENGTH),
+    })
+    .strict();
+
+export const updateGeminiModelSchema = z
+    .object({
+        model: enumSchema(
+            ALLOWED_GEMINI_MODELS,
+            'Gemini model is required',
+            `Unsupported model. Choose one of: ${ALLOWED_GEMINI_MODELS.join(', ')}`,
+        ),
     })
     .strict();

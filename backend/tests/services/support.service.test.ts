@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import * as queues from '../../src/queues';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../../src/constants';
-import { NotFoundError } from '../../src/errors';
+import { BadRequestError, NotFoundError } from '../../src/errors';
 import { SupportService } from '../../src/services/support.service';
 import { UserRole } from '../../src/types';
 
@@ -66,6 +66,22 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
             type: 'contact',
             subject: 'Partnership inquiry',
         });
+    });
+
+    test('submitContactUs blocks temporary/disposable email domains via fakeout', async () => {
+        const { service, supportRequestRepository } = createMocks();
+
+        await expect(
+            service.submitContactUs({
+                name: 'Temp Visitor',
+                email: 'burner@mailinator.com',
+                subject: 'Question',
+                message: 'Testing disposable email rejection.',
+            }),
+        ).rejects.toThrow(BadRequestError);
+
+        expect(supportRequestRepository.create).not.toHaveBeenCalled();
+        expect(queues.enqueueSupportEmail).not.toHaveBeenCalled();
     });
 
     test('raiseCustomerTicket creates TKT ticket using logged-in user email and enqueues confirmation email', async () => {

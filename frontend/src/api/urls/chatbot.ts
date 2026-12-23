@@ -9,6 +9,7 @@ const chatbotApiUrls = {
     adminReindexUrl: `${CHATBOT_URL}/admin/knowledge-base/reindex`,
     adminSeedStarterUrl: `${CHATBOT_URL}/admin/knowledge-base/seed-starter`,
     adminSyncCatalogUrl: `${CHATBOT_URL}/admin/knowledge-base/sync-catalog`,
+    adminModelUrl: `${CHATBOT_URL}/admin/model`,
 };
 
 export default chatbotApiUrls;

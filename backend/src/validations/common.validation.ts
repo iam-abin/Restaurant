@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDisposableEmail } from 'fakeout';
 import {
     MAX_PAGINATION_LIMIT,
     MAX_PASSWORD_LENGTH,
@@ -80,6 +81,9 @@ export const emailSchema = (label = 'Email') =>
         .min(1, `${label} is required`)
         .email(`${label} must be valid`)
         .transform((val) => val.toLowerCase());
+
+export const nonDisposableEmailSchema = (label = 'Email') =>
+    emailSchema(label).refine((email) => !isDisposableEmail(email), 'Please use a valid email address');
 
 export const passwordSchema = (
     minLength = MIN_PASSWORD_LENGTH,

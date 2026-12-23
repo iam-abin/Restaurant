@@ -49,6 +49,22 @@ export class PlatformSettingsRepository {
         );
     };
 
+    upsertGeminiModel = async (
+        geminiModel: string,
+        updatedBy?: string,
+    ): Promise<IPlatformSettingsDocument> => {
+        return PlatformSettingsModel.findOneAndUpdate(
+            { key: 'default' },
+            {
+                $set: {
+                    geminiModel,
+                    ...(updatedBy ? { updatedBy } : {}),
+                },
+            },
+            { new: true, upsert: true },
+        );
+    };
+
     updateBranchFeatureSettings = async (
         restaurantId: string,
         featureSettings: IBranchFeatureSettings,

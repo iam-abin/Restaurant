@@ -46,11 +46,18 @@ export interface IQdrantStatusSummary {
     vectorSize?: number;
 }
 
+export interface IGeminiModelOption {
+    value: string;
+    label: string;
+}
+
 export interface IKnowledgeBaseStats {
     totalDocs: number;
     activeDocs: number;
     totalChunks: number;
     llmEnabled: boolean;
+    geminiModel?: string;
+    availableModels?: IGeminiModelOption[];
     qdrant?: IQdrantStatusSummary;
 }
 

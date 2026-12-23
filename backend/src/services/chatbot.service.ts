@@ -1,7 +1,13 @@
 import { autoInjectable } from 'tsyringe';
 import { appConfig } from '../config/app-config';
-import { CHATBOT_DEFAULT_SUGGESTIONS, STARTER_KNOWLEDGE_DOCUMENTS } from '../constants';
-import { KnowledgeBaseRepository } from '../database/repositories';
+import {
+    ALLOWED_GEMINI_MODELS,
+    CHATBOT_DEFAULT_SUGGESTIONS,
+    GEMINI_MODEL_OPTIONS,
+    RAG_DEFAULT_GEMINI_MODEL,
+    STARTER_KNOWLEDGE_DOCUMENTS,
+} from '../constants';
+import { KnowledgeBaseRepository, PlatformSettingsRepository } from '../database/repositories';
 import { BadRequestError, NotFoundError } from '../errors';
 import {
     buildCatalogBranchSyncDocument,
@@ -26,7 +32,13 @@ export class ChatbotService {
         private readonly ragPipeline: RagPipelineHelper = new RagPipelineHelper(),
         private readonly s3Helper: S3Helper = new S3Helper(),
         private readonly featureSettingsService?: FeatureSettingsService,
+        private readonly platformSettingsRepository?: PlatformSettingsRepository,
     ) {}
+
+    private getConfiguredGeminiModel = async (): Promise<string> => {
+        const settings = await this.platformSettingsRepository?.getSettings();
+        return settings?.geminiModel?.trim() || RAG_DEFAULT_GEMINI_MODEL;
+    };
 
     private assertChatbotEnabled = async (allowAdminBypass: boolean = false): Promise<void> => {
         if (allowAdminBypass || !this.featureSettingsService) return;
@@ -70,10 +82,15 @@ export class ChatbotService {
             throw new BadRequestError('Question cannot be empty');
         }
 
-        const [ragResult, suggestedQuestions] = await Promise.all([
-            this.ragPipeline.askQuestion({ query, history: params.history }),
+        const [modelName, suggestedQuestions] = await Promise.all([
+            this.getConfiguredGeminiModel(),
             this.getSuggestedQuestions(params.allowAdminBypass),
         ]);
+        const ragResult = await this.ragPipeline.askQuestion({
+            query,
+            history: params.history,
+            modelName,
+        });
 
         return {
             answer: ragResult.answer,
@@ -95,7 +112,7 @@ export class ChatbotService {
     // SuperAdmin List: Fetch paginated documents from MongoDB alongside live Qdrant status.
     public listDocuments = async (query: IKnowledgeBaseListQuery) => {
         const skip = getPaginationSkipValue(query.page, query.limit);
-        const [{ documents, totalCount, stats }, qdrant] = await Promise.all([
+        const [{ documents, totalCount, stats }, qdrant, geminiModel] = await Promise.all([
             this.knowledgeBaseRepository.findDocumentsPaginated({
                 search: query.search,
                 category: query.category,
@@ -104,6 +121,7 @@ export class ChatbotService {
                 limit: query.limit,
             }),
             this.ragPipeline.getStatus(),
+            this.getConfiguredGeminiModel(),
         ]);
 
         return {
@@ -115,8 +133,28 @@ export class ChatbotService {
             stats: {
                 ...stats,
                 llmEnabled: Boolean(appConfig.GEMINI_API_KEY?.trim()),
+                geminiModel,
+                availableModels: GEMINI_MODEL_OPTIONS,
                 qdrant,
             },
+        };
+    };
+
+    public updateGeminiModel = async (
+        actorId: string,
+        model: string,
+    ): Promise<{ geminiModel: string; availableModels: typeof GEMINI_MODEL_OPTIONS }> => {
+        const normalizedModel = model.trim();
+        if (!(ALLOWED_GEMINI_MODELS as readonly string[]).includes(normalizedModel)) {
+            throw new BadRequestError('Unsupported Gemini model selected');
+        }
+        if (!this.platformSettingsRepository) {
+            return { geminiModel: normalizedModel, availableModels: GEMINI_MODEL_OPTIONS };
+        }
+        const updated = await this.platformSettingsRepository.upsertGeminiModel(normalizedModel, actorId);
+        return {
+            geminiModel: updated.geminiModel || normalizedModel,
+            availableModels: GEMINI_MODEL_OPTIONS,
         };
     };
 

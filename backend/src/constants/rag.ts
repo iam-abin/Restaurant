@@ -1,9 +1,25 @@
 import { KnowledgeCategory } from '../types';
 
 export const RAG_EMBEDDING_MODEL = 'gemini-embedding-001';
-export const RAG_DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
-export const RAG_CHUNK_SIZE = 600;
-export const RAG_CHUNK_OVERLAP = 100;
+export const RAG_DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+export const GEMINI_MODEL_OPTIONS = [
+    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast & Recommended)' },
+    { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (High Reasoning)' },
+    { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite (Lightweight)' },
+    { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
+    { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+    { value: 'gemini-flash-latest', label: 'Gemini Flash Latest' },
+    { value: 'gemini-pro-latest', label: 'Gemini Pro Latest' },
+] as const;
+
+export const ALLOWED_GEMINI_MODELS = GEMINI_MODEL_OPTIONS.map((item) => item.value) as [
+    (typeof GEMINI_MODEL_OPTIONS)[number]['value'],
+    ...(typeof GEMINI_MODEL_OPTIONS)[number]['value'][],
+];
+export const RAG_CHUNK_SIZE = 1800;
+export const RAG_CHUNK_OVERLAP = 200;
+export const RAG_EMBED_BATCH_SIZE = 50;
 export const RAG_MIN_SIMILARITY_SCORE = 0.25;
 
 export const SUPPORTED_KB_FILE_EXTENSIONS = [

@@ -18,6 +18,7 @@ const mockChatbotService = {
     reindexAllDocuments: jest.fn(),
     seedStarterKnowledgeBase: jest.fn(),
     syncCatalogToKnowledgeBase: jest.fn(),
+    updateGeminiModel: jest.fn(),
 };
 const mockRbacService = {
     hasPermissions: jest.fn().mockResolvedValue(true),
@@ -191,5 +192,22 @@ describe('Chatbot & Knowledge Base Routes (Supertest)', () => {
             .set('Cookie', [`${TokenType.JwtAccessToken}=${saToken}`])
             .attach('file', Buffer.from('not-an-allowed-file'), 'script.exe');
         expect(badFileRes.status).toBe(400);
+
+        mockChatbotService.updateGeminiModel.mockResolvedValueOnce({
+            geminiModel: 'gemini-3.5-flash-lite',
+            availableModels: [{ value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' }],
+        });
+        const updateModelRes = await request(app)
+            .patch('/api/v1/chatbot/admin/model')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${saToken}`])
+            .send({ model: 'gemini-3.5-flash-lite' });
+        expect(updateModelRes.status).toBe(200);
+        expect(updateModelRes.body.data.geminiModel).toBe('gemini-3.5-flash-lite');
+
+        const invalidModelRes = await request(app)
+            .patch('/api/v1/chatbot/admin/model')
+            .set('Cookie', [`${TokenType.JwtAccessToken}=${saToken}`])
+            .send({ model: 'unknown-model-xyz' });
+        expect(invalidModelRes.status).toBe(400);
     });
 });

@@ -33,7 +33,6 @@ export interface IAppConfig {
     SUPER_ADMIN_PHONE: string;
 
     GEMINI_API_KEY: string;
-    GEMINI_MODEL: string;
 
     QDRANT_URL: string;
     QDRANT_API_KEY: string;

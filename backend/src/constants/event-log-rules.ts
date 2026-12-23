@@ -171,6 +171,14 @@ export const STATIC_ACTION_RULES: StaticActionRule[] = [
         noun: 'knowledge base',
     },
     {
+        method: 'PATCH',
+        pattern: /^\/chatbot\/admin\/model$/,
+        actionType: 'CHATBOT_MODEL_UPDATED',
+        resource: 'knowledge_base',
+        verb: 'Updated Gemini model for',
+        noun: 'AI chatbot',
+    },
+    {
         method: 'POST',
         pattern: /^\/chatbot\/admin\/knowledge-base$/,
         actionType: 'KNOWLEDGE_BASE_DOC_CREATED',

@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { isDisposableEmail } from 'fakeout';
 import { injectable } from 'tsyringe';
 import { ISupportRequestDocument } from '../database/models';
 import { SupportAdminSummary, SupportRequestRepository, UserRepository } from '../database/repositories';
@@ -28,6 +29,12 @@ export class SupportService {
     ) {}
 
     public submitContactUs = async (dto: ICreateContactUsDto): Promise<ISupportRequestDocument> => {
+        if (isDisposableEmail(dto.email.trim())) {
+            throw new BadRequestError(
+                'Temporary or disposable email addresses are not allowed for contact requests',
+            );
+        }
+
         const created = await this.supportRequestRepository.create({
             type: 'contact',
             ticketNumber: buildReferenceNumber('CNT'),
