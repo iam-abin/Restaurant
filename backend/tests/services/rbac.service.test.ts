@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { appConfig } from '../../src/config/app-config';
 import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../../src/constants';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { RbacService } from '../../src/services/rbac.service';
 import { UserRole } from '../../src/types';
 
@@ -310,5 +311,65 @@ describe('RbacService (DB-first userId -> role RBAC & Company/Customer separatio
         expect(nonSuperAdminCalls).toHaveLength(0);
         expect(userPermissionRepository.ensureCollection).toHaveBeenCalledTimes(1);
         expect(userRepository.migrateNonCustomersToCompanyUsers).toHaveBeenCalledTimes(1);
+    });
+
+    test('caches role/user permissions in Redis and invalidates keys on role or user mutations', async () => {
+        const getSpy = jest
+            .spyOn(cacheHelper, 'getCachedJson')
+            .mockResolvedValueOnce([{ permissionName: 'branch:read', effect: 'allow' }])
+            .mockResolvedValueOnce(['order:read_branch']);
+        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
+
+        const {
+            service,
+            roleRepository,
+            permissionRepository,
+            rolePermissionRepository,
+            userPermissionRepository,
+            companyUserRepository,
+        } = createMocks();
+
+        await expect(
+            service.hasPermissions({ userId: 'exec-1', role: UserRole.BRANCH_EXECUTIVE }, [
+                'branch:read',
+                'order:read_branch',
+            ]),
+        ).resolves.toBe(true);
+        expect(userPermissionRepository.findByUserId).not.toHaveBeenCalled();
+        expect(roleRepository.findByName).not.toHaveBeenCalled();
+
+        getSpy.mockResolvedValue(null);
+        roleRepository.findByName.mockResolvedValue({ _id: 'r-admin', name: UserRole.ADMIN });
+        permissionRepository.findByName.mockResolvedValue({ _id: 'p-1', name: 'branch:create' });
+        rolePermissionRepository.findPermissionsByRoleId.mockResolvedValue(['branch:create']);
+
+        await service.assignPermissionToRole(UserRole.ADMIN, 'branch:create');
+        expect(delSpy).toHaveBeenCalledWith('cache:rbac:role:admin');
+        expect(setSpy).toHaveBeenCalledWith('cache:rbac:role:admin', ['branch:create'], 300);
+
+        companyUserRepository.findById.mockResolvedValue({
+            _id: 'u-staff',
+            name: 'Staff',
+            email: 's@co.com',
+            role: UserRole.BRANCH_EXECUTIVE,
+            isBlocked: false,
+            isVerified: true,
+        });
+        userPermissionRepository.findByUserId.mockResolvedValue([
+            { permissionName: 'branch:create', effect: 'deny' },
+        ]);
+
+        await service.setUserPermission('u-staff', 'branch:create', 'deny', 'sa-1');
+        expect(delSpy).toHaveBeenCalledWith('cache:rbac:user:u-staff');
+        expect(setSpy).toHaveBeenCalledWith(
+            'cache:rbac:user:u-staff',
+            [{ permissionName: 'branch:create', effect: 'deny' }],
+            300,
+        );
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
+        delSpy.mockRestore();
     });
 });

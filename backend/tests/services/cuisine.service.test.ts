@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { CuisineService } from '../../src/services/cuisine.service';
 
 describe('CuisineService', () => {
@@ -32,5 +33,23 @@ describe('CuisineService', () => {
         const res = await service.getCuisines();
         expect(cuisineRepository.findCuisines).toHaveBeenCalledWith();
         expect(res).toHaveLength(2);
+    });
+
+    test('uses Redis cache for getCuisines when available and populates on miss', async () => {
+        const cached = [{ _id: 'c-cached', name: 'Thai' }];
+        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cached);
+        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+
+        const { service, cuisineRepository } = createMocks();
+        await expect(service.getCuisines()).resolves.toEqual(cached);
+        expect(cuisineRepository.findCuisines).not.toHaveBeenCalled();
+
+        getSpy.mockResolvedValueOnce(null);
+        cuisineRepository.findCuisines.mockResolvedValueOnce([{ _id: 'c1', name: 'Indian' }]);
+        await service.getCuisines();
+        expect(setSpy).toHaveBeenCalledWith('cache:cuisines:all', [{ _id: 'c1', name: 'Indian' }], 1800);
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
     });
 });

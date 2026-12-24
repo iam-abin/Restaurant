@@ -15,6 +15,7 @@ import {
 } from '../types';
 import { CustomerStatusFilter } from '../database/repositories/customer-admin.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { invalidateAuthUserCache } from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 
 @autoInjectable()
@@ -141,6 +142,7 @@ export class ProfileService {
             await this.s3Helper.deleteIfReplaced(previousImageUrl, updatedProfile.nextImageUrl);
         }
 
+        await invalidateAuthUserCache('customer', userId);
         return updatedProfile.profile;
     };
 
@@ -240,6 +242,7 @@ export class ProfileService {
             }
         });
 
+        await invalidateAuthUserCache('customer', userId);
         const updated = await this.profileRepository.findCustomerAdminById(userId);
         if (!updated) throw new NotFoundError('Customer not found');
         return updated;

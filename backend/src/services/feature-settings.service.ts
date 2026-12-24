@@ -8,7 +8,19 @@ import {
 import { PlatformSettingsRepository, RestaurantRepository } from '../database/repositories';
 import { IRestaurantDocument } from '../database/models';
 import { ForbiddenError, NotFoundError } from '../errors';
-import { DEFAULT_PLATFORM_FEATURES } from '../constants';
+import {
+    CACHE_SETTINGS_BRANCH_PREFIX,
+    CACHE_SETTINGS_PLATFORM_KEY,
+    DEFAULT_PLATFORM_FEATURES,
+    SETTINGS_CACHE_TTL_SECONDS,
+} from '../constants';
+import {
+    buildBranchSettingsCacheKey,
+    deleteCacheByPattern,
+    deleteCacheKeys,
+    getCachedJson,
+    setCachedJson,
+} from '../helpers/cache.helper';
 import {
     normalizeBranchFeatures,
     normalizePlatformFeatures,
@@ -52,8 +64,13 @@ export class FeatureSettingsService {
     };
 
     public getPlatformFeatures = async (): Promise<IPlatformFeatureSettings> => {
+        const cached = await getCachedJson<IPlatformFeatureSettings>(CACHE_SETTINGS_PLATFORM_KEY);
+        if (cached) return normalizePlatformFeatures(cached);
+
         const doc = await this.platformSettingsRepository.getSettings();
-        return normalizePlatformFeatures(doc?.features);
+        const resolved = normalizePlatformFeatures(doc?.features);
+        await setCachedJson(CACHE_SETTINGS_PLATFORM_KEY, resolved, SETTINGS_CACHE_TTL_SECONDS);
+        return resolved;
     };
 
     public updatePlatformFeatures = async (
@@ -66,12 +83,20 @@ export class FeatureSettingsService {
 
         const normalized = normalizePlatformFeatures(features);
         const updated = await this.platformSettingsRepository.upsertSettings(normalized, actor.userId);
+        await Promise.all([
+            deleteCacheKeys(CACHE_SETTINGS_PLATFORM_KEY),
+            deleteCacheByPattern(`${CACHE_SETTINGS_BRANCH_PREFIX}:*`),
+        ]);
         return normalizePlatformFeatures(updated?.features ?? DEFAULT_PLATFORM_FEATURES);
     };
 
     public getEffectiveBranchFeaturesForCustomer = async (
         restaurantId: string,
     ): Promise<IBranchFeatureSettingsResponse> => {
+        const cacheKey = buildBranchSettingsCacheKey(restaurantId);
+        const cached = await getCachedJson<IBranchFeatureSettingsResponse>(cacheKey);
+        if (cached) return cached;
+
         const [globalFeatures, branch] = await Promise.all([
             this.getPlatformFeatures(),
             this.restaurantRepository.findRestaurantById(restaurantId),
@@ -79,7 +104,7 @@ export class FeatureSettingsService {
         if (!branch) throw new NotFoundError('Branch not found');
 
         const resolved = resolveEffectiveBranchFeatures(globalFeatures, branch);
-        return {
+        const response: IBranchFeatureSettingsResponse = {
             restaurantId: branch._id.toString(),
             branchName: branch.name,
             usesDefaultFeatures: resolved.usesDefaultFeatures,
@@ -87,6 +112,8 @@ export class FeatureSettingsService {
             branchFeatures: resolved.branchFeatures,
             effectiveFeatures: resolved.effectiveFeatures,
         };
+        await setCachedJson(cacheKey, response, SETTINGS_CACHE_TTL_SECONDS);
+        return response;
     };
 
     public getBranchFeatureSettings = async (
@@ -126,6 +153,7 @@ export class FeatureSettingsService {
             false,
         );
         if (!updated) throw new NotFoundError('Branch not found');
+        await deleteCacheKeys(buildBranchSettingsCacheKey(restaurantId));
 
         const resolved = resolveEffectiveBranchFeatures(globalFeatures, updated);
         return {
@@ -154,6 +182,7 @@ export class FeatureSettingsService {
             true,
         );
         if (!updated) throw new NotFoundError('Branch not found');
+        await deleteCacheKeys(buildBranchSettingsCacheKey(restaurantId));
 
         const resolved = resolveEffectiveBranchFeatures(globalFeatures, updated);
         return {

@@ -1,6 +1,7 @@
 export * from './app-constants';
 export * from './auth';
 export * from './branch-timing';
+export * from './cache';
 export * from './cart';
 export * from './date-time';
 export * from './event-log';

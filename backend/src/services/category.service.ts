@@ -1,9 +1,11 @@
 import { Types } from 'mongoose';
 import { autoInjectable } from 'tsyringe';
+import { CACHE_CATEGORY_TREE_KEY, LOOKUP_CACHE_TTL_SECONDS } from '../constants';
 import { ICategoriesPaginatedData, ICategoryTreeItem } from '../types';
 import { CategoryRepository } from '../database/repositories';
 import { ICategoryDocument } from '../database/models';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { getCachedJson, invalidateCategoryCache, setCachedJson } from '../helpers/cache.helper';
 import { BadRequestError, NotFoundError } from '../errors';
 
 const toSlug = (value: string): string =>
@@ -18,7 +20,12 @@ export class CategoryService {
     constructor(private readonly categoryRepository: CategoryRepository) {}
 
     public getCategoryTree = async (): Promise<ICategoryTreeItem[]> => {
-        return this.categoryRepository.findActiveTree();
+        const cached = await getCachedJson<ICategoryTreeItem[]>(CACHE_CATEGORY_TREE_KEY);
+        if (cached) return cached;
+
+        const tree = await this.categoryRepository.findActiveTree();
+        await setCachedJson(CACHE_CATEGORY_TREE_KEY, tree, LOOKUP_CACHE_TTL_SECONDS);
+        return tree;
     };
 
     public getCategoriesPaginated = async (options: {
@@ -76,13 +83,15 @@ export class CategoryService {
             );
         }
 
-        return this.categoryRepository.createCategory({
+        const created = await this.categoryRepository.createCategory({
             name: cleanName,
             slug,
             description: dto.description?.trim(),
             parentId,
             isActive: true,
         });
+        await invalidateCategoryCache();
+        return created;
     };
 
     public updateCategory = async (
@@ -126,6 +135,7 @@ export class CategoryService {
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         });
         if (!updated) throw new NotFoundError('Category not found');
+        await invalidateCategoryCache();
         return updated;
     };
 
@@ -136,6 +146,7 @@ export class CategoryService {
             isActive: !existing.isActive,
         });
         if (!updated) throw new NotFoundError('Category not found');
+        await invalidateCategoryCache();
         return updated;
     };
 }

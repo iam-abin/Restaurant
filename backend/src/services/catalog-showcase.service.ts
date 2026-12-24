@@ -1,8 +1,48 @@
 import { autoInjectable } from 'tsyringe';
 import { Types } from 'mongoose';
+import { CATALOG_CACHE_TTL_SECONDS } from '../constants';
+import { ICategoryTreeItem } from '../types';
 import { BranchMenuOverrideModel, MenuModel, RestaurantModel } from '../database/models';
 import { CategoryRepository, MenuRepository } from '../database/repositories';
+import { buildCatalogCacheKey, getCachedJson, setCachedJson } from '../helpers/cache.helper';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+
+interface IPublicCatalogBranchSummary {
+    _id: string;
+    name: string;
+    city: string;
+    country: string;
+    deliveryTime: number;
+    imageUrl: string;
+}
+
+interface IPublicCatalogShowcaseProduct {
+    _id: string;
+    name: string;
+    description: string;
+    price: number;
+    salePrice: number;
+    imageUrl: string;
+    cuisine: string;
+    categoryId: string | null;
+    categoryName: string | null;
+    subCategoryId: string | null;
+    subCategoryName: string | null;
+    featured: boolean;
+    availableBranchesCount: number;
+    availableBranches: IPublicCatalogBranchSummary[];
+}
+
+interface IPublicCatalogShowcaseResult {
+    products: IPublicCatalogShowcaseProduct[];
+    categories: ICategoryTreeItem[];
+    branches: IPublicCatalogBranchSummary[];
+    totalBranchesCount: number;
+    numberOfPages: number;
+    totalCount: number;
+    page: number;
+    limit: number;
+}
 
 @autoInjectable()
 export class CatalogShowcaseService {
@@ -18,7 +58,14 @@ export class CatalogShowcaseService {
         categoryId?: string;
         subCategoryId?: string;
         featuredOnly?: boolean;
-    }) => {
+    }): Promise<IPublicCatalogShowcaseResult> => {
+        const isCacheable = !options.search?.trim();
+        const cacheKey = isCacheable ? buildCatalogCacheKey(options) : '';
+        if (cacheKey) {
+            const cached = await getCachedJson<IPublicCatalogShowcaseResult>(cacheKey);
+            if (cached) return cached;
+        }
+
         const skip = getPaginationSkipValue(options.page, options.limit);
         const filter: Record<string, unknown> = { isGlobal: true, isClosed: { $ne: true } };
         if (options.categoryId && Types.ObjectId.isValid(options.categoryId)) {
@@ -127,7 +174,7 @@ export class CatalogShowcaseService {
         });
 
         const effectiveTotal = options.featuredOnly ? totalFeaturedCount : rawProducts.totalCount;
-        return {
+        const response = {
             products,
             categories: categoryTree,
             branches: activeBranches.slice(0, 8),
@@ -137,5 +184,9 @@ export class CatalogShowcaseService {
             page: options.page,
             limit: options.limit,
         };
+        if (cacheKey) {
+            await setCachedJson(cacheKey, response, CATALOG_CACHE_TTL_SECONDS);
+        }
+        return response;
     };
 }

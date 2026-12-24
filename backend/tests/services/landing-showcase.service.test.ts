@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { MenuModel } from '../../src/database/models';
 import { LandingShowcaseService } from '../../src/services/landing-showcase.service';
 import { UserRole } from '../../src/types';
@@ -161,5 +162,38 @@ describe('LandingShowcaseService', () => {
         expect(s3Helper.deleteByUrlOrKey).toHaveBeenCalledWith('https://cdn.example.com/removed-banner.jpg');
         expect(result.spotlightProductIds).toEqual([dishId]);
         expect(result.spotlightProducts).toHaveLength(1);
+    });
+
+    test('uses Redis cache for getLandingShowcase and invalidates on updateLandingShowcase', async () => {
+        const cachedShowcase = {
+            bannerImages: ['https://cdn.example.com/cached.jpg'],
+            spotlightProductIds: [],
+            spotlightProducts: [],
+        };
+        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedShowcase);
+        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
+
+        const { service, platformSettingsRepository } = createService();
+        const hit = await service.getLandingShowcase();
+        expect(hit).toEqual(cachedShowcase);
+        expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
+
+        getSpy.mockResolvedValueOnce(null);
+        platformSettingsRepository.getSettings.mockResolvedValueOnce(null);
+        await service.getLandingShowcase();
+        expect(setSpy).toHaveBeenCalledWith('cache:landing:showcase', expect.any(Object), 900);
+
+        platformSettingsRepository.getSettings.mockResolvedValueOnce({ landingShowcase: {} });
+        platformSettingsRepository.upsertLandingShowcase.mockResolvedValueOnce({});
+        await service.updateLandingShowcase({ bannerSlots: [], spotlightProductIds: [] }, [], {
+            userId: 'sa-1',
+            role: UserRole.SUPER_ADMIN,
+        });
+        expect(delSpy).toHaveBeenCalledWith('cache:landing:showcase');
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
+        delSpy.mockRestore();
     });
 });

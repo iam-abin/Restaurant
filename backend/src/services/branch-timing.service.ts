@@ -3,6 +3,7 @@ import { IBranchTimingInfo, IDayTiming, UserRole } from '../types';
 import { PlatformTimingRepository, RestaurantRepository } from '../database/repositories';
 import { ForbiddenError, NotFoundError } from '../errors';
 import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { invalidateRestaurantCache } from '../helpers/cache.helper';
 import { normalizeWeeklyTiming, resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 
 export interface ITimingActor {
@@ -57,6 +58,7 @@ export class BranchTimingService {
 
         const normalized = normalizeWeeklyTiming(weeklyTiming, DEFAULT_WEEKLY_TIMING);
         const updated = await this.platformTimingRepository.upsertDefaultTiming(normalized, actor.userId);
+        await invalidateRestaurantCache();
         return {
             weeklyTiming: normalizeWeeklyTiming(updated?.weeklyTiming, normalized),
         };
@@ -89,6 +91,7 @@ export class BranchTimingService {
         );
         if (!updatedBranch) throw new NotFoundError('Branch not found');
 
+        await invalidateRestaurantCache(params.restaurantId);
         return resolveBranchTimingInfo(updatedBranch, defaultConfig.weeklyTiming);
     };
 
@@ -106,6 +109,7 @@ export class BranchTimingService {
         );
         if (!updatedBranch) throw new NotFoundError('Branch not found');
 
+        await invalidateRestaurantCache(params.restaurantId);
         return resolveBranchTimingInfo(updatedBranch, defaultConfig.weeklyTiming);
     };
 
@@ -128,6 +132,7 @@ export class BranchTimingService {
         ]);
         if (!updatedBranch) throw new NotFoundError('Branch not found');
 
+        await invalidateRestaurantCache(params.restaurantId);
         return resolveBranchTimingInfo(updatedBranch, defaultConfig.weeklyTiming);
     };
 
@@ -144,6 +149,7 @@ export class BranchTimingService {
         ]);
         if (!updatedBranch) throw new NotFoundError('Branch not found');
 
+        await invalidateRestaurantCache(params.restaurantId);
         return resolveBranchTimingInfo(updatedBranch, defaultConfig.weeklyTiming);
     };
 }

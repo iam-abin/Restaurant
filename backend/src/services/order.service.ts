@@ -28,6 +28,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import * as op from '../helpers/order-payment.helper';
+import { invalidateDashboardCache } from '../helpers/cache.helper';
 import { withCheckoutLock } from '../helpers/checkout-lock.helper';
 import { dispatchStripeOrderReceipt } from '../helpers/order-receipt.helper';
 import {
@@ -340,6 +341,7 @@ export class OrderService {
             orderId,
             status,
         );
+        await invalidateDashboardCache(op.extractDocId(order.restaurantId as IRestaurantDocument));
         return updatedOrder;
     };
 
@@ -422,6 +424,7 @@ export class OrderService {
                 addressRepository: this.addressRepository,
                 restaurantRepository: this.restaurantRepository,
             });
+            await invalidateDashboardCache(newlyClaimedContext.restaurantId);
         }
 
         return fulfilledOrder;
@@ -439,8 +442,16 @@ export class OrderService {
     public getPendingCashOrders = async (restaurantId: string, contact: string, actorId: string) =>
         findPendingCashOrdersForBranch({ restaurantId, contact, actorId, ...this.cashOrderRepos() });
 
-    public collectCashPayment = async (orderId: string, customerContact: string, actorId: string) =>
-        collectCashPaymentForOrder({ orderId, customerContact, actorId, ...this.cashOrderRepos() });
+    public collectCashPayment = async (orderId: string, customerContact: string, actorId: string) => {
+        const result = await collectCashPaymentForOrder({
+            orderId,
+            customerContact,
+            actorId,
+            ...this.cashOrderRepos(),
+        });
+        await invalidateDashboardCache();
+        return result;
+    };
 
     public createCashOrder = async (
         restaurantId: string,
@@ -454,6 +465,13 @@ export class OrderService {
                 throw new BadRequestError('Cash payment is currently disabled for this branch');
             }
         }
-        return createCashOrderForBranch({ restaurantId, actorId, ...payload, ...this.cashOrderRepos() });
+        const created = await createCashOrderForBranch({
+            restaurantId,
+            actorId,
+            ...payload,
+            ...this.cashOrderRepos(),
+        });
+        await invalidateDashboardCache(restaurantId);
+        return created;
     };
 }

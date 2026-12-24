@@ -17,6 +17,12 @@ import {
     IRestaurantDocument,
 } from '../database/models';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import {
+    invalidateCatalogCache,
+    invalidateCuisineCache,
+    invalidateLandingAndCatalogCache,
+    invalidateRestaurantCache,
+} from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 
@@ -37,7 +43,7 @@ export class MenuService {
         menuData: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
         file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
-        return executeTransaction(async (session) => {
+        const createdMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
             const { cuisine } = menuData;
             const providedUrl =
@@ -75,6 +81,12 @@ export class MenuService {
             );
             return menu;
         });
+
+        await Promise.all([
+            invalidateCuisineCache(),
+            invalidateRestaurantCache(createdMenu.restaurantId?.toString()),
+        ]);
+        return createdMenu;
     };
 
     public getMenu = async (restaurantId: string, page: number, limit: number): Promise<Menu> => {
@@ -124,7 +136,7 @@ export class MenuService {
         updateData: Partial<IMenu>,
         file?: Express.Multer.File,
     ): Promise<IMenuDocument | null> => {
-        return executeTransaction(async (session) => {
+        const updatedMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
 
             const menu: IMenuDocument | null = await this.menuRepository.findMenuItemById(
@@ -175,6 +187,13 @@ export class MenuService {
             }
             return updatedMenu;
         });
+
+        await Promise.all([
+            invalidateCuisineCache(),
+            invalidateLandingAndCatalogCache(),
+            invalidateRestaurantCache(updatedMenu?.restaurantId?.toString()),
+        ]);
+        return updatedMenu;
     };
 
     public updateCloseMenuItemStatus = async (
@@ -209,6 +228,7 @@ export class MenuService {
                 isClosed: nextBranchClosed,
                 updatedBy: actorUserId,
             });
+            await invalidateCatalogCache();
 
             return {
                 ...(menuItem as unknown as Record<string, unknown>),
@@ -221,6 +241,10 @@ export class MenuService {
         const updated = await this.menuRepository.updateMenuItem(menuItemId, {
             isClosed: !menuItem.isClosed,
         });
+        await Promise.all([
+            invalidateCatalogCache(),
+            invalidateRestaurantCache(menuItem.restaurantId?.toString()),
+        ]);
         return updated as unknown as MenuAvailabilityItem | null;
     };
 

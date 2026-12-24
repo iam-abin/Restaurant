@@ -21,6 +21,11 @@ import {
     RestaurantModel,
 } from '../database/models';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import {
+    invalidateCatalogCache,
+    invalidateCuisineCache,
+    invalidateLandingAndCatalogCache,
+} from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, NotFoundError } from '../errors';
 
@@ -78,7 +83,9 @@ export class GlobalProductService {
         const normalized = cuisineName.trim().toLowerCase();
         const existing = await this.cuisineRepository.findCuisineByName(normalized);
         if (existing) return existing;
-        return this.cuisineRepository.createCuisine({ name: normalized });
+        const created = await this.cuisineRepository.createCuisine({ name: normalized });
+        await invalidateCuisineCache();
+        return created;
     };
 
     private getAllBranchesSummary = async () => {
@@ -230,6 +237,7 @@ export class GlobalProductService {
             isClosed: false,
         });
 
+        await invalidateCatalogCache();
         const populated = await this.menuRepository.findMenuItemById(created._id.toString());
         if (!populated) throw new NotFoundError('Created product not found');
         return populated;
@@ -296,6 +304,7 @@ export class GlobalProductService {
         if (imageUrl !== undefined) {
             await this.s3Helper.deleteIfReplaced(existing.imageUrl, imageUrl);
         }
+        await invalidateLandingAndCatalogCache();
         return updated;
     };
 
@@ -308,6 +317,7 @@ export class GlobalProductService {
             isClosed: !existing.isClosed,
         });
         if (!updated) throw new NotFoundError('Global product not found');
+        await invalidateLandingAndCatalogCache();
         return updated;
     };
 
@@ -437,6 +447,7 @@ export class GlobalProductService {
             updatedBy: options.actorId,
         });
 
+        await invalidateCatalogCache();
         return {
             branchId: options.restaurantId,
             menuItemId: options.menuItemId,

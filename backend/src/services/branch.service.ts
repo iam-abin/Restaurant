@@ -18,6 +18,7 @@ import {
 import { ICompanyUserDocument } from '../database/models';
 import { DEFAULT_WEEKLY_TIMING } from '../constants';
 import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { invalidateAuthUserCache, invalidateRestaurantCache } from '../helpers/cache.helper';
 import { SessionService } from './session.service';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { S3Helper } from '../helpers/s3.helper';
@@ -123,6 +124,7 @@ export class BranchService {
             return branch._id.toString();
         });
 
+        await invalidateRestaurantCache(createdId);
         const branchWithDetails = await this.restaurantRepository.findBranchWithDetailsById(createdId);
         if (!branchWithDetails) {
             throw new NotFoundError('Created branch not found');
@@ -194,6 +196,7 @@ export class BranchService {
             await this.s3Helper.deleteIfReplaced(existing.imageUrl, imageUrl);
         }
 
+        await invalidateRestaurantCache(restaurantId);
         const updated = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!updated) throw new NotFoundError('Branch not found');
         return updated;
@@ -207,6 +210,7 @@ export class BranchService {
             isBlocked: !existing.isBlocked,
         });
 
+        await invalidateRestaurantCache(restaurantId);
         const updated = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!updated) throw new NotFoundError('Branch not found');
         return updated;
@@ -359,6 +363,7 @@ export class BranchService {
             ...(options.dto.password !== undefined ? { password: options.dto.password } : {}),
         });
         if (!updated) throw new NotFoundError('Staff member not found');
+        await invalidateAuthUserCache('company', options.userId);
         if (options.dto.password !== undefined) {
             await this.sessionService?.revokeAllUserSessions(options.userId, 'company');
         }
@@ -380,6 +385,7 @@ export class BranchService {
             isBlocked: !staff.isBlocked,
         });
         if (!updated) throw new NotFoundError('Staff member not found');
+        await invalidateAuthUserCache('company', options.userId);
         return updated;
     };
 }

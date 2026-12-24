@@ -10,6 +10,13 @@ import {
 } from '../database/repositories';
 import { IRestaurantDocument } from '../database/models';
 import { BadRequestError, NotFoundError } from '../errors';
+import { DASHBOARD_ADMIN_CACHE_TTL_SECONDS, DASHBOARD_BRANCH_CACHE_TTL_SECONDS } from '../constants';
+import {
+    buildAdminDashboardCacheKey,
+    buildBranchDashboardCacheKey,
+    getCachedJson,
+    setCachedJson,
+} from '../helpers/cache.helper';
 import { buildReportTimeline, resolveReportRange } from '../helpers/report-range.helper';
 import {
     IAdminDashboardCard,
@@ -46,6 +53,10 @@ export class DashboardService {
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
         const restaurantId: string = restaurant._id.toString();
+        const cacheKey = buildBranchDashboardCacheKey(restaurantId, query);
+        const cached = await getCachedJson<IRestaurantDashboard>(cacheKey);
+        if (cached) return cached;
+
         const range = resolveReportRange(query);
         const dateRange = { start: range.start, end: range.end };
 
@@ -68,7 +79,7 @@ export class DashboardService {
         const transformedStatusesWithCounts: IOrderStatusWithCounts[] =
             this.mapOrderStatusesWithCounts(orderStatusesWithCounts);
 
-        return {
+        const result: IRestaurantDashboard = {
             orderStatusData: transformedStatusesWithCounts,
             totalRevenue,
             menusCount,
@@ -77,11 +88,17 @@ export class DashboardService {
             period: range.period,
             rangeLabel: range.rangeLabel,
         };
+        await setCachedJson(cacheKey, result, DASHBOARD_BRANCH_CACHE_TTL_SECONDS);
+        return result;
     };
 
     public getAdminDashboardCardData = async (
         query: IAdminReportQuery = { period: 'today' },
     ): Promise<IAdminDashboardCard> => {
+        const cacheKey = buildAdminDashboardCacheKey('cards', query);
+        const cached = await getCachedJson<IAdminDashboardCard>(cacheKey);
+        if (cached) return cached;
+
         const range = resolveReportRange(query);
         const dateRange = { start: range.start, end: range.end };
         const [restaurantsCount, usersCount, totalOrderedPrice]: [number, number, number] = await Promise.all(
@@ -94,18 +111,24 @@ export class DashboardService {
             ],
         );
 
-        return {
+        const result: IAdminDashboardCard = {
             restaurantsCount,
             usersCount,
             totalTurnover: totalOrderedPrice,
             period: range.period,
             rangeLabel: range.rangeLabel,
         };
+        await setCachedJson(cacheKey, result, DASHBOARD_ADMIN_CACHE_TTL_SECONDS);
+        return result;
     };
 
     public getAdminDashboardGraphData = async (
         input: number | IAdminReportQuery = { period: 'today' },
     ): Promise<IAdminDashboardGraph> => {
+        const cacheKey = buildAdminDashboardCacheKey('graph', input);
+        const cached = await getCachedJson<IAdminDashboardGraph>(cacheKey);
+        if (cached) return cached;
+
         if (typeof input !== 'number' && this.reportRepository) {
             const range = resolveReportRange(input);
             const [aggregations, userYears, orderYears] = await Promise.all([
@@ -132,7 +155,7 @@ export class DashboardService {
                 branchBuckets: aggregations.branchBuckets,
             });
 
-            return {
+            const result: IAdminDashboardGraph = {
                 period: range.period,
                 rangeLabel: range.rangeLabel,
                 groupBy: range.groupBy,
@@ -143,6 +166,8 @@ export class DashboardService {
                 revenueByMonth: [],
                 minMaxYears,
             };
+            await setCachedJson(cacheKey, result, DASHBOARD_ADMIN_CACHE_TTL_SECONDS);
+            return result;
         }
 
         const year = typeof input === 'number' ? input : (input.year ?? new Date().getFullYear());
@@ -171,19 +196,25 @@ export class DashboardService {
             maxYear: years.length > 0 ? Math.max(...years) : null,
         };
 
-        return {
+        const result: IAdminDashboardGraph = {
             restaurantsCountByMonth,
             profilesCountByMonth,
             customersCountByMonth,
             revenueByMonth,
             minMaxYears,
         };
+        await setCachedJson(cacheKey, result, DASHBOARD_ADMIN_CACHE_TTL_SECONDS);
+        return result;
     };
 
     public getAdminReportData = async (query: IAdminReportQuery): Promise<IAdminReportResponse> => {
         if (!this.reportRepository) {
             throw new BadRequestError('Report repository is not configured');
         }
+        const cacheKey = buildAdminDashboardCacheKey('report', query);
+        const cached = await getCachedJson<IAdminReportResponse>(cacheKey);
+        if (cached) return cached;
+
         const range = resolveReportRange(query);
 
         const [aggregations, userYears, orderYears] = await Promise.all([
@@ -207,7 +238,7 @@ export class DashboardService {
             branchBuckets: aggregations.branchBuckets,
         });
 
-        return {
+        const result: IAdminReportResponse = {
             period: range.period,
             rangeLabel: range.rangeLabel,
             startDate: range.start.toISOString(),
@@ -219,6 +250,8 @@ export class DashboardService {
             orders: aggregations.orders,
             minMaxYears,
         };
+        await setCachedJson(cacheKey, result, DASHBOARD_ADMIN_CACHE_TTL_SECONDS);
+        return result;
     };
 
     private mapOrderStatusesWithCounts = (

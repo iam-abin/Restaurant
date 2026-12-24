@@ -2,11 +2,14 @@ import { autoInjectable } from 'tsyringe';
 import { appConfig } from '../config/app-config';
 import {
     ALLOWED_GEMINI_MODELS,
+    CACHE_CHATBOT_MODEL_KEY,
     CHATBOT_DEFAULT_SUGGESTIONS,
     GEMINI_MODEL_OPTIONS,
     RAG_DEFAULT_GEMINI_MODEL,
+    SETTINGS_CACHE_TTL_SECONDS,
     STARTER_KNOWLEDGE_DOCUMENTS,
 } from '../constants';
+import { deleteCacheKeys, getCachedJson, setCachedJson } from '../helpers/cache.helper';
 import { KnowledgeBaseRepository, PlatformSettingsRepository } from '../database/repositories';
 import { BadRequestError, NotFoundError } from '../errors';
 import {
@@ -36,8 +39,13 @@ export class ChatbotService {
     ) {}
 
     private getConfiguredGeminiModel = async (): Promise<string> => {
+        const cached = await getCachedJson<string>(CACHE_CHATBOT_MODEL_KEY);
+        if (cached) return cached;
+
         const settings = await this.platformSettingsRepository?.getSettings();
-        return settings?.geminiModel?.trim() || RAG_DEFAULT_GEMINI_MODEL;
+        const model = settings?.geminiModel?.trim() || RAG_DEFAULT_GEMINI_MODEL;
+        await setCachedJson(CACHE_CHATBOT_MODEL_KEY, model, SETTINGS_CACHE_TTL_SECONDS);
+        return model;
     };
 
     private assertChatbotEnabled = async (allowAdminBypass: boolean = false): Promise<void> => {
@@ -152,6 +160,7 @@ export class ChatbotService {
             return { geminiModel: normalizedModel, availableModels: GEMINI_MODEL_OPTIONS };
         }
         const updated = await this.platformSettingsRepository.upsertGeminiModel(normalizedModel, actorId);
+        await deleteCacheKeys(CACHE_CHATBOT_MODEL_KEY);
         return {
             geminiModel: updated.geminiModel || normalizedModel,
             availableModels: GEMINI_MODEL_OPTIONS,

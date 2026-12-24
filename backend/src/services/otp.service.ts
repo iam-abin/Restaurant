@@ -1,5 +1,6 @@
 import { autoInjectable } from 'tsyringe';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
+import { invalidateAuthUserCache } from '../helpers/cache.helper';
 import {
     generateOtp,
     isOtpTOkenResendAllowed,
@@ -32,7 +33,7 @@ export class OtpService {
     ) {}
 
     public verifyOtp = async (userId: string, otp: string): Promise<IUserDocument | null> => {
-        return executeTransaction(async (session) => {
+        const updatedUser = await executeTransaction(async (session) => {
             const user: IUserDocument = await this.validateUserExistence(userId, session);
 
             // Check if the user is already verified
@@ -48,7 +49,7 @@ export class OtpService {
             if (otp !== validatedOtpData.otp) throw new BadRequestError('Invalid otp');
 
             // Update the user's verification status
-            const updatedUser: IUserDocument | null = await this.userRepository.updateUser(
+            const verifiedUser: IUserDocument | null = await this.userRepository.updateUser(
                 userId,
                 { isVerified: true },
                 session,
@@ -61,8 +62,11 @@ export class OtpService {
 
             await this.otpTokenRepository.deleteById(validatedOtpData._id.toString(), session);
 
-            return updatedUser;
+            return verifiedUser;
         });
+
+        await invalidateAuthUserCache('customer', userId);
+        return updatedUser;
     };
 
     public resendOtp = async (userId: string): Promise<IOtpTokenData> => {

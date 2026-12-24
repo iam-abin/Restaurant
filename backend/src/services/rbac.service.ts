@@ -5,8 +5,16 @@ import {
     DEFAULT_LIMIT_VALUE,
     DEFAULT_PAGE_VALUE,
     DEFAULT_ROLE_PERMISSIONS,
+    RBAC_CACHE_TTL_SECONDS,
     ROLE_DESCRIPTIONS,
 } from '../constants';
+import {
+    buildRbacRoleCacheKey,
+    buildRbacUserCacheKey,
+    deleteCacheKeys,
+    getCachedJson,
+    setCachedJson,
+} from '../helpers/cache.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { computeEffectivePermissions, IRbacUserSummary, toRbacUserSummary } from '../utils/rbac';
 import { SessionService } from './session.service';
@@ -159,9 +167,25 @@ export class RbacService {
      * Fetches active role-level permission names directly from DB.
      */
     public getRolePermissionsFromDb = async (roleName: UserRole | string): Promise<string[]> => {
+        const cacheKey = buildRbacRoleCacheKey(roleName);
+        const cached = await getCachedJson<string[]>(cacheKey);
+        if (cached) return cached;
+
         const role = await this.roleRepository.findByName(roleName);
         if (!role) return [];
-        return this.rolePermissionRepository.findPermissionsByRoleId(role._id.toString());
+        const permissions = await this.rolePermissionRepository.findPermissionsByRoleId(role._id.toString());
+        await setCachedJson(cacheKey, permissions, RBAC_CACHE_TTL_SECONDS);
+        return permissions;
+    };
+
+    private getUserPermissionEntries = async (userId: string): Promise<UserPermissionEntry[]> => {
+        const cacheKey = buildRbacUserCacheKey(userId);
+        const cached = await getCachedJson<UserPermissionEntry[]>(cacheKey);
+        if (cached) return cached;
+
+        const entries = await this.userPermissionRepository.findByUserId(userId);
+        await setCachedJson(cacheKey, entries, RBAC_CACHE_TTL_SECONDS);
+        return entries;
     };
 
     /**
@@ -178,7 +202,7 @@ export class RbacService {
         if (requiredPermissions.length === 0) return true;
 
         const normalizedRequired = requiredPermissions.map((perm) => perm.toLowerCase());
-        const userEntries = await this.userPermissionRepository.findByUserId(subject.userId);
+        const userEntries = await this.getUserPermissionEntries(subject.userId);
         const userOverrideMap = new Map<string, PermissionEffect>(
             userEntries.map((entry) => [entry.permissionName, entry.effect]),
         );
@@ -208,7 +232,7 @@ export class RbacService {
     public getEffectivePermissions = async (userId: string, roleName: string): Promise<string[]> => {
         const [rolePermissions, userEntries] = await Promise.all([
             this.getRolePermissionsFromDb(roleName),
-            this.userPermissionRepository.findByUserId(userId),
+            this.getUserPermissionEntries(userId),
         ]);
         return computeEffectivePermissions(rolePermissions, userEntries);
     };
@@ -238,6 +262,7 @@ export class RbacService {
         if (!permission) throw new NotFoundError(`Permission '${permissionName}' not found`);
 
         await this.rolePermissionRepository.assignPermission(role._id.toString(), permission._id.toString());
+        await deleteCacheKeys(buildRbacRoleCacheKey(role.name));
         return this.getRolePermissionsFromDb(role.name);
     };
 
@@ -253,6 +278,7 @@ export class RbacService {
         if (!permission) throw new NotFoundError(`Permission '${permissionName}' not found`);
 
         await this.rolePermissionRepository.removePermission(role._id.toString(), permission._id.toString());
+        await deleteCacheKeys(buildRbacRoleCacheKey(role.name));
         return this.getRolePermissionsFromDb(role.name);
     };
 
@@ -277,6 +303,7 @@ export class RbacService {
             );
         });
 
+        await deleteCacheKeys(buildRbacRoleCacheKey(role.name));
         return this.getRolePermissionsFromDb(role.name);
     };
 
@@ -323,7 +350,7 @@ export class RbacService {
 
         const [rolePermissions, userPermissions] = await Promise.all([
             this.getRolePermissionsFromDb(account.role),
-            this.userPermissionRepository.findByUserId(targetUserId),
+            this.getUserPermissionEntries(targetUserId),
         ]);
 
         return {
@@ -357,6 +384,7 @@ export class RbacService {
             assignedBy,
         });
 
+        await deleteCacheKeys(buildRbacUserCacheKey(targetUserId));
         return this.getUserPermissionsDetail(targetUserId);
     };
 
@@ -370,6 +398,7 @@ export class RbacService {
         if (!permission) throw new NotFoundError(`Permission '${permissionName}' not found`);
 
         await this.userPermissionRepository.removeUserPermission(targetUserId, permission._id.toString());
+        await deleteCacheKeys(buildRbacUserCacheKey(targetUserId));
         return this.getUserPermissionsDetail(targetUserId);
     };
 

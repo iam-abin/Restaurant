@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { UserService } from '../../src/services/auth.service';
 import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../../src/errors';
 import { UserRole } from '../../src/types';
@@ -335,9 +336,12 @@ describe('UserService (auth service)', () => {
             _id: 'cust-1',
             isBlocked: false,
         });
+        const invalidateSpy = jest.spyOn(cacheHelper, 'invalidateAuthUserCache').mockResolvedValue(undefined);
         userRepository.updateUser.mockResolvedValueOnce({ _id: 'cust-1', isBlocked: true });
         const updated = await service.updateBlockStatus('cust-1');
         expect(updated).toMatchObject({ isBlocked: true });
+        expect(invalidateSpy).toHaveBeenCalledWith('customer', 'cust-1');
         expect(sessionService.revokeAllUserSessions).toHaveBeenCalledWith('cust-1', 'customer');
+        invalidateSpy.mockRestore();
     });
 });

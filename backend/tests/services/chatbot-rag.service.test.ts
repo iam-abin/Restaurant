@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Document } from '@langchain/core/documents';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../../src/constants';
 import { BadRequestError, NotFoundError } from '../../src/errors';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { RagPipelineHelper } from '../../src/helpers/rag-pipeline.helper';
 import { ChatbotService } from '../../src/services/chatbot.service';
 import { UserRole } from '../../src/types';
@@ -326,5 +327,28 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         const synced = await service.syncCatalogToKnowledgeBase('sa-1');
         expect(synced.syncedDocuments).toBe(2);
         expect(synced.totalChunks).toBe(2);
+    });
+
+    test('caches configured Gemini model in Redis and invalidates on updateGeminiModel', async () => {
+        const getSpy = jest
+            .spyOn(cacheHelper, 'getCachedJson')
+            .mockResolvedValueOnce('gemini-3.5-flash-lite');
+        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
+
+        const { service, ragPipeline, platformSettingsRepository } = createServiceMocks();
+        await service.askQuestion({ message: 'What is the menu?' });
+
+        expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
+        expect(ragPipeline.askQuestion).toHaveBeenCalledWith(
+            expect.objectContaining({ modelName: 'gemini-3.5-flash-lite' }),
+        );
+
+        await service.updateGeminiModel('sa-1', 'gemini-2.5-pro');
+        expect(delSpy).toHaveBeenCalledWith('cache:chatbot:model');
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
+        delSpy.mockRestore();
     });
 });

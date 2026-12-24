@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { isDisposableEmail } from 'fakeout';
 import { autoInjectable } from 'tsyringe';
 import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
+import { invalidateAuthUserCache } from '../helpers/cache.helper';
 import {
     isOtpTOkenResendAllowed,
     generateOtp,
@@ -379,6 +380,7 @@ export class UserService {
             const updatedCompanyUser = await this.companyUserRepository.updateCompanyUser(userId, {
                 isBlocked: nextBlocked,
             });
+            await invalidateAuthUserCache('company', userId);
             if (nextBlocked) {
                 await this.sessionService.revokeAllUserSessions(userId, 'company');
             }
@@ -395,6 +397,7 @@ export class UserService {
                 isBlocked: nextBlocked,
             },
         );
+        await invalidateAuthUserCache('customer', userId);
         if (nextBlocked) {
             await this.sessionService.revokeAllUserSessions(userId, 'customer');
         }

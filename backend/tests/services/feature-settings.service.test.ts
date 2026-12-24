@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { FeatureSettingsService } from '../../src/services/feature-settings.service';
 import { ForbiddenError, NotFoundError } from '../../src/errors';
 import { DEFAULT_PLATFORM_FEATURES } from '../../src/constants';
@@ -128,5 +129,89 @@ describe('FeatureSettingsService', () => {
         );
         expect(res.usesDefaultFeatures).toBe(true);
         expect(res.effectiveFeatures.checkoutEnabled).toBe(false);
+    });
+
+    test('uses Redis cache for platform/branch features and invalidates on updates', async () => {
+        const cachedPlatform = { ...DEFAULT_PLATFORM_FEATURES, chatbotEnabled: false };
+        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedPlatform);
+        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const delKeysSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
+        const delPatternSpy = jest.spyOn(cacheHelper, 'deleteCacheByPattern').mockResolvedValue(undefined);
+
+        const { service, platformSettingsRepository, restaurantRepository } = createMocks();
+
+        const fromCache = await service.getPlatformFeatures();
+        expect(fromCache.chatbotEnabled).toBe(false);
+        expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
+
+        getSpy.mockResolvedValueOnce(null);
+        platformSettingsRepository.getSettings.mockResolvedValueOnce({
+            features: { ...DEFAULT_PLATFORM_FEATURES, blogsEnabled: false },
+        });
+        const fromDb = await service.getPlatformFeatures();
+        expect(fromDb.blogsEnabled).toBe(false);
+        expect(setSpy).toHaveBeenCalledWith('cache:settings:platform', fromDb, 900);
+
+        platformSettingsRepository.upsertSettings.mockResolvedValueOnce({
+            features: { ...DEFAULT_PLATFORM_FEATURES, blogsEnabled: true },
+        });
+        await service.updatePlatformFeatures(DEFAULT_PLATFORM_FEATURES, {
+            userId: 'sa-1',
+            role: UserRole.SUPER_ADMIN,
+        });
+        expect(delKeysSpy).toHaveBeenCalledWith('cache:settings:platform');
+        expect(delPatternSpy).toHaveBeenCalledWith('cache:settings:branch:*');
+
+        getSpy.mockResolvedValueOnce({
+            restaurantId: 'rest-9',
+            branchName: 'Cached Branch',
+            usesDefaultFeatures: true,
+            globalFeatures: DEFAULT_PLATFORM_FEATURES,
+            branchFeatures: {
+                checkoutEnabled: true,
+                cartEnabled: true,
+                paymentMethods: { stripe: true, cod: true },
+                ratingsEnabled: true,
+            },
+            effectiveFeatures: {
+                checkoutEnabled: true,
+                cartEnabled: true,
+                paymentMethods: { stripe: true, cod: true },
+                ratingsEnabled: true,
+            },
+        });
+        const cachedBranch = await service.getEffectiveBranchFeaturesForCustomer('rest-9');
+        expect(cachedBranch.branchName).toBe('Cached Branch');
+        expect(restaurantRepository.findRestaurantById).not.toHaveBeenCalled();
+
+        getSpy.mockResolvedValueOnce(DEFAULT_PLATFORM_FEATURES);
+        restaurantRepository.findRestaurantById.mockResolvedValueOnce({ _id: 'rest-9', name: 'Branch 9' });
+        platformSettingsRepository.updateBranchFeatureSettings.mockResolvedValueOnce({
+            _id: 'rest-9',
+            name: 'Branch 9',
+            usesDefaultFeatures: false,
+            featureSettings: {
+                checkoutEnabled: false,
+                cartEnabled: true,
+                paymentMethods: { stripe: true, cod: true },
+                ratingsEnabled: true,
+            },
+        });
+        await service.updateBranchFeatureSettings(
+            'rest-9',
+            {
+                checkoutEnabled: false,
+                cartEnabled: true,
+                paymentMethods: { stripe: true, cod: true },
+                ratingsEnabled: true,
+            },
+            { userId: 'sa-1', role: UserRole.SUPER_ADMIN },
+        );
+        expect(delKeysSpy).toHaveBeenCalledWith('cache:settings:branch:rest-9');
+
+        getSpy.mockRestore();
+        setSpy.mockRestore();
+        delKeysSpy.mockRestore();
+        delPatternSpy.mockRestore();
     });
 });

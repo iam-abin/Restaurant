@@ -3,6 +3,7 @@ import { NextFunction, Request, Response } from 'express';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 import { CompanyUserRepository, UserRepository } from '../../src/database/repositories';
 import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../../src/errors';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { SessionService } from '../../src/services';
 import { UserRole } from '../../src/types';
 import { verifyJwtAccessToken } from '../../src/utils';
@@ -37,6 +38,15 @@ jest.mock('../../src/utils', () => {
     return {
         ...actual,
         verifyJwtAccessToken: jest.fn(),
+    };
+});
+
+jest.mock('../../src/helpers/cache.helper', () => {
+    const actual = jest.requireActual('../../src/helpers/cache.helper');
+    return {
+        ...actual,
+        getCachedJson: jest.fn().mockResolvedValue(null),
+        setCachedJson: jest.fn().mockResolvedValue(undefined),
     };
 });
 
@@ -139,5 +149,65 @@ describe('checkCurrentUser middleware', () => {
         });
         const r2 = createReqRes('bad');
         await expect(checkCurrentUser(r2.req, r2.res, r2.next)).rejects.toThrow(NotAuthorizedError);
+    });
+
+    test('uses Redis cached auth snapshot when available and skips DB lookup', async () => {
+        (verifyJwtAccessToken as jest.Mock).mockReturnValueOnce({
+            userId: 'u-cached',
+            role: UserRole.USER,
+            sessionId: 'sess-cached',
+        });
+        mockSessionService.validateActiveSession.mockResolvedValueOnce(true);
+        (cacheHelper.getCachedJson as jest.Mock).mockResolvedValueOnce({
+            name: 'Cached Customer',
+            email: 'cached@example.com',
+            role: UserRole.USER,
+            isVerified: true,
+            isBlocked: false,
+        });
+
+        const { req, res, next } = createReqRes('cached-jwt');
+        await checkCurrentUser(req, res, next);
+
+        expect(mockUserRepo.findUserById).not.toHaveBeenCalled();
+        expect(next).toHaveBeenCalledWith();
+        expect(req.currentUser).toMatchObject({
+            userId: 'u-cached',
+            userType: 'customer',
+            userName: 'Cached Customer',
+            userEmail: 'cached@example.com',
+        });
+    });
+
+    test('writes auth snapshot to Redis cache after DB fallback lookup', async () => {
+        (verifyJwtAccessToken as jest.Mock).mockReturnValueOnce({
+            userId: 'u-miss',
+            role: UserRole.USER,
+            sessionId: 'sess-miss',
+        });
+        mockSessionService.validateActiveSession.mockResolvedValueOnce(true);
+        (cacheHelper.getCachedJson as jest.Mock).mockResolvedValueOnce(null);
+        mockUserRepo.findUserById.mockResolvedValueOnce({
+            name: 'Fresh User',
+            email: 'fresh@example.com',
+            role: UserRole.USER,
+            isVerified: true,
+            isBlocked: false,
+        });
+
+        const { req, res, next } = createReqRes('miss-jwt');
+        await checkCurrentUser(req, res, next);
+
+        expect(cacheHelper.setCachedJson).toHaveBeenCalledWith(
+            'cache:auth:user:u-miss',
+            expect.objectContaining({
+                name: 'Fresh User',
+                email: 'fresh@example.com',
+                isVerified: true,
+                isBlocked: false,
+            }),
+            120,
+        );
+        expect(next).toHaveBeenCalledWith();
     });
 });
