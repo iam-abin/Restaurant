@@ -3,7 +3,7 @@ import { MenuModel } from '../database/models';
 import { PlatformSettingsRepository } from '../database/repositories';
 import { BadRequestError, ForbiddenError } from '../errors';
 import { CACHE_LANDING_SHOWCASE_KEY, LANDING_CACHE_TTL_SECONDS } from '../constants';
-import { deleteCacheKeys, getCachedJson, setCachedJson } from '../helpers/cache.helper';
+import { deleteCacheKeys, getOrSetCachedJson } from '../helpers/cache.helper';
 import {
     hydrateSpotlightProductsByIds,
     normalizeBannerImageUrls,
@@ -27,22 +27,19 @@ export class LandingShowcaseService {
     ) {}
 
     public getLandingShowcase = async (): Promise<ILandingShowcaseResponse> => {
-        const cached = await getCachedJson<ILandingShowcaseResponse>(CACHE_LANDING_SHOWCASE_KEY);
-        if (cached) return cached;
+        return getOrSetCachedJson(CACHE_LANDING_SHOWCASE_KEY, LANDING_CACHE_TTL_SECONDS, async () => {
+            const doc = await this.platformSettingsRepository.getSettings();
+            const stored = doc?.landingShowcase;
+            const bannerImages = normalizeBannerImageUrls(stored?.bannerImages ?? []);
+            const rawIds = (stored?.spotlightProductIds ?? []).map((id) => id.toString());
+            const spotlightProducts = await hydrateSpotlightProductsByIds(rawIds);
 
-        const doc = await this.platformSettingsRepository.getSettings();
-        const stored = doc?.landingShowcase;
-        const bannerImages = normalizeBannerImageUrls(stored?.bannerImages ?? []);
-        const rawIds = (stored?.spotlightProductIds ?? []).map((id) => id.toString());
-        const spotlightProducts = await hydrateSpotlightProductsByIds(rawIds);
-
-        const response: ILandingShowcaseResponse = {
-            bannerImages,
-            spotlightProductIds: spotlightProducts.map((product) => product._id),
-            spotlightProducts,
-        };
-        await setCachedJson(CACHE_LANDING_SHOWCASE_KEY, response, LANDING_CACHE_TTL_SECONDS);
-        return response;
+            return {
+                bannerImages,
+                spotlightProductIds: spotlightProducts.map((product) => product._id),
+                spotlightProducts,
+            };
+        });
     };
 
     public updateLandingShowcase = async (

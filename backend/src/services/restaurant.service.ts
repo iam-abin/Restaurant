@@ -26,10 +26,9 @@ import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfP
 import {
     buildRestaurantDetailCacheKey,
     buildRestaurantListCacheKey,
-    getCachedJson,
+    getOrSetCachedJson,
     invalidateAuthUserCache,
     invalidateRestaurantCache,
-    setCachedJson,
 } from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { NotFoundError } from '../errors';
@@ -57,30 +56,27 @@ export class RestaurantService {
 
     private loadRestaurantSharedData = async (restaurantId: string): Promise<ICachedRestaurantSharedData> => {
         const cacheKey = buildRestaurantDetailCacheKey(restaurantId);
-        const cached = await getCachedJson<ICachedRestaurantSharedData>(cacheKey);
-        if (cached) return cached;
+        return getOrSetCachedJson(cacheKey, RESTAURANT_CACHE_TTL_SECONDS, async () => {
+            const restaurant: IRestaurantDocument | null =
+                await this.restaurantRepository.findRestaurantById(restaurantId);
+            if (!restaurant) throw new NotFoundError('Restaurant not found');
 
-        const restaurant: IRestaurantDocument | null =
-            await this.restaurantRepository.findRestaurantById(restaurantId);
-        if (!restaurant) throw new NotFoundError('Restaurant not found');
+            const [restaurantCuisines, restaurantRating, restaurantRatingsCount, defaultTimingDoc] =
+                await Promise.all([
+                    this.restaurantCuisineRepository.findRestaurantCuisines(restaurantId),
+                    this.ratingRepository.findRestaurantRating(restaurantId),
+                    this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
+                    this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
+                ]);
 
-        const [restaurantCuisines, restaurantRating, restaurantRatingsCount, defaultTimingDoc] =
-            await Promise.all([
-                this.restaurantCuisineRepository.findRestaurantCuisines(restaurantId),
-                this.ratingRepository.findRestaurantRating(restaurantId),
-                this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
-                this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
-            ]);
-
-        const shared: ICachedRestaurantSharedData = {
-            restaurant,
-            restaurantCuisines,
-            restaurantRating,
-            restaurantRatingsCount,
-            defaultWeeklyTiming: defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
-        };
-        await setCachedJson(cacheKey, shared, RESTAURANT_CACHE_TTL_SECONDS);
-        return shared;
+            return {
+                restaurant,
+                restaurantCuisines,
+                restaurantRating,
+                restaurantRatingsCount,
+                defaultWeeklyTiming: defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
+            };
+        });
     };
 
     public getARestaurant = async (
@@ -126,20 +122,17 @@ export class RestaurantService {
 
     public getRestaurants = async (page: number, limit: number): Promise<IRestaurantsData> => {
         const cacheKey = buildRestaurantListCacheKey(page, limit);
-        const cached = await getCachedJson<IRestaurantsData>(cacheKey);
-        if (cached) return cached;
+        return getOrSetCachedJson(cacheKey, RESTAURANT_CACHE_TTL_SECONDS, async () => {
+            const skip: number = getPaginationSkipValue(page, limit);
 
-        const skip: number = getPaginationSkipValue(page, limit);
+            const [restaurants, restaurantsCount]: [IRestaurantDocument[], number] = await Promise.all([
+                this.restaurantRepository.findRestaurants(skip, limit),
+                this.restaurantRepository.countRestaurants(),
+            ]);
 
-        const [restaurants, restaurantsCount]: [IRestaurantDocument[], number] = await Promise.all([
-            this.restaurantRepository.findRestaurants(skip, limit),
-            this.restaurantRepository.countRestaurants(),
-        ]);
-
-        const numberOfPages: number = getPaginationTotalNumberOfPages(restaurantsCount, limit);
-        const result: IRestaurantsData = { restaurants, numberOfPages };
-        await setCachedJson(cacheKey, result, RESTAURANT_CACHE_TTL_SECONDS);
-        return result;
+            const numberOfPages: number = getPaginationTotalNumberOfPages(restaurantsCount, limit);
+            return { restaurants, numberOfPages };
+        });
     };
 
     public updateRestaurant = async (

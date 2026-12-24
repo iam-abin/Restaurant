@@ -4,7 +4,7 @@ import { CATALOG_CACHE_TTL_SECONDS } from '../constants';
 import { ICategoryTreeItem } from '../types';
 import { BranchMenuOverrideModel, MenuModel, RestaurantModel } from '../database/models';
 import { CategoryRepository, MenuRepository } from '../database/repositories';
-import { buildCatalogCacheKey, getCachedJson, setCachedJson } from '../helpers/cache.helper';
+import { buildCatalogCacheKey, getOrSetCachedJson } from '../helpers/cache.helper';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 
 interface IPublicCatalogBranchSummary {
@@ -60,12 +60,24 @@ export class CatalogShowcaseService {
         featuredOnly?: boolean;
     }): Promise<IPublicCatalogShowcaseResult> => {
         const isCacheable = !options.search?.trim();
-        const cacheKey = isCacheable ? buildCatalogCacheKey(options) : '';
-        if (cacheKey) {
-            const cached = await getCachedJson<IPublicCatalogShowcaseResult>(cacheKey);
-            if (cached) return cached;
+        if (!isCacheable) {
+            return this.loadPublicCatalogShowcase(options);
         }
 
+        const cacheKey = buildCatalogCacheKey(options);
+        return getOrSetCachedJson(cacheKey, CATALOG_CACHE_TTL_SECONDS, () =>
+            this.loadPublicCatalogShowcase(options),
+        );
+    };
+
+    private loadPublicCatalogShowcase = async (options: {
+        page: number;
+        limit: number;
+        search?: string;
+        categoryId?: string;
+        subCategoryId?: string;
+        featuredOnly?: boolean;
+    }): Promise<IPublicCatalogShowcaseResult> => {
         const skip = getPaginationSkipValue(options.page, options.limit);
         const filter: Record<string, unknown> = { isGlobal: true, isClosed: { $ne: true } };
         if (options.categoryId && Types.ObjectId.isValid(options.categoryId)) {
@@ -174,7 +186,7 @@ export class CatalogShowcaseService {
         });
 
         const effectiveTotal = options.featuredOnly ? totalFeaturedCount : rawProducts.totalCount;
-        const response = {
+        return {
             products,
             categories: categoryTree,
             branches: activeBranches.slice(0, 8),
@@ -184,9 +196,5 @@ export class CatalogShowcaseService {
             page: options.page,
             limit: options.limit,
         };
-        if (cacheKey) {
-            await setCachedJson(cacheKey, response, CATALOG_CACHE_TTL_SECONDS);
-        }
-        return response;
     };
 }

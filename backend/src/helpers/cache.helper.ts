@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { isRedisReady, redisClient } from '../config/redis';
 import {
     CACHE_AUTH_COMPANY_PREFIX,
@@ -8,16 +8,38 @@ import {
     CACHE_CUISINES_ALL_KEY,
     CACHE_DASHBOARD_ADMIN_PREFIX,
     CACHE_DASHBOARD_BRANCH_PREFIX,
+    CACHE_GLOBAL_VERSION_KEY,
+    CACHE_KEY_VERSION_PREFIX,
     CACHE_LANDING_SHOWCASE_KEY,
+    CACHE_LOCK_PREFIX,
     CACHE_RBAC_ROLE_PREFIX,
     CACHE_RBAC_USER_PREFIX,
     CACHE_RESTAURANT_DETAIL_PREFIX,
     CACHE_RESTAURANT_LIST_PREFIX,
     CACHE_SCAN_COUNT,
     CACHE_SETTINGS_BRANCH_PREFIX,
+    CACHE_STAMPEDE_LOCK_TTL_MS,
+    CACHE_STAMPEDE_WAIT_MS,
+    CACHE_STAMPEDE_WAIT_RETRIES,
+    CACHE_TTL_JITTER_RATIO,
+    CACHE_VERSION_TTL_SECONDS,
+    INCREMENT_CACHE_VERSION_LUA_SCRIPT,
     REDIS_APP_PREFIX,
+    RELEASE_CACHE_LOCK_LUA_SCRIPT,
+    SET_CACHE_IF_VERSION_MATCHES_LUA_SCRIPT,
 } from '../constants';
 import { AuthSubjectType } from '../types';
+
+const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const buildKeyVersionRedisKey = (key: string): string => `${CACHE_KEY_VERSION_PREFIX}:${key}`;
+
+const applyTtlJitter = (ttlSeconds: number): number => {
+    if (ttlSeconds <= 10) return ttlSeconds;
+    const maxDelta = Math.max(1, Math.floor(ttlSeconds * CACHE_TTL_JITTER_RATIO));
+    const offset = Math.floor(Math.random() * (maxDelta * 2 + 1)) - maxDelta;
+    return Math.max(1, ttlSeconds + offset);
+};
 
 /** Safely reads and parses a JSON cache entry from Redis; returns null on miss or failure. */
 export const getCachedJson = async <T>(key: string): Promise<T | null> => {
@@ -41,23 +63,156 @@ export const setCachedJson = async <T>(key: string, value: T, ttlSeconds: number
     }
 };
 
-/** Deletes one or more unprefixed Redis cache keys (ioredis applies keyPrefix automatically). */
+const tryAcquireCacheLock = async (lockKey: string, lockToken: string): Promise<boolean> => {
+    if (!isRedisReady(redisClient)) return false;
+    try {
+        const result = await redisClient.set(lockKey, lockToken, 'PX', CACHE_STAMPEDE_LOCK_TTL_MS, 'NX');
+        return result === 'OK';
+    } catch {
+        return false;
+    }
+};
+
+const releaseCacheLock = async (lockKey: string, lockToken: string): Promise<void> => {
+    if (!isRedisReady(redisClient)) return;
+    try {
+        await redisClient.eval(RELEASE_CACHE_LOCK_LUA_SCRIPT, 1, lockKey, lockToken);
+    } catch {
+        // Ignore lock release failures; TTL acts as safety expiry.
+    }
+};
+
+const readCacheVersions = async (key: string): Promise<[string, string]> => {
+    if (!isRedisReady(redisClient)) return ['0', '0'];
+    try {
+        const [globalVersion, keyVersion] = await redisClient.mget(
+            CACHE_GLOBAL_VERSION_KEY,
+            buildKeyVersionRedisKey(key),
+        );
+        return [globalVersion ?? '0', keyVersion ?? '0'];
+    } catch {
+        return ['0', '0'];
+    }
+};
+
+const setCachedJsonIfVersionMatches = async <T>(
+    key: string,
+    value: T,
+    ttlSeconds: number,
+    expectedVersions: [string, string],
+): Promise<void> => {
+    if (!key || ttlSeconds <= 0 || !isRedisReady(redisClient)) return;
+    try {
+        await redisClient.eval(
+            SET_CACHE_IF_VERSION_MATCHES_LUA_SCRIPT,
+            3,
+            key,
+            CACHE_GLOBAL_VERSION_KEY,
+            buildKeyVersionRedisKey(key),
+            JSON.stringify(value),
+            String(ttlSeconds),
+            expectedVersions[0],
+            expectedVersions[1],
+        );
+    } catch {
+        // Ignore Redis write failures so primary DB flow never breaks.
+    }
+};
+
+const waitForPeerCacheFill = async <T>(key: string, startVersions: [string, string]): Promise<T | null> => {
+    for (let attempt = 0; attempt < CACHE_STAMPEDE_WAIT_RETRIES; attempt += 1) {
+        await sleepMs(CACHE_STAMPEDE_WAIT_MS);
+        const [currentGlobalVersion, currentKeyVersion] = await readCacheVersions(key);
+        if (currentGlobalVersion !== startVersions[0] || currentKeyVersion !== startVersions[1]) {
+            return null;
+        }
+        const populated = await getCachedJson<T>(key);
+        if (populated !== null) {
+            return populated;
+        }
+    }
+    return null;
+};
+
+/**
+ * Stateless distributed stampede-safe cache-aside helper (safe for Node cluster mode):
+ * 1. Fast Redis GET check
+ * 2. Distributed Redis NX lock (`CACHE_LOCK_PREFIX`) so concurrent cluster workers wait instead of hitting DB
+ * 3. Jittered TTL + atomic Redis Lua version check to prevent stale writes after mutations
+ */
+export const getOrSetCachedJson = async <T>(
+    key: string,
+    ttlSeconds: number,
+    fetcher: () => Promise<T>,
+    options?: { shouldCache?: (value: T) => boolean },
+): Promise<T> => {
+    if (!key) return fetcher();
+
+    const cached = await getCachedJson<T>(key);
+    if (cached !== null) return cached;
+
+    if (!isRedisReady(redisClient)) {
+        return fetcher();
+    }
+
+    const startVersions = await readCacheVersions(key);
+    const lockKey = `${CACHE_LOCK_PREFIX}:${key}`;
+    const lockToken = randomUUID();
+    const acquired = await tryAcquireCacheLock(lockKey, lockToken);
+
+    try {
+        if (!acquired) {
+            const peerValue = await waitForPeerCacheFill<T>(key, startVersions);
+            if (peerValue !== null) return peerValue;
+        } else {
+            const rechecked = await getCachedJson<T>(key);
+            if (rechecked !== null) return rechecked;
+        }
+
+        const freshValue = await fetcher();
+        const canStore =
+            freshValue !== null &&
+            freshValue !== undefined &&
+            (!options?.shouldCache || options.shouldCache(freshValue));
+
+        if (canStore) {
+            await setCachedJsonIfVersionMatches(key, freshValue, applyTtlJitter(ttlSeconds), startVersions);
+        }
+        return freshValue;
+    } finally {
+        if (acquired) {
+            await releaseCacheLock(lockKey, lockToken);
+        }
+    }
+};
+
+/** Deletes one or more unprefixed Redis cache keys and increments their invalidation versions. */
 export const deleteCacheKeys = async (...keys: string[]): Promise<void> => {
     const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
     if (uniqueKeys.length === 0 || !isRedisReady(redisClient)) return;
+    const versionKeys = uniqueKeys.map((k) => buildKeyVersionRedisKey(k));
     try {
-        await redisClient.del(...uniqueKeys);
+        await Promise.all([
+            redisClient.eval(
+                INCREMENT_CACHE_VERSION_LUA_SCRIPT,
+                versionKeys.length,
+                ...versionKeys,
+                String(CACHE_VERSION_TTL_SECONDS),
+            ),
+            redisClient.del(...uniqueKeys),
+        ]);
     } catch {
         // Ignore Redis deletion failures.
     }
 };
 
-/** Scans and deletes Redis keys matching an unprefixed glob pattern (e.g. `cache:catalog:*`). */
+/** Scans and deletes Redis keys matching an unprefixed glob pattern and increments the global invalidation version. */
 export const deleteCacheByPattern = async (pattern: string): Promise<void> => {
     if (!pattern || !isRedisReady(redisClient)) return;
     const prefix = `${REDIS_APP_PREFIX}:`;
     const matchPattern = pattern.startsWith(prefix) ? pattern : `${prefix}${pattern}`;
     try {
+        await redisClient.incr(CACHE_GLOBAL_VERSION_KEY);
         let cursor = '0';
         do {
             const [nextCursor, matchedKeys] = await redisClient.scan(

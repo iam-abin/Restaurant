@@ -18,8 +18,7 @@ import {
     buildBranchSettingsCacheKey,
     deleteCacheByPattern,
     deleteCacheKeys,
-    getCachedJson,
-    setCachedJson,
+    getOrSetCachedJson,
 } from '../helpers/cache.helper';
 import {
     normalizeBranchFeatures,
@@ -64,13 +63,15 @@ export class FeatureSettingsService {
     };
 
     public getPlatformFeatures = async (): Promise<IPlatformFeatureSettings> => {
-        const cached = await getCachedJson<IPlatformFeatureSettings>(CACHE_SETTINGS_PLATFORM_KEY);
-        if (cached) return normalizePlatformFeatures(cached);
-
-        const doc = await this.platformSettingsRepository.getSettings();
-        const resolved = normalizePlatformFeatures(doc?.features);
-        await setCachedJson(CACHE_SETTINGS_PLATFORM_KEY, resolved, SETTINGS_CACHE_TTL_SECONDS);
-        return resolved;
+        const features = await getOrSetCachedJson(
+            CACHE_SETTINGS_PLATFORM_KEY,
+            SETTINGS_CACHE_TTL_SECONDS,
+            async () => {
+                const doc = await this.platformSettingsRepository.getSettings();
+                return normalizePlatformFeatures(doc?.features);
+            },
+        );
+        return normalizePlatformFeatures(features);
     };
 
     public updatePlatformFeatures = async (
@@ -94,26 +95,23 @@ export class FeatureSettingsService {
         restaurantId: string,
     ): Promise<IBranchFeatureSettingsResponse> => {
         const cacheKey = buildBranchSettingsCacheKey(restaurantId);
-        const cached = await getCachedJson<IBranchFeatureSettingsResponse>(cacheKey);
-        if (cached) return cached;
+        return getOrSetCachedJson(cacheKey, SETTINGS_CACHE_TTL_SECONDS, async () => {
+            const [globalFeatures, branch] = await Promise.all([
+                this.getPlatformFeatures(),
+                this.restaurantRepository.findRestaurantById(restaurantId),
+            ]);
+            if (!branch) throw new NotFoundError('Branch not found');
 
-        const [globalFeatures, branch] = await Promise.all([
-            this.getPlatformFeatures(),
-            this.restaurantRepository.findRestaurantById(restaurantId),
-        ]);
-        if (!branch) throw new NotFoundError('Branch not found');
-
-        const resolved = resolveEffectiveBranchFeatures(globalFeatures, branch);
-        const response: IBranchFeatureSettingsResponse = {
-            restaurantId: branch._id.toString(),
-            branchName: branch.name,
-            usesDefaultFeatures: resolved.usesDefaultFeatures,
-            globalFeatures,
-            branchFeatures: resolved.branchFeatures,
-            effectiveFeatures: resolved.effectiveFeatures,
-        };
-        await setCachedJson(cacheKey, response, SETTINGS_CACHE_TTL_SECONDS);
-        return response;
+            const resolved = resolveEffectiveBranchFeatures(globalFeatures, branch);
+            return {
+                restaurantId: branch._id.toString(),
+                branchName: branch.name,
+                usesDefaultFeatures: resolved.usesDefaultFeatures,
+                globalFeatures,
+                branchFeatures: resolved.branchFeatures,
+                effectiveFeatures: resolved.effectiveFeatures,
+            };
+        });
     };
 
     public getBranchFeatureSettings = async (

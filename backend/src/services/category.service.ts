@@ -5,7 +5,7 @@ import { ICategoriesPaginatedData, ICategoryTreeItem } from '../types';
 import { CategoryRepository } from '../database/repositories';
 import { ICategoryDocument } from '../database/models';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
-import { getCachedJson, invalidateCategoryCache, setCachedJson } from '../helpers/cache.helper';
+import { getOrSetCachedJson, invalidateCategoryCache } from '../helpers/cache.helper';
 import { BadRequestError, NotFoundError } from '../errors';
 
 const toSlug = (value: string): string =>
@@ -20,12 +20,9 @@ export class CategoryService {
     constructor(private readonly categoryRepository: CategoryRepository) {}
 
     public getCategoryTree = async (): Promise<ICategoryTreeItem[]> => {
-        const cached = await getCachedJson<ICategoryTreeItem[]>(CACHE_CATEGORY_TREE_KEY);
-        if (cached) return cached;
-
-        const tree = await this.categoryRepository.findActiveTree();
-        await setCachedJson(CACHE_CATEGORY_TREE_KEY, tree, LOOKUP_CACHE_TTL_SECONDS);
-        return tree;
+        return getOrSetCachedJson(CACHE_CATEGORY_TREE_KEY, LOOKUP_CACHE_TTL_SECONDS, () =>
+            this.categoryRepository.findActiveTree(),
+        );
     };
 
     public getCategoriesPaginated = async (options: {

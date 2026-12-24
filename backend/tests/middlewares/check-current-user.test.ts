@@ -47,6 +47,9 @@ jest.mock('../../src/helpers/cache.helper', () => {
         ...actual,
         getCachedJson: jest.fn().mockResolvedValue(null),
         setCachedJson: jest.fn().mockResolvedValue(undefined),
+        getOrSetCachedJson: jest.fn(async (_key: string, _ttl: number, fetcher: () => Promise<unknown>) =>
+            fetcher(),
+        ),
     };
 });
 
@@ -158,7 +161,7 @@ describe('checkCurrentUser middleware', () => {
             sessionId: 'sess-cached',
         });
         mockSessionService.validateActiveSession.mockResolvedValueOnce(true);
-        (cacheHelper.getCachedJson as jest.Mock).mockResolvedValueOnce({
+        (cacheHelper.getOrSetCachedJson as jest.Mock).mockResolvedValueOnce({
             name: 'Cached Customer',
             email: 'cached@example.com',
             role: UserRole.USER,
@@ -186,7 +189,6 @@ describe('checkCurrentUser middleware', () => {
             sessionId: 'sess-miss',
         });
         mockSessionService.validateActiveSession.mockResolvedValueOnce(true);
-        (cacheHelper.getCachedJson as jest.Mock).mockResolvedValueOnce(null);
         mockUserRepo.findUserById.mockResolvedValueOnce({
             name: 'Fresh User',
             email: 'fresh@example.com',
@@ -198,15 +200,10 @@ describe('checkCurrentUser middleware', () => {
         const { req, res, next } = createReqRes('miss-jwt');
         await checkCurrentUser(req, res, next);
 
-        expect(cacheHelper.setCachedJson).toHaveBeenCalledWith(
+        expect(cacheHelper.getOrSetCachedJson).toHaveBeenCalledWith(
             'cache:auth:user:u-miss',
-            expect.objectContaining({
-                name: 'Fresh User',
-                email: 'fresh@example.com',
-                isVerified: true,
-                isBlocked: false,
-            }),
             120,
+            expect.any(Function),
         );
         expect(next).toHaveBeenCalledWith();
     });

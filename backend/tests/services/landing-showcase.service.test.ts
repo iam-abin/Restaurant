@@ -170,8 +170,9 @@ describe('LandingShowcaseService', () => {
             spotlightProductIds: [],
             spotlightProducts: [],
         };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedShowcase);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
+            .mockResolvedValueOnce(cachedShowcase);
         const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
 
         const { service, platformSettingsRepository } = createService();
@@ -179,10 +180,12 @@ describe('LandingShowcaseService', () => {
         expect(hit).toEqual(cachedShowcase);
         expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(null);
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
         platformSettingsRepository.getSettings.mockResolvedValueOnce(null);
         await service.getLandingShowcase();
-        expect(setSpy).toHaveBeenCalledWith('cache:landing:showcase', expect.any(Object), 900);
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:landing:showcase', 900, expect.any(Function));
 
         platformSettingsRepository.getSettings.mockResolvedValueOnce({ landingShowcase: {} });
         platformSettingsRepository.upsertLandingShowcase.mockResolvedValueOnce({});
@@ -192,8 +195,7 @@ describe('LandingShowcaseService', () => {
         });
         expect(delSpy).toHaveBeenCalledWith('cache:landing:showcase');
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
         delSpy.mockRestore();
     });
 });

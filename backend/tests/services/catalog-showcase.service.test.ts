@@ -92,8 +92,9 @@ describe('CatalogShowcaseService', () => {
 
     test('caches non-search catalog browse pages and skips cache when search query is present', async () => {
         const cachedPayload = { products: [], categories: [], branches: [], totalBranchesCount: 0 };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedPayload);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
+            .mockResolvedValueOnce(cachedPayload);
 
         const menuRepository = {
             findGlobalProductsPaginated: jest.fn().mockResolvedValue({ products: [], totalCount: 0 }),
@@ -110,10 +111,8 @@ describe('CatalogShowcaseService', () => {
         expect(menuRepository.findGlobalProductsPaginated).not.toHaveBeenCalled();
 
         await service.getPublicCatalogShowcase({ page: 1, limit: 10, search: 'pizza' });
-        expect(getSpy).toHaveBeenCalledTimes(1);
-        expect(setSpy).not.toHaveBeenCalled();
+        expect(getOrSetSpy).toHaveBeenCalledTimes(1);
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
     });
 });

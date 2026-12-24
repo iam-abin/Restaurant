@@ -70,18 +70,19 @@ describe('CategoryService', () => {
 
     test('caches getCategoryTree in Redis and invalidates on category mutations', async () => {
         const cachedTree = [{ _id: 'cat-1', name: 'Pizza', slug: 'pizza', subcategories: [] }];
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedTree);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedTree);
         const invalidateSpy = jest.spyOn(cacheHelper, 'invalidateCategoryCache').mockResolvedValue(undefined);
 
         const { service, categoryRepository } = createMocks();
         await expect(service.getCategoryTree()).resolves.toEqual(cachedTree);
         expect(categoryRepository.findActiveTree).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(null);
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
         categoryRepository.findActiveTree.mockResolvedValueOnce([]);
         await service.getCategoryTree();
-        expect(setSpy).toHaveBeenCalledWith('cache:categories:tree', [], 1800);
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:categories:tree', 1800, expect.any(Function));
 
         categoryRepository.findBySlugAndParent.mockResolvedValueOnce(null);
         categoryRepository.createCategory.mockResolvedValueOnce({
@@ -92,8 +93,7 @@ describe('CategoryService', () => {
         await service.createCategory({ name: 'Sides' });
         expect(invalidateSpy).toHaveBeenCalledTimes(1);
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
         invalidateSpy.mockRestore();
     });
 });

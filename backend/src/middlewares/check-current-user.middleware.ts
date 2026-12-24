@@ -2,7 +2,7 @@ import { container } from 'tsyringe';
 import { Request, Response, NextFunction } from 'express';
 import { AUTH_CACHE_TTL_SECONDS } from '../constants';
 import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../errors';
-import { buildAuthCacheKey, getCachedJson, setCachedJson } from '../helpers/cache.helper';
+import { buildAuthCacheKey, getOrSetCachedJson } from '../helpers/cache.helper';
 import { verifyJwtAccessToken } from '../utils';
 import { CompanyUserRepository, UserRepository } from '../database/repositories';
 import { SessionService } from '../services';
@@ -37,29 +37,27 @@ const getAuthAccount = async (
     userType: AuthSubjectType,
 ): Promise<ICachedAuthAccount | null> => {
     const cacheKey = buildAuthCacheKey(userType, userId);
-    const cachedAccount = await getCachedJson<ICachedAuthAccount>(cacheKey);
-    if (cachedAccount) return cachedAccount;
+    return getOrSetCachedJson<ICachedAuthAccount | null>(cacheKey, AUTH_CACHE_TTL_SECONDS, async () => {
+        const account: IUserDocument | ICompanyUserDocument | null =
+            userType === 'company'
+                ? await companyUserRepository.findById(userId)
+                : await userRepository.findUserById(userId);
+        if (!account) return null;
 
-    const account: IUserDocument | ICompanyUserDocument | null =
-        userType === 'company'
-            ? await companyUserRepository.findById(userId)
-            : await userRepository.findUserById(userId);
-    if (!account) return null;
-
-    const rawBranchId = 'branchId' in account && account.branchId ? account.branchId : undefined;
-    const authAccount: ICachedAuthAccount = {
-        name: account.name,
-        email: account.email,
-        role: account.role,
-        isVerified: Boolean(account.isVerified),
-        isBlocked: Boolean(account.isBlocked),
-        ...(rawBranchId
-            ? { branchId: typeof rawBranchId === 'string' ? rawBranchId : rawBranchId.toString() }
-            : {}),
-    };
-
-    await setCachedJson(cacheKey, authAccount, AUTH_CACHE_TTL_SECONDS);
-    return authAccount;
+        const rawBranchId = 'branchId' in account && account.branchId ? account.branchId : undefined;
+        return {
+            name: account.name,
+            email: account.email,
+            role: account.role,
+            isVerified: Boolean(account.isVerified),
+            isBlocked: Boolean(account.isBlocked),
+            ...(rawBranchId
+                ? {
+                      branchId: typeof rawBranchId === 'string' ? rawBranchId : rawBranchId.toString(),
+                  }
+                : {}),
+        };
+    });
 };
 
 // Middleware to get current user from token and assign it to req.currentUser

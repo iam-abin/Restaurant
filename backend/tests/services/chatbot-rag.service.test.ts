@@ -330,10 +330,9 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
     });
 
     test('caches configured Gemini model in Redis and invalidates on updateGeminiModel', async () => {
-        const getSpy = jest
-            .spyOn(cacheHelper, 'getCachedJson')
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
             .mockResolvedValueOnce('gemini-3.5-flash-lite');
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
         const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
 
         const { service, ragPipeline, platformSettingsRepository } = createServiceMocks();
@@ -347,8 +346,7 @@ describe('LangChain + Qdrant RAG Pipeline & ChatbotService', () => {
         await service.updateGeminiModel('sa-1', 'gemini-2.5-pro');
         expect(delSpy).toHaveBeenCalledWith('cache:chatbot:model');
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
         delSpy.mockRestore();
     });
 });

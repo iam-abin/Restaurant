@@ -12,8 +12,7 @@ import {
     buildRbacRoleCacheKey,
     buildRbacUserCacheKey,
     deleteCacheKeys,
-    getCachedJson,
-    setCachedJson,
+    getOrSetCachedJson,
 } from '../helpers/cache.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { computeEffectivePermissions, IRbacUserSummary, toRbacUserSummary } from '../utils/rbac';
@@ -168,24 +167,27 @@ export class RbacService {
      */
     public getRolePermissionsFromDb = async (roleName: UserRole | string): Promise<string[]> => {
         const cacheKey = buildRbacRoleCacheKey(roleName);
-        const cached = await getCachedJson<string[]>(cacheKey);
-        if (cached) return cached;
-
-        const role = await this.roleRepository.findByName(roleName);
-        if (!role) return [];
-        const permissions = await this.rolePermissionRepository.findPermissionsByRoleId(role._id.toString());
-        await setCachedJson(cacheKey, permissions, RBAC_CACHE_TTL_SECONDS);
-        return permissions;
+        let shouldCache = true;
+        return getOrSetCachedJson(
+            cacheKey,
+            RBAC_CACHE_TTL_SECONDS,
+            async () => {
+                const role = await this.roleRepository.findByName(roleName);
+                if (!role) {
+                    shouldCache = false;
+                    return [];
+                }
+                return this.rolePermissionRepository.findPermissionsByRoleId(role._id.toString());
+            },
+            { shouldCache: () => shouldCache },
+        );
     };
 
     private getUserPermissionEntries = async (userId: string): Promise<UserPermissionEntry[]> => {
         const cacheKey = buildRbacUserCacheKey(userId);
-        const cached = await getCachedJson<UserPermissionEntry[]>(cacheKey);
-        if (cached) return cached;
-
-        const entries = await this.userPermissionRepository.findByUserId(userId);
-        await setCachedJson(cacheKey, entries, RBAC_CACHE_TTL_SECONDS);
-        return entries;
+        return getOrSetCachedJson(cacheKey, RBAC_CACHE_TTL_SECONDS, () =>
+            this.userPermissionRepository.findByUserId(userId),
+        );
     };
 
     /**

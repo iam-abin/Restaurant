@@ -9,7 +9,7 @@ import {
     SETTINGS_CACHE_TTL_SECONDS,
     STARTER_KNOWLEDGE_DOCUMENTS,
 } from '../constants';
-import { deleteCacheKeys, getCachedJson, setCachedJson } from '../helpers/cache.helper';
+import { deleteCacheKeys, getOrSetCachedJson } from '../helpers/cache.helper';
 import { KnowledgeBaseRepository, PlatformSettingsRepository } from '../database/repositories';
 import { BadRequestError, NotFoundError } from '../errors';
 import {
@@ -39,13 +39,10 @@ export class ChatbotService {
     ) {}
 
     private getConfiguredGeminiModel = async (): Promise<string> => {
-        const cached = await getCachedJson<string>(CACHE_CHATBOT_MODEL_KEY);
-        if (cached) return cached;
-
-        const settings = await this.platformSettingsRepository?.getSettings();
-        const model = settings?.geminiModel?.trim() || RAG_DEFAULT_GEMINI_MODEL;
-        await setCachedJson(CACHE_CHATBOT_MODEL_KEY, model, SETTINGS_CACHE_TTL_SECONDS);
-        return model;
+        return getOrSetCachedJson(CACHE_CHATBOT_MODEL_KEY, SETTINGS_CACHE_TTL_SECONDS, async () => {
+            const settings = await this.platformSettingsRepository?.getSettings();
+            return settings?.geminiModel?.trim() || RAG_DEFAULT_GEMINI_MODEL;
+        });
     };
 
     private assertChatbotEnabled = async (allowAdminBypass: boolean = false): Promise<void> => {

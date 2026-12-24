@@ -125,8 +125,7 @@ describe('DashboardService (Admin Analytics)', () => {
             period: 'today' as const,
             rangeLabel: 'Today',
         };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedBranch);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedBranch);
 
         const restaurantRepository = {
             findRestaurantForCompanyUser: jest
@@ -155,15 +154,17 @@ describe('DashboardService (Admin Analytics)', () => {
         expect(branchRes).toEqual(cachedBranch);
         expect(orderRepository.countOrderStatuses).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(null);
-        await service.getAdminDashboardCardData({ period: 'month' });
-        expect(setSpy).toHaveBeenCalledWith(
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
+        const cardRes = await service.getAdminDashboardCardData({ period: 'month' });
+        expect(cardRes).toMatchObject({ totalTurnover: 2000, period: 'month' });
+        expect(getOrSetSpy).toHaveBeenCalledWith(
             expect.stringMatching(/^cache:dashboard:admin:cards:/),
-            expect.objectContaining({ totalTurnover: 2000, period: 'month' }),
             120,
+            expect.any(Function),
         );
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
     });
 });

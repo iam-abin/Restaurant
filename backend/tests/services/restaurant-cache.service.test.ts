@@ -51,7 +51,7 @@ describe('RestaurantService Redis Caching', () => {
             restaurantRatingsCount: 12,
             defaultWeeklyTiming: DEFAULT_WEEKLY_TIMING,
         };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedShared);
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedShared);
 
         const { service, restaurantRepository, ratingRepository, cartRepository } = createMocks();
         ratingRepository.findUserRating.mockResolvedValueOnce({ rating: 5 });
@@ -66,29 +66,25 @@ describe('RestaurantService Redis Caching', () => {
         expect(result?.myRating).toBe(5);
         expect(result?.cartItemsCount).toBe(3);
 
-        getSpy.mockRestore();
+        getOrSetSpy.mockRestore();
     });
 
     test('caches paginated public restaurant lists', async () => {
         const cachedList = { restaurants: [{ _id: 'r1' }], numberOfPages: 2 };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedList);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedList);
 
         const { service, restaurantRepository } = createMocks();
         await expect(service.getRestaurants(1, 6)).resolves.toEqual(cachedList);
         expect(restaurantRepository.findRestaurants).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(null);
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
         restaurantRepository.findRestaurants.mockResolvedValueOnce([{ _id: 'r2' }]);
         restaurantRepository.countRestaurants.mockResolvedValueOnce(1);
         await service.getRestaurants(2, 6);
-        expect(setSpy).toHaveBeenCalledWith(
-            'cache:restaurants:list:p:2:l:6',
-            { restaurants: [{ _id: 'r2' }], numberOfPages: 1 },
-            300,
-        );
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:restaurants:list:p:2:l:6', 300, expect.any(Function));
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
     });
 });

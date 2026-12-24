@@ -133,8 +133,9 @@ describe('FeatureSettingsService', () => {
 
     test('uses Redis cache for platform/branch features and invalidates on updates', async () => {
         const cachedPlatform = { ...DEFAULT_PLATFORM_FEATURES, chatbotEnabled: false };
-        const getSpy = jest.spyOn(cacheHelper, 'getCachedJson').mockResolvedValueOnce(cachedPlatform);
-        const setSpy = jest.spyOn(cacheHelper, 'setCachedJson').mockResolvedValue(undefined);
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
+            .mockResolvedValueOnce(cachedPlatform);
         const delKeysSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
         const delPatternSpy = jest.spyOn(cacheHelper, 'deleteCacheByPattern').mockResolvedValue(undefined);
 
@@ -144,13 +145,15 @@ describe('FeatureSettingsService', () => {
         expect(fromCache.chatbotEnabled).toBe(false);
         expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(null);
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
         platformSettingsRepository.getSettings.mockResolvedValueOnce({
             features: { ...DEFAULT_PLATFORM_FEATURES, blogsEnabled: false },
         });
         const fromDb = await service.getPlatformFeatures();
         expect(fromDb.blogsEnabled).toBe(false);
-        expect(setSpy).toHaveBeenCalledWith('cache:settings:platform', fromDb, 900);
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:settings:platform', 900, expect.any(Function));
 
         platformSettingsRepository.upsertSettings.mockResolvedValueOnce({
             features: { ...DEFAULT_PLATFORM_FEATURES, blogsEnabled: true },
@@ -162,7 +165,7 @@ describe('FeatureSettingsService', () => {
         expect(delKeysSpy).toHaveBeenCalledWith('cache:settings:platform');
         expect(delPatternSpy).toHaveBeenCalledWith('cache:settings:branch:*');
 
-        getSpy.mockResolvedValueOnce({
+        getOrSetSpy.mockResolvedValueOnce({
             restaurantId: 'rest-9',
             branchName: 'Cached Branch',
             usesDefaultFeatures: true,
@@ -184,7 +187,7 @@ describe('FeatureSettingsService', () => {
         expect(cachedBranch.branchName).toBe('Cached Branch');
         expect(restaurantRepository.findRestaurantById).not.toHaveBeenCalled();
 
-        getSpy.mockResolvedValueOnce(DEFAULT_PLATFORM_FEATURES);
+        getOrSetSpy.mockResolvedValueOnce(DEFAULT_PLATFORM_FEATURES);
         restaurantRepository.findRestaurantById.mockResolvedValueOnce({ _id: 'rest-9', name: 'Branch 9' });
         platformSettingsRepository.updateBranchFeatureSettings.mockResolvedValueOnce({
             _id: 'rest-9',
@@ -209,8 +212,7 @@ describe('FeatureSettingsService', () => {
         );
         expect(delKeysSpy).toHaveBeenCalledWith('cache:settings:branch:rest-9');
 
-        getSpy.mockRestore();
-        setSpy.mockRestore();
+        getOrSetSpy.mockRestore();
         delKeysSpy.mockRestore();
         delPatternSpy.mockRestore();
     });
