@@ -30,6 +30,7 @@ describe('BranchService', () => {
             findBranchesPaginated: jest.fn(),
             createBranch: jest.fn().mockResolvedValue({ _id: 'branch-1' }),
             findBranchWithDetailsById: jest.fn(),
+            findRestaurantForCompanyUser: jest.fn(),
             updateBranchById: jest.fn(),
         };
         const roleRepository = {
@@ -177,5 +178,79 @@ describe('BranchService', () => {
         );
         expect(sessionService.revokeAllUserSessions).toHaveBeenCalledWith('staff-1', 'company');
         expect(updated.name).toBe('Updated Exec');
+    });
+
+    test('blocks cross-branch IDOR on updateBranch and branch staff mutations while allowing own branch', async () => {
+        const { service, restaurantRepository, companyUserRepository } = createMocks();
+        restaurantRepository.findRestaurantForCompanyUser.mockResolvedValue({
+            _id: { toString: () => 'branch-own' },
+        });
+
+        await expect(
+            service.updateBranch('branch-other', { name: 'Hijacked' }, undefined, {
+                userId: 'ba-1',
+                role: UserRole.BRANCH_ADMIN,
+            }),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(
+            service.getBranchStaff({
+                branchId: 'branch-other',
+                actorUserId: 'ba-1',
+                actorRole: UserRole.BRANCH_ADMIN,
+                page: 1,
+                limit: 10,
+            }),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(
+            service.createBranchStaff({
+                branchId: 'branch-other',
+                dto: {
+                    name: 'Rogue Exec',
+                    email: 'rogue@example.com',
+                    password: 'password123',
+                    role: UserRole.BRANCH_EXECUTIVE,
+                },
+                actor: { userId: 'ba-1', role: UserRole.BRANCH_ADMIN },
+            }),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(
+            service.updateBranchStaff({
+                branchId: 'branch-other',
+                userId: 'staff-other',
+                dto: { name: 'Hijacked Staff' },
+                actor: { userId: 'ba-1', role: UserRole.BRANCH_ADMIN },
+            }),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(
+            service.toggleBranchStaffBlock({
+                branchId: 'branch-other',
+                userId: 'staff-other',
+                actorUserId: 'ba-1',
+                actorRole: UserRole.BRANCH_ADMIN,
+            }),
+        ).rejects.toThrow(ForbiddenError);
+
+        // Own branch succeeds cleanly
+        companyUserRepository.findById.mockResolvedValueOnce({
+            _id: 'staff-own',
+            branchId: { toString: () => 'branch-own' },
+            role: UserRole.BRANCH_EXECUTIVE,
+            isBlocked: false,
+        });
+        companyUserRepository.updateCompanyUser.mockResolvedValueOnce({
+            _id: 'staff-own',
+            isBlocked: true,
+        });
+        const ownToggle = await service.toggleBranchStaffBlock({
+            branchId: 'branch-own',
+            userId: 'staff-own',
+            actorUserId: 'ba-1',
+            actorRole: UserRole.BRANCH_ADMIN,
+        });
+        expect(ownToggle.isBlocked).toBe(true);
     });
 });

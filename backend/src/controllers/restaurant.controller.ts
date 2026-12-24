@@ -138,10 +138,12 @@ export class RestaurantController {
 
     public updateBranch = async (req: Request, res: Response): Promise<void> => {
         const { restaurantId } = req.params as RestaurantId;
+        const actor = req.currentUser as IJwtPayload;
         const branch = await this.branchService.updateBranch(
             restaurantId,
             req.body as IBranchUpdateInput,
             req.file,
+            { userId: actor.userId, role: actor.role },
         );
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Branch updated successfully', branch));
     };
@@ -167,6 +169,7 @@ export class RestaurantController {
 
         const data = await this.branchService.getBranchStaff({
             branchId: restaurantId,
+            actorUserId: actor.userId,
             actorRole: actor.role,
             page,
             limit,
@@ -224,6 +227,7 @@ export class RestaurantController {
         const updated = await this.branchService.toggleBranchStaffBlock({
             branchId: restaurantId,
             userId,
+            actorUserId: actor.userId,
             actorRole: actor.role,
         });
         res.status(HTTP_STATUS_CODE.OK).json(

@@ -147,6 +147,9 @@ export class MenuService {
             if (menu.isGlobal) {
                 throw new ForbiddenError('Global catalog products can only be edited by Super Admin');
             }
+            if (menu.restaurantId?.toString() !== restaurant._id.toString()) {
+                throw new ForbiddenError('You can only edit menu items belonging to your assigned branch');
+            }
 
             if (updateData.salePrice && updateData.salePrice > menu.price) {
                 throw new BadRequestError('Sale price must be less than or equal to the original price');
@@ -203,20 +206,20 @@ export class MenuService {
         const menuItem: IMenuDocument | null = await this.menuRepository.findMenuItemById(menuItemId);
         if (!menuItem) throw new NotFoundError('This menuItem does not exist');
 
-        if (menuItem.isGlobal) {
-            if (!actorUserId) {
-                throw new ForbiddenError('Branch context is required to toggle branch availability');
-            }
-            const branch = await this.restaurantRepository.findRestaurantForCompanyUser(actorUserId);
-            if (!branch) throw new NotFoundError('Branch not found for this user');
+        if (!actorUserId) {
+            throw new ForbiddenError('Branch context is required to toggle branch availability');
+        }
+        const branch = await this.restaurantRepository.findRestaurantForCompanyUser(actorUserId);
+        if (!branch) throw new NotFoundError('Branch not found for this user');
 
+        const branchId = branch._id.toString();
+        if (menuItem.isGlobal) {
             if (menuItem.isClosed) {
                 throw new BadRequestError(
                     'This product is disabled globally by Super Admin and cannot be enabled by a branch',
                 );
             }
 
-            const branchId = branch._id.toString();
             const existingOverride = await this.branchMenuOverrideRepository.findOneByRestaurantAndMenu(
                 branchId,
                 menuItemId,
@@ -236,6 +239,10 @@ export class MenuService {
                 branchDisabled: nextBranchClosed,
                 isClosed: nextBranchClosed,
             } as unknown as MenuAvailabilityItem;
+        }
+
+        if (menuItem.restaurantId?.toString() !== branchId) {
+            throw new ForbiddenError('You can only toggle menu items belonging to your assigned branch');
         }
 
         const updated = await this.menuRepository.updateMenuItem(menuItemId, {
