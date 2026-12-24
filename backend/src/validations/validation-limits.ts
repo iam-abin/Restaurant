@@ -27,6 +27,7 @@ export const MAX_BRANCH_ADDRESS_LENGTH = 150;
 // Auth, OTP, Session & RBAC limits
 export const OTP_LENGTH = 6;
 export const RESET_TOKEN_LENGTH = 80;
+export const RESET_TOKEN_HASH_LENGTH = 64;
 export const MIN_PASSWORD_LENGTH = 4;
 export const MAX_PASSWORD_LENGTH = 50;
 export const MAX_SIGNIN_PASSWORD_LENGTH = 100;

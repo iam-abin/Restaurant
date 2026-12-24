@@ -23,3 +23,12 @@ export interface IOtpTokenData {
     user: IUser | IUserDocument;
     otpOrTokenExpiresAt: Date;
 }
+
+export interface IForgotPasswordData {
+    email: string;
+    otpOrTokenExpiresAt: Date;
+}
+
+export interface IVerifyResetTokenData {
+    email: string;
+}

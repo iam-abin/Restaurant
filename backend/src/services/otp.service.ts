@@ -1,27 +1,36 @@
 import { autoInjectable } from 'tsyringe';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
-import { invalidateAuthUserCache } from '../helpers/cache.helper';
-import {
-    generateOtp,
-    isOtpTOkenResendAllowed,
-    sendEmail,
-    createToken,
-    executeTransaction,
-    checkIsOtpTokenExpired,
-    calculateExpiryTime,
-} from '../utils';
+import { ClientSession } from 'mongoose';
+import { RESET_PASSWORD_URL } from '../constants';
+import { IOtpTokenDocument, IUserDocument } from '../database/models';
 import {
     OtpTokenRepository,
-    UserRepository,
     ProfileRepository,
     RestaurantRepository,
+    UserRepository,
 } from '../database/repositories';
-import { IOtpTokenDocument, IUserDocument } from '../database/models';
-import { IEmailTemplate, IOtpTokenData, IUser, UserRole } from '../types';
-import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
+import { invalidateAuthUserCache } from '../helpers/cache.helper';
 import { getForgotPasswordEmailTemplate } from '../templates/forgotPasswordEmail';
-import { RESET_PASSWORD_URL } from '../constants';
-import { ClientSession } from 'mongoose';
+import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import {
+    IEmailTemplate,
+    IForgotPasswordData,
+    IOtpTokenData,
+    IUser,
+    IVerifyResetTokenData,
+    UserRole,
+} from '../types';
+import {
+    calculateExpiryTime,
+    checkIsOtpTokenExpired,
+    createToken,
+    executeTransaction,
+    generateOtp,
+    hashToken,
+    isOtpTOkenResendAllowed,
+    sendEmail,
+} from '../utils';
+import { SessionService } from './session.service';
 
 @autoInjectable()
 export class OtpService {
@@ -30,6 +39,7 @@ export class OtpService {
         private readonly otpTokenRepository: OtpTokenRepository,
         private readonly profileRepository: ProfileRepository,
         private readonly restaurantRepository: RestaurantRepository,
+        private readonly sessionService?: SessionService,
     ) {}
 
     public verifyOtp = async (userId: string, otp: string): Promise<IUserDocument | null> => {
@@ -107,7 +117,7 @@ export class OtpService {
         });
     };
 
-    public forgotPassword = async (email: string): Promise<IOtpTokenData> => {
+    public forgotPassword = async (email: string): Promise<IForgotPasswordData> => {
         return executeTransaction(async (session) => {
             const user: IUser | null = await this.userRepository.findUserByEmail(email, session);
             if (!user) throw new NotFoundError('This user does not exist');
@@ -136,12 +146,12 @@ export class OtpService {
                 }
             }
 
-            // Handle edge case, if the the created token exist with anoter user and not expired his token
             const token: string = await this.generateUniqueResetToken();
+            const hashedResetToken = hashToken(token);
 
-            // Here we are storing token in otp collection.
+            // Store only SHA-256 hash in DB; send plaintext token solely via email link
             const tokenData: IOtpTokenDocument = await this.otpTokenRepository.create(
-                { userId: user._id.toString(), resetToken: token },
+                { userId: user._id.toString(), resetToken: hashedResetToken },
                 session,
             );
 
@@ -152,31 +162,70 @@ export class OtpService {
                 otpExpiryInSeconds,
             );
             await sendEmail(email, emailTemplate);
-            return { user, otpOrTokenExpiresAt: tokenData.expiresAt };
+            return { email: user.email, otpOrTokenExpiresAt: tokenData.expiresAt };
         });
     };
 
-    public verifyResetToken = async (resetToken: string): Promise<IUserDocument | null> => {
+    public verifyResetToken = async (resetToken: string): Promise<IVerifyResetTokenData> => {
+        const hashedResetToken = hashToken(resetToken.trim());
         const resetTokenData: IOtpTokenDocument | null =
-            await this.otpTokenRepository.findByResetToken(resetToken);
+            await this.otpTokenRepository.findByResetToken(hashedResetToken);
 
         const validatedTokenData: IOtpTokenDocument = await this.validateOtpOrResetToken(resetTokenData);
 
         const user: IUserDocument = await this.validateUserExistence(validatedTokenData.userId.toString());
 
-        return user;
+        return { email: user.email };
     };
 
-    public resetPassword = async (userId: string, password: string): Promise<IUserDocument | null> => {
-        const user: IUserDocument = await this.validateUserExistence(userId);
+    public resetPassword = async (resetToken: string, password: string): Promise<IVerifyResetTokenData> => {
+        const hashedResetToken = hashToken(resetToken.trim());
+        let expiredTokenId: string | null = null;
 
-        const resetTokenData: IOtpTokenDocument | null = await this.otpTokenRepository.findByUserId(userId);
-        await this.validateOtpOrResetToken(resetTokenData);
-        // Update the user's verification status
-        const updatedUser: IUserDocument | null = await this.userRepository.updateUser(user._id.toString(), {
-            password,
+        const updatedUser = await executeTransaction(async (session) => {
+            const resetTokenData: IOtpTokenDocument | null = this.otpTokenRepository.consumeByResetToken
+                ? await this.otpTokenRepository.consumeByResetToken(hashedResetToken, session)
+                : await this.otpTokenRepository.findByResetToken(hashedResetToken);
+
+            if (!resetTokenData) {
+                throw new BadRequestError('Reset token has expired');
+            }
+
+            if (checkIsOtpTokenExpired(resetTokenData.expiresAt)) {
+                expiredTokenId = resetTokenData._id.toString();
+                throw new BadRequestError('Reset token has expired');
+            }
+
+            if (!this.otpTokenRepository.consumeByResetToken) {
+                await this.otpTokenRepository.deleteById(resetTokenData._id.toString(), session);
+            }
+
+            const user: IUserDocument = await this.validateUserExistence(
+                resetTokenData.userId.toString(),
+                session,
+            );
+
+            const savedUser = await this.userRepository.updateUser(
+                user._id.toString(),
+                { password },
+                session,
+            );
+            if (!savedUser) throw new NotFoundError('This user does not exist.');
+            return savedUser;
+        }).catch(async (error: unknown) => {
+            if (expiredTokenId) {
+                await this.otpTokenRepository.deleteById(expiredTokenId).catch(() => undefined);
+            }
+            throw error;
         });
-        return updatedUser;
+
+        const userId = updatedUser._id.toString();
+        await Promise.all([
+            this.sessionService?.revokeAllUserSessions(userId, 'customer'),
+            invalidateAuthUserCache('customer', userId),
+        ]);
+
+        return { email: updatedUser.email };
     };
 
     private validateUserExistence = async (
@@ -209,8 +258,9 @@ export class OtpService {
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
             token = createToken();
-            const resetTokenData: IOtpTokenDocument | null =
-                await this.otpTokenRepository.findByResetToken(token);
+            const resetTokenData: IOtpTokenDocument | null = await this.otpTokenRepository.findByResetToken(
+                hashToken(token),
+            );
             if (!resetTokenData) break;
 
             if (attempt === maxAttempts - 1) {

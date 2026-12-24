@@ -2,7 +2,7 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import { IOtpToken } from '../../types';
 import { omitDocFields } from '../../utils';
 import { OTP_EXPIRY_MILLISECONDS, OTP_EXPIRY_SECONDS } from '../../constants';
-import { OTP_LENGTH, RESET_TOKEN_LENGTH } from '../../validations/validation-limits';
+import { OTP_LENGTH, RESET_TOKEN_HASH_LENGTH } from '../../validations/validation-limits';
 
 export interface IOtpTokenDocument extends Document, Omit<IOtpToken, 'userId'> {
     _id: Types.ObjectId;
@@ -27,8 +27,8 @@ const otpTokenSchema = new Schema<IOtpTokenDocument>(
         },
         resetToken: {
             type: String,
-            minlength: RESET_TOKEN_LENGTH,
-            maxlength: RESET_TOKEN_LENGTH,
+            minlength: RESET_TOKEN_HASH_LENGTH,
+            maxlength: RESET_TOKEN_HASH_LENGTH,
             index: true,
         },
         expiresAt: {

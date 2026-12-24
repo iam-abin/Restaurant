@@ -144,9 +144,9 @@ describe('Auth Routes (Supertest)', () => {
         expect(fourth.body.message).toMatch(/Too many login attempts/i);
     });
 
-    test('POST /api/v1/auth/password/forgot validates email and enforces 3-request IP+Email limit', async () => {
+    test('POST /api/v1/auth/password/forgot validates email, hides user object, and enforces IP+Email limit', async () => {
         mockOtpService.forgotPassword.mockResolvedValue({
-            user: { _id: 'cust-3', email: 'resetme@example.com' },
+            email: 'resetme@example.com',
             otpOrTokenExpiresAt: new Date(),
         });
 
@@ -155,12 +155,32 @@ describe('Auth Routes (Supertest)', () => {
                 .post('/api/v1/auth/password/forgot')
                 .send({ email: 'resetme@example.com' });
             expect(res.status).toBe(200);
+            expect(res.body.data.user).toBeUndefined();
+            expect(res.body.data.email).toBe('resetme@example.com');
         }
 
         const blocked = await request(app)
             .post('/api/v1/auth/password/forgot')
             .send({ email: 'resetme@example.com' });
         expect(blocked.status).toBe(429);
+    });
+
+    test('POST /api/v1/auth/password/reset requires valid resetToken and rejects userId-only payloads', async () => {
+        const noTokenRes = await request(app).post('/api/v1/auth/password/reset').send({
+            userId: '507f1f77bcf86cd799439011',
+            password: 'newPassword123',
+        });
+        expect(noTokenRes.status).toBe(400);
+        expect(mockOtpService.resetPassword).not.toHaveBeenCalled();
+
+        const validToken = 'c'.repeat(80);
+        mockOtpService.resetPassword.mockResolvedValueOnce({ email: 'user@example.com' });
+        const okRes = await request(app).post('/api/v1/auth/password/reset').send({
+            resetToken: validToken,
+            password: 'newPassword123',
+        });
+        expect(okRes.status).toBe(200);
+        expect(mockOtpService.resetPassword).toHaveBeenCalledWith(validToken, 'newPassword123');
     });
 
     test('POST /api/v1/auth/signup blocks disposable emails using fakeout and allows normal emails', async () => {

@@ -188,24 +188,24 @@ export class AuthController {
 
     public forgotPassword = async (req: Request, res: Response): Promise<void> => {
         const { email } = req.body as Pick<IUser, 'email'>;
-        const user: IOtpTokenData | null = await this.otpService.forgotPassword(email);
+        const result = await this.otpService.forgotPassword(email);
         res.status(HTTP_STATUS_CODE.OK).json(
-            createSuccessResponse(`Password reset link sent to ${email}, Please verify`, user),
+            createSuccessResponse(`Password reset link sent to ${email}, Please verify`, result),
         );
     };
 
     public verifyResetToken = async (req: Request, res: Response): Promise<void> => {
         const { resetToken } = req.body as Pick<IOtpToken, 'resetToken'>;
-        const user: IUserDocument | null = await this.otpService.verifyResetToken(resetToken);
+        const result = await this.otpService.verifyResetToken(resetToken);
         res.status(HTTP_STATUS_CODE.OK).json(
-            createSuccessResponse('Reset Token verified successfully, Pleast Reset your password', user),
+            createSuccessResponse('Reset Token verified successfully, Pleast Reset your password', result),
         );
     };
 
     public resetPassword = async (req: Request, res: Response): Promise<void> => {
-        const { userId, password } = req.body as IPassword;
-        const user: IUserDocument | null = await this.otpService.resetPassword(userId, password);
-        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Password reseted successfully', user));
+        const { resetToken, password } = req.body as IPassword;
+        const result = await this.otpService.resetPassword(resetToken, password);
+        res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Password reseted successfully', result));
     };
 
     public blockUnblockUser = async (req: Request, res: Response): Promise<void> => {
