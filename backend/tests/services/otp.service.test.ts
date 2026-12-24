@@ -3,7 +3,7 @@ import * as cacheHelper from '../../src/helpers/cache.helper';
 import { OtpService } from '../../src/services/otp.service';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/errors';
 import { UserRole } from '../../src/types';
-import * as utils from '../../src/utils';
+import { hashToken, sendEmail } from '../../src/utils';
 
 jest.mock('../../src/utils', () => {
     const actual = jest.requireActual('../../src/utils');
@@ -117,12 +117,12 @@ describe('OtpService', () => {
         otpTokenRepository.findByResetToken.mockResolvedValueOnce(null);
 
         const data = await service.forgotPassword('u1@example.com');
-        const expectedHash = utils.hashToken('reset-token-123');
+        const expectedHash = hashToken('reset-token-123');
         expect(otpTokenRepository.create).toHaveBeenCalledWith(
             { userId: 'u1', resetToken: expectedHash },
             expect.any(Object),
         );
-        expect(utils.sendEmail).toHaveBeenCalledWith('u1@example.com', expect.any(Object));
+        expect(sendEmail).toHaveBeenCalledWith('u1@example.com', expect.any(Object));
         expect(data).toEqual({ email: 'u1@example.com', otpOrTokenExpiresAt: expect.any(Date) });
         expect((data as unknown as { user?: unknown }).user).toBeUndefined();
     });
@@ -130,7 +130,7 @@ describe('OtpService', () => {
     test('verifyResetToken hashes incoming token before DB lookup and returns only email', async () => {
         const { service, userRepository, otpTokenRepository } = createMocks();
         const rawToken = 'a'.repeat(80);
-        const hashed = utils.hashToken(rawToken);
+        const hashed = hashToken(rawToken);
         otpTokenRepository.findByResetToken.mockResolvedValueOnce({
             _id: 'tok-1',
             userId: { toString: () => 'u1' },
@@ -147,7 +147,7 @@ describe('OtpService', () => {
         const invalidateSpy = jest.spyOn(cacheHelper, 'invalidateAuthUserCache').mockResolvedValue(undefined);
         const { service, userRepository, otpTokenRepository, sessionService } = createMocks();
         const rawToken = 'b'.repeat(80);
-        const hashed = utils.hashToken(rawToken);
+        const hashed = hashToken(rawToken);
 
         otpTokenRepository.consumeByResetToken.mockResolvedValueOnce(null);
         await expect(service.resetPassword(rawToken, 'newPass123')).rejects.toThrow(BadRequestError);

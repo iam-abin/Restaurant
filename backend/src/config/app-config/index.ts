@@ -14,9 +14,9 @@ switch (process.env.NODE_ENV) {
         dotenv.config({ path: '.env.development' });
 }
 
-import * as devConfig from './dev.config';
-import * as prodConfig from './prod.config ';
-import * as testConfig from './test.config';
+import { appConfig as devAppConfig, optionalEnvVariables as devOptionalEnvVariables } from './dev.config';
+import { appConfig as prodAppConfig, optionalEnvVariables as prodOptionalEnvVariables } from './prod.config ';
+import { appConfig as testAppConfig, optionalEnvVariables as testOptionalEnvVariables } from './test.config';
 
 let appConfig: IAppConfig;
 let optionalEnvVariables: string[] = [];
@@ -24,16 +24,16 @@ let optionalEnvVariables: string[] = [];
 // Set app configuration based on environment.
 switch (process.env.NODE_ENV) {
     case NodeEnvironment.PRODUCTION:
-        appConfig = prodConfig.appConfig;
-        optionalEnvVariables = prodConfig.optionalEnvVariables;
+        appConfig = prodAppConfig;
+        optionalEnvVariables = prodOptionalEnvVariables;
         break;
     case NodeEnvironment.TEST:
-        appConfig = testConfig.appConfig;
-        optionalEnvVariables = testConfig.optionalEnvVariables;
+        appConfig = testAppConfig;
+        optionalEnvVariables = testOptionalEnvVariables;
         break;
     default:
-        appConfig = devConfig.appConfig;
-        optionalEnvVariables = devConfig.optionalEnvVariables;
+        appConfig = devAppConfig;
+        optionalEnvVariables = devOptionalEnvVariables;
 }
 
 // Validation

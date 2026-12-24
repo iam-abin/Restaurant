@@ -1,4 +1,4 @@
-import * as React from 'react';
+import { FC, Fragment, KeyboardEvent, MouseEvent, ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -23,7 +23,7 @@ type Anchor = 'right';
 interface INavItems {
     name: string;
     to: string;
-    icon: React.ReactNode;
+    icon: ReactNode;
     value: string;
 }
 
@@ -33,26 +33,24 @@ interface IDrawerProps {
     navItems: INavItems[];
 }
 
-const MobileDrawer: React.FC<IDrawerProps> = ({ anchor, handleLogoutButton, navItems }) => {
+const MobileDrawer: FC<IDrawerProps> = ({ anchor, handleLogoutButton, navItems }) => {
     const { isDark } = useThemeMode();
     const { myProfile } = useAppSelector((store) => store.profileReducer);
     const location = useLocation();
-    const [state, setState] = React.useState({
+    const [state, setState] = useState({
         right: false,
     });
 
-    const toggleDrawer =
-        (anchor: Anchor, open: boolean) => (event: React.KeyboardEvent | React.MouseEvent) => {
-            if (
-                event.type === 'keydown' &&
-                ((event as React.KeyboardEvent).key === 'Tab' ||
-                    (event as React.KeyboardEvent).key === 'Shift')
-            ) {
-                return;
-            }
+    const toggleDrawer = (anchor: Anchor, open: boolean) => (event: KeyboardEvent | MouseEvent) => {
+        if (
+            event.type === 'keydown' &&
+            ((event as KeyboardEvent).key === 'Tab' || (event as KeyboardEvent).key === 'Shift')
+        ) {
+            return;
+        }
 
-            setState({ ...state, [anchor]: open });
-        };
+        setState({ ...state, [anchor]: open });
+    };
 
     const list = (anchor: Anchor) => (
         <Box
@@ -126,7 +124,7 @@ const MobileDrawer: React.FC<IDrawerProps> = ({ anchor, handleLogoutButton, navI
     return (
         <div>
             {([anchor] as const).map((anchor) => (
-                <React.Fragment key={anchor}>
+                <Fragment key={anchor}>
                     <Button color="warning" onClick={toggleDrawer(anchor, true)}>
                         <MenuIcon />
                     </Button>
@@ -142,7 +140,7 @@ const MobileDrawer: React.FC<IDrawerProps> = ({ anchor, handleLogoutButton, navI
                     >
                         {list(anchor)}
                     </Drawer>
-                </React.Fragment>
+                </Fragment>
             ))}
         </div>
     );

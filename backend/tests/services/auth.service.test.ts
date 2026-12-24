@@ -3,7 +3,13 @@ import * as cacheHelper from '../../src/helpers/cache.helper';
 import { UserService } from '../../src/services/auth.service';
 import { BadRequestError, ForbiddenError, NotAuthorizedError, NotFoundError } from '../../src/errors';
 import { UserRole } from '../../src/types';
-import * as utils from '../../src/utils';
+import {
+    comparePassword,
+    isOtpTOkenResendAllowed,
+    sendEmail,
+    verifyGoogleCredentialToken,
+    verifyJwtRefreshToken,
+} from '../../src/utils';
 import { enqueueSignupSuccessEmail } from '../../src/queues';
 
 jest.mock('../../src/utils', () => {
@@ -124,7 +130,7 @@ describe('UserService (auth service)', () => {
             { userId: 'user-1', otp: '123456' },
             expect.any(Object),
         );
-        expect(utils.sendEmail).toHaveBeenCalledTimes(1);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
         expect(result?.user).toMatchObject({ _id: 'user-1' });
     });
 
@@ -143,7 +149,7 @@ describe('UserService (auth service)', () => {
 
         expect(userRepository.findUserByEmail).not.toHaveBeenCalled();
         expect(userRepository.createUser).not.toHaveBeenCalled();
-        expect(utils.sendEmail).not.toHaveBeenCalled();
+        expect(sendEmail).not.toHaveBeenCalled();
     });
 
     test('signUp rejects already verified users and throttles rapid re-signup for unverified users', async () => {
@@ -166,7 +172,7 @@ describe('UserService (auth service)', () => {
             createdAt: new Date(),
             expiresAt: new Date(Date.now() + 60000),
         });
-        (utils.isOtpTOkenResendAllowed as jest.Mock).mockReturnValueOnce(false);
+        (isOtpTOkenResendAllowed as jest.Mock).mockReturnValueOnce(false);
 
         await expect(
             service.signUp({
@@ -190,7 +196,7 @@ describe('UserService (auth service)', () => {
             isBlocked: false,
             isVerified: true,
         });
-        (utils.comparePassword as jest.Mock).mockResolvedValueOnce(true);
+        (comparePassword as jest.Mock).mockResolvedValueOnce(true);
 
         const custRes = await service.signIn({
             email: 'cust@example.com',
@@ -210,7 +216,7 @@ describe('UserService (auth service)', () => {
             isBlocked: false,
             isVerified: true,
         });
-        (utils.comparePassword as jest.Mock).mockResolvedValueOnce(true);
+        (comparePassword as jest.Mock).mockResolvedValueOnce(true);
 
         const branchRes = await service.signIn({
             email: 'branch@example.com',
@@ -241,7 +247,7 @@ describe('UserService (auth service)', () => {
             isBlocked: false,
             isVerified: true,
         });
-        (utils.comparePassword as jest.Mock).mockResolvedValueOnce(false);
+        (comparePassword as jest.Mock).mockResolvedValueOnce(false);
         await expect(
             service.signIn({ email: 'a@b.com', password: 'wrong', role: UserRole.USER }),
         ).rejects.toThrow(BadRequestError);
@@ -249,7 +255,7 @@ describe('UserService (auth service)', () => {
 
     test('googleAuth creates customer profile and enqueues welcome email for new users', async () => {
         const { service, userRepository, profileRepository } = createMocks();
-        (utils.verifyGoogleCredentialToken as jest.Mock).mockResolvedValueOnce({
+        (verifyGoogleCredentialToken as jest.Mock).mockResolvedValueOnce({
             sub: 'google-sub-1',
             name: 'G User',
             email: 'g@example.com',
@@ -279,14 +285,14 @@ describe('UserService (auth service)', () => {
         const { service, userRepository, sessionService } = createMocks();
         await expect(service.jwtRefresh(undefined)).rejects.toThrow(BadRequestError);
 
-        (utils.verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
+        (verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
             userId: 'u1',
             role: UserRole.USER,
             userType: 'customer',
         });
         await expect(service.jwtRefresh('token-without-session')).rejects.toThrow(NotAuthorizedError);
 
-        (utils.verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
+        (verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
             userId: 'u1',
             role: UserRole.USER,
             userType: 'customer',
@@ -300,7 +306,7 @@ describe('UserService (auth service)', () => {
         await expect(service.jwtRefresh('blocked-token')).rejects.toThrow(ForbiddenError);
         expect(sessionService.revokeAllUserSessions).toHaveBeenCalledWith('u1', 'customer');
 
-        (utils.verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
+        (verifyJwtRefreshToken as jest.Mock).mockReturnValueOnce({
             userId: 'u1',
             role: UserRole.USER,
             userType: 'customer',

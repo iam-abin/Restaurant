@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import Stripe from 'stripe';
-import * as utils from '../../src/utils';
+import { executeTransaction } from '../../src/utils';
 import * as orderEmailQueue from '../../src/queues/orderEmail.queue';
 import { stripeInstance } from '../../src/config/stripe';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
@@ -124,7 +124,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        expect(utils.executeTransaction).toBeDefined();
+        expect(executeTransaction).toBeDefined();
     });
 
     test('createOrder rejects blocked restaurant branches', async () => {
@@ -184,6 +184,7 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
                 quantity: 2,
                 itemId: {
                     _id: 'menu-1',
+                    restaurantId: { toString: () => 'rest-1' },
                     name: 'Artisan Pizza',
                     price: 250,
                     salePrice: 199.99,
@@ -236,6 +237,37 @@ describe('OrderService (Production Stripe Checkout & Webhook Flow)', () => {
             'Stripe down',
         );
         expect(orderRepository.deleteOrderById).toHaveBeenCalledWith('order-123');
+    });
+
+    test('createOrder rejects blocked branch and cross-restaurant non-global menu items', async () => {
+        const { service, orderRepository, restaurantRepository, cartRepository } = createMocks();
+
+        restaurantRepository.findRestaurantById.mockResolvedValueOnce({ _id: 'rest-1', isBlocked: true });
+        await expect(service.createOrder('user-1', { restaurantId: 'rest-1' })).rejects.toThrow(
+            BadRequestError,
+        );
+
+        restaurantRepository.findRestaurantById.mockResolvedValueOnce({ _id: 'rest-1', isBlocked: false });
+        cartRepository.findCartItemsByRestaurant.mockResolvedValueOnce([
+            {
+                _id: 'cart-foreign',
+                quantity: 1,
+                itemId: {
+                    _id: 'menu-foreign',
+                    restaurantId: { toString: () => 'rest-other' },
+                    name: 'Other Branch Dish',
+                    price: 99,
+                    isGlobal: false,
+                    isClosed: false,
+                },
+            },
+        ]);
+
+        await expect(service.createOrder('user-1', { restaurantId: 'rest-1' })).rejects.toThrow(
+            /does not belong to the selected branch/i,
+        );
+        expect(orderRepository.createOrder).not.toHaveBeenCalled();
+        expect(stripeInstance.checkout.sessions.create).not.toHaveBeenCalled();
     });
 
     test('confirmOrder handles bad signature with BadRequestError and fulfills paid orders idempotently without empty-cart bug', async () => {

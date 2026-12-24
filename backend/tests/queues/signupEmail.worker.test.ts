@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import * as utils from '../../src/utils';
+import { sendEmail, verifyGoogleCredentialToken } from '../../src/utils';
 import * as signupEmailQueue from '../../src/queues/signupEmail.queue';
 import { processSignupSuccessEmailJob } from '../../src/workers/signupEmail.worker';
 import { getSignupSuccessEmailTemplate } from '../../src/templates/signupSuccessEmail';
@@ -52,7 +52,7 @@ describe('BullMQ Google signup-success email queue & worker', () => {
     });
 
     test('processSignupSuccessEmailJob renders safe template and sends email', async () => {
-        (utils.sendEmail as jest.Mock).mockResolvedValueOnce({ messageId: 'msg-1' });
+        (sendEmail as jest.Mock).mockResolvedValueOnce({ messageId: 'msg-1' });
 
         await processSignupSuccessEmailJob({
             id: 'google-signup-user-1',
@@ -67,13 +67,13 @@ describe('BullMQ Google signup-success email queue & worker', () => {
 
         const expectedTemplate = getSignupSuccessEmailTemplate('Abin <Script>');
         expect(expectedTemplate.html).toContain('Abin &lt;Script&gt;');
-        expect(utils.sendEmail).toHaveBeenCalledWith('abin@example.com', expectedTemplate);
+        expect(sendEmail).toHaveBeenCalledWith('abin@example.com', expectedTemplate);
     });
 
     test('UserService.googleAuth enqueues signup-success email only for newly created Google users', async () => {
         const enqueueSpy = jest.spyOn(signupEmailQueue, 'enqueueSignupSuccessEmail').mockResolvedValue(true);
 
-        (utils.verifyGoogleCredentialToken as jest.Mock).mockResolvedValue({
+        (verifyGoogleCredentialToken as jest.Mock).mockResolvedValue({
             sub: 'google-sub-1',
             name: 'New Google User',
             email: 'newgoogle@example.com',

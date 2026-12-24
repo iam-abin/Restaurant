@@ -27,7 +27,28 @@ import {
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { appConfig } from '../config/app-config';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
-import * as op from '../helpers/order-payment.helper';
+import {
+    assertBranchOrderAccess,
+    assertCartItemsBelongToRestaurant,
+    assertNoClosedMenuItems,
+    assertPaidSessionAmountMatches,
+    buildOrderSnapshotItems,
+    buildPaidOrderUpdatePayload,
+    buildStripeLineItems,
+    buildVerifySessionResult,
+    calculateOrderTotalAmount,
+    constructStripeWebhookEvent,
+    createStripeCheckoutSession,
+    expireStripeSessionSafely,
+    extractDocId,
+    findBranchClosedMenuIds,
+    handleStripeWebhookEventIdempotently,
+    markPendingOrderTerminalInDb,
+    persistFulfilledOrderItems,
+    resolveFrontendBaseUrl,
+    retrieveStripeSessionStrict,
+    reuseOrExpirePendingStripeOrder,
+} from '../helpers/order-payment.helper';
 import { invalidateDashboardCache } from '../helpers/cache.helper';
 import { withCheckoutLock } from '../helpers/checkout-lock.helper';
 import { dispatchStripeOrderReceipt } from '../helpers/order-receipt.helper';
@@ -87,6 +108,9 @@ export class OrderService {
         const restaurant: IRestaurantDocument | null =
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new BadRequestError('Restaurant does not exist');
+        if (restaurant.isBlocked) {
+            throw new BadRequestError('This branch is currently unavailable');
+        }
 
         if (this.featureSettingsService) {
             const branchFeatureConfig =
@@ -106,22 +130,24 @@ export class OrderService {
 
             if (cartItems.length === 0) throw new BadRequestError('Must contain cart items to place order');
 
-            const branchClosedMenuIds = await op.findBranchClosedMenuIds(
+            assertCartItemsBelongToRestaurant(cartItems, restaurantId);
+
+            const branchClosedMenuIds = await findBranchClosedMenuIds(
                 this.branchMenuOverrideRepository,
                 restaurantId,
                 cartItems,
             );
-            op.assertNoClosedMenuItems(cartItems, branchClosedMenuIds);
+            assertNoClosedMenuItems(cartItems, branchClosedMenuIds);
 
             const addressId = address?._id.toString();
-            const snapshotItems = op.buildOrderSnapshotItems(cartItems);
-            const totalAmount = op.calculateOrderTotalAmount(cartItems);
+            const snapshotItems = buildOrderSnapshotItems(cartItems);
+            const totalAmount = calculateOrderTotalAmount(cartItems);
 
             if (Math.round(totalAmount * 100) < MINIMUM_STRIPE_INR_PAISE) {
                 throw new BadRequestError('Order total must be at least ₹0.50 for online payment');
             }
 
-            const reusablePending = await op.reuseOrExpirePendingStripeOrder({
+            const reusablePending = await reuseOrExpirePendingStripeOrder({
                 orderRepository: this.orderRepository,
                 userId,
                 restaurantId,
@@ -145,11 +171,11 @@ export class OrderService {
             });
 
             const orderId = order._id.toString();
-            const baseUrl = op.resolveFrontendBaseUrl(frontendOrigin);
+            const baseUrl = resolveFrontendBaseUrl(frontendOrigin);
             let checkoutSession: Stripe.Checkout.Session | undefined;
             try {
-                checkoutSession = await op.createStripeCheckoutSession({
-                    lineItems: op.buildStripeLineItems(cartItems),
+                checkoutSession = await createStripeCheckoutSession({
+                    lineItems: buildStripeLineItems(cartItems),
                     orderId,
                     userId,
                     restaurantId,
@@ -161,7 +187,7 @@ export class OrderService {
                     stripeSessionId: checkoutSession.id,
                 });
             } catch (error) {
-                if (checkoutSession?.id) await op.expireStripeSessionSafely(checkoutSession.id);
+                if (checkoutSession?.id) await expireStripeSessionSafely(checkoutSession.id);
                 await this.orderRepository.deleteOrderById(orderId).catch(() => undefined);
                 throw error;
             }
@@ -179,7 +205,7 @@ export class OrderService {
             await this.restaurantRepository.findRestaurantById(restaurantId);
         if (!restaurant) throw new NotFoundError('Restaurant not found');
 
-        await op.assertBranchOrderAccess(
+        await assertBranchOrderAccess(
             this.restaurantRepository,
             restaurant,
             ownerId,
@@ -214,14 +240,14 @@ export class OrderService {
         requestBody: Buffer,
         stripeSignature: string | Buffer | Array<string> | undefined,
     ): Promise<IOrderDocument | null> => {
-        const event = op.constructStripeWebhookEvent(
+        const event = constructStripeWebhookEvent(
             requestBody,
             stripeSignature,
             appConfig.STRIPE_WEBHOOK_ENDPOINT_SECRET,
         );
         const sessionObj = event.data.object as Stripe.Checkout.Session;
 
-        return await op.handleStripeWebhookEventIdempotently({
+        return await handleStripeWebhookEventIdempotently({
             event,
             webhookEventRepository: this.webhookEventRepository,
             orderRepository: this.orderRepository,
@@ -233,7 +259,7 @@ export class OrderService {
                     return await this.fulfillPaidOrder(sessionObj, status);
                 }
                 if (event.type === 'checkout.session.expired') {
-                    return await op.markPendingOrderTerminalInDb(
+                    return await markPendingOrderTerminalInDb(
                         this.orderRepository,
                         sessionObj,
                         OrderStatus.CANCELLED,
@@ -241,7 +267,7 @@ export class OrderService {
                     );
                 }
                 if (event.type === 'checkout.session.async_payment_failed') {
-                    return await op.markPendingOrderTerminalInDb(
+                    return await markPendingOrderTerminalInDb(
                         this.orderRepository,
                         sessionObj,
                         OrderStatus.FAILED,
@@ -261,7 +287,7 @@ export class OrderService {
             throw new BadRequestError('Invalid Stripe checkout session id');
         }
 
-        const checkoutSession = await op.retrieveStripeSessionStrict(sessionId);
+        const checkoutSession = await retrieveStripeSessionStrict(sessionId);
         if (!checkoutSession) {
             throw new NotFoundError('Stripe checkout session not found');
         }
@@ -275,14 +301,14 @@ export class OrderService {
             throw new NotFoundError('Order not found');
         }
 
-        const orderUserId = op.extractDocId(order.userId as IUserDocument);
+        const orderUserId = extractDocId(order.userId as IUserDocument);
         if (orderUserId !== userId) {
             throw new ForbiddenError('You cannot verify another user payment session');
         }
 
         if (checkoutSession.payment_status === 'paid') {
             const confirmed = await this.fulfillPaidOrder(checkoutSession, OrderStatus.CONFIRMED);
-            return op.buildVerifySessionResult(
+            return buildVerifySessionResult(
                 true,
                 'paid',
                 confirmed?._id.toString() || order._id.toString(),
@@ -291,13 +317,13 @@ export class OrderService {
             );
         }
         if (checkoutSession.status === 'expired' && order.status === OrderStatus.PENDING) {
-            const cancelled = await op.markPendingOrderTerminalInDb(
+            const cancelled = await markPendingOrderTerminalInDb(
                 this.orderRepository,
                 checkoutSession,
                 OrderStatus.CANCELLED,
                 'expired',
             );
-            return op.buildVerifySessionResult(
+            return buildVerifySessionResult(
                 false,
                 'expired',
                 order._id.toString(),
@@ -305,7 +331,7 @@ export class OrderService {
                 order.totalAmount,
             );
         }
-        return op.buildVerifySessionResult(
+        return buildVerifySessionResult(
             false,
             checkoutSession.payment_status || order.paymentStatus || 'pending',
             order._id.toString(),
@@ -322,7 +348,7 @@ export class OrderService {
         const order: IOrderDocument | null = await this.orderRepository.findOrderById(orderId);
         if (!order) throw new NotFoundError('Order not found');
 
-        await op.assertBranchOrderAccess(
+        await assertBranchOrderAccess(
             this.restaurantRepository,
             order.restaurantId as IRestaurantDocument,
             ownerId,
@@ -341,7 +367,7 @@ export class OrderService {
             orderId,
             status,
         );
-        await invalidateDashboardCache(op.extractDocId(order.restaurantId as IRestaurantDocument));
+        await invalidateDashboardCache(extractDocId(order.restaurantId as IRestaurantDocument));
         return updatedOrder;
     };
 
@@ -374,12 +400,12 @@ export class OrderService {
                 return { fulfilledOrder: order, newlyClaimedContext: null };
             }
 
-            op.assertPaidSessionAmountMatches(checkoutSession, order.totalAmount);
+            assertPaidSessionAmountMatches(checkoutSession, order.totalAmount);
 
             const resolvedOrderId = order._id.toString();
-            const userId = op.extractDocId(order.userId as IUserDocument);
-            const restaurantId = op.extractDocId(order.restaurantId as IRestaurantDocument);
-            const paymentUpdateData = op.buildPaidOrderUpdatePayload(checkoutSession, targetStatus);
+            const userId = extractDocId(order.userId as IUserDocument);
+            const restaurantId = extractDocId(order.restaurantId as IRestaurantDocument);
+            const paymentUpdateData = buildPaidOrderUpdatePayload(checkoutSession, targetStatus);
 
             const claimedOrder = this.orderRepository.claimOrderForFulfillment
                 ? await this.orderRepository.claimOrderForFulfillment(
@@ -399,7 +425,7 @@ export class OrderService {
                 return { fulfilledOrder: existingOrder, newlyClaimedContext: null };
             }
 
-            const receiptItems = await op.persistFulfilledOrderItems({
+            const receiptItems = await persistFulfilledOrderItems({
                 order,
                 resolvedOrderId,
                 restaurantId,

@@ -1,6 +1,11 @@
 import { autoInjectable } from 'tsyringe';
 import { GetCartItemsByRestaurantIdParams, ICart, ICartItemsData, ICartSummary } from '../types';
-import { BranchMenuOverrideRepository, CartRepository, MenuRepository } from '../database/repositories';
+import {
+    BranchMenuOverrideRepository,
+    CartRepository,
+    MenuRepository,
+    RestaurantRepository,
+} from '../database/repositories';
 import { ICartDocument, IMenuDocument, IUserDocument } from '../database/models';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
@@ -39,6 +44,7 @@ export class CartService {
         private readonly menuRepository: MenuRepository,
         private readonly branchMenuOverrideRepository: BranchMenuOverrideRepository,
         private readonly featureSettingsService?: FeatureSettingsService,
+        private readonly restaurantRepository?: RestaurantRepository,
     ) {}
 
     public createCartItem = async (
@@ -46,6 +52,13 @@ export class CartService {
         cartData: Pick<ICart, 'itemId' | 'restaurantId'>,
     ): Promise<ICartDocument> => {
         const { itemId, restaurantId } = cartData;
+        if (this.restaurantRepository) {
+            const branch = await this.restaurantRepository.findRestaurantById(restaurantId);
+            if (!branch) throw new NotFoundError('Branch not found');
+            if (branch.isBlocked) {
+                throw new BadRequestError('This branch is currently unavailable');
+            }
+        }
         if (this.featureSettingsService) {
             const branchFeatureConfig =
                 await this.featureSettingsService.getEffectiveBranchFeaturesForCustomer(restaurantId);
@@ -55,6 +68,9 @@ export class CartService {
         }
         const menuItem: IMenuDocument | null = await this.menuRepository.findMenuItemById(itemId);
         if (!menuItem) throw new NotFoundError('MenuItem not found');
+        if (!menuItem.isGlobal && menuItem.restaurantId?.toString() !== restaurantId) {
+            throw new BadRequestError('Selected item does not belong to this branch');
+        }
         if (menuItem.isClosed) {
             throw new BadRequestError('This product is currently unavailable');
         }
@@ -66,6 +82,12 @@ export class CartService {
             if (branchOverride?.isClosed) {
                 throw new BadRequestError('This product is currently unavailable at this branch');
             }
+        }
+        const otherBranchCartItem = await this.cartRepository.findOtherBranchCartItem?.(userId, restaurantId);
+        if (otherBranchCartItem) {
+            throw new BadRequestError(
+                'Your cart contains items from another branch. Please clear your cart before adding items from a different branch.',
+            );
         }
         const cartItem: ICartDocument | null = await this.cartRepository.findCartItem(
             userId,

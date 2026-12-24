@@ -3,7 +3,7 @@ import {
     createCashOrderForBranch,
     findPendingCashOrdersForBranch,
 } from '../../src/helpers/cash-payment.helper';
-import * as queues from '../../src/queues';
+import { enqueueOrderReceiptEmail } from '../../src/queues';
 import { OrderStatus } from '../../src/types';
 
 jest.mock('../../src/utils', () => {
@@ -316,7 +316,7 @@ describe('cash-payment helpers', () => {
             },
         });
         expect(orderedItemRepository.createOrderedItem).toHaveBeenCalledTimes(1);
-        expect(queues.enqueueOrderReceiptEmail).toHaveBeenCalledWith(
+        expect(enqueueOrderReceiptEmail).toHaveBeenCalledWith(
             expect.objectContaining({
                 orderId,
                 recipientEmail: 'guest@example.com',
@@ -349,6 +349,6 @@ describe('cash-payment helpers', () => {
             userRepository: userRepository as never,
         });
 
-        expect(queues.enqueueOrderReceiptEmail).not.toHaveBeenCalled();
+        expect(enqueueOrderReceiptEmail).not.toHaveBeenCalled();
     });
 });

@@ -1,6 +1,10 @@
 import 'reflect-metadata';
-import * as utils from '../../src/utils';
-import * as supportEmailQueue from '../../src/queues/supportEmail.queue';
+import { sendEmail } from '../../src/utils';
+import {
+    enqueueSupportEmail,
+    ISupportAcknowledgementEmailJobData,
+    ISupportReplyEmailJobData,
+} from '../../src/queues/supportEmail.queue';
 import { processSupportEmailJob } from '../../src/workers/supportEmail.worker';
 import {
     getSupportAcknowledgementEmailTemplate,
@@ -26,7 +30,7 @@ describe('BullMQ Contact Us & Support email queue & worker', () => {
     test('enqueueSupportEmail enqueues acknowledgement and reply jobs and fails open if Redis rejects', async () => {
         const mockQueue = { add: jest.fn().mockResolvedValue({ id: 'job-1' }) };
 
-        const ackPayload: supportEmailQueue.ISupportAcknowledgementEmailJobData = {
+        const ackPayload: ISupportAcknowledgementEmailJobData = {
             kind: 'acknowledgement',
             toEmail: 'guest@example.com',
             name: 'Guest Client',
@@ -35,13 +39,13 @@ describe('BullMQ Contact Us & Support email queue & worker', () => {
             subject: 'Catering inquiry',
         };
 
-        const ackOk = await supportEmailQueue.enqueueSupportEmail(ackPayload, mockQueue);
+        const ackOk = await enqueueSupportEmail(ackPayload, mockQueue);
         expect(ackOk).toBe(true);
         expect(mockQueue.add).toHaveBeenCalledWith(SUPPORT_ACKNOWLEDGEMENT_EMAIL_JOB, ackPayload, {
             jobId: 'support-ack-CNT-123456',
         });
 
-        const replyPayload: supportEmailQueue.ISupportReplyEmailJobData = {
+        const replyPayload: ISupportReplyEmailJobData = {
             kind: 'reply',
             toEmail: 'guest@example.com',
             name: 'Guest Client',
@@ -51,17 +55,17 @@ describe('BullMQ Contact Us & Support email queue & worker', () => {
             replyMessage: 'We have sent our catering quote.',
         };
 
-        const replyOk = await supportEmailQueue.enqueueSupportEmail(replyPayload, mockQueue);
+        const replyOk = await enqueueSupportEmail(replyPayload, mockQueue);
         expect(replyOk).toBe(true);
         expect(mockQueue.add).toHaveBeenCalledWith(SUPPORT_REPLY_EMAIL_JOB, replyPayload, undefined);
 
         const failingQueue = { add: jest.fn().mockRejectedValue(new Error('Redis down')) };
-        const failedOk = await supportEmailQueue.enqueueSupportEmail(ackPayload, failingQueue);
+        const failedOk = await enqueueSupportEmail(ackPayload, failingQueue);
         expect(failedOk).toBe(false);
     });
 
     test('processSupportEmailJob renders acknowledgement and reply templates and sends emails', async () => {
-        (utils.sendEmail as jest.Mock).mockResolvedValue({ messageId: 'msg-1' });
+        (sendEmail as jest.Mock).mockResolvedValue({ messageId: 'msg-1' });
 
         await processSupportEmailJob({
             id: 'support-ack-CNT-123456',
@@ -82,7 +86,7 @@ describe('BullMQ Contact Us & Support email queue & worker', () => {
             subject: 'Partnership',
         });
         expect(expectedAck.html).toContain('Guest &lt;Admin&gt;');
-        expect(utils.sendEmail).toHaveBeenCalledWith('guest@example.com', expectedAck);
+        expect(sendEmail).toHaveBeenCalledWith('guest@example.com', expectedAck);
 
         await processSupportEmailJob({
             id: 'reply-job-2',
@@ -104,6 +108,6 @@ describe('BullMQ Contact Us & Support email queue & worker', () => {
             status: 'resolved',
             replyMessage: 'Thank you for reaching out!',
         });
-        expect(utils.sendEmail).toHaveBeenCalledWith('guest@example.com', expectedReply);
+        expect(sendEmail).toHaveBeenCalledWith('guest@example.com', expectedReply);
     });
 });

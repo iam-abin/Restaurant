@@ -3,7 +3,7 @@ import { NextFunction, Request, Response } from 'express';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 import { CompanyUserRepository, UserRepository } from '../../src/database/repositories';
 import { ForbiddenError, NotAuthorizedError, NotFoundError } from '../../src/errors';
-import * as cacheHelper from '../../src/helpers/cache.helper';
+import { getOrSetCachedJson } from '../../src/helpers/cache.helper';
 import { SessionService } from '../../src/services';
 import { UserRole } from '../../src/types';
 import { verifyJwtAccessToken } from '../../src/utils';
@@ -161,7 +161,7 @@ describe('checkCurrentUser middleware', () => {
             sessionId: 'sess-cached',
         });
         mockSessionService.validateActiveSession.mockResolvedValueOnce(true);
-        (cacheHelper.getOrSetCachedJson as jest.Mock).mockResolvedValueOnce({
+        (getOrSetCachedJson as jest.Mock).mockResolvedValueOnce({
             name: 'Cached Customer',
             email: 'cached@example.com',
             role: UserRole.USER,
@@ -200,11 +200,7 @@ describe('checkCurrentUser middleware', () => {
         const { req, res, next } = createReqRes('miss-jwt');
         await checkCurrentUser(req, res, next);
 
-        expect(cacheHelper.getOrSetCachedJson).toHaveBeenCalledWith(
-            'cache:auth:user:u-miss',
-            120,
-            expect.any(Function),
-        );
+        expect(getOrSetCachedJson).toHaveBeenCalledWith('cache:auth:user:u-miss', 120, expect.any(Function));
         expect(next).toHaveBeenCalledWith();
     });
 });

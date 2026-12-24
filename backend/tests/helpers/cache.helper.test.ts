@@ -14,7 +14,7 @@ import {
     invalidateAuthUserCache,
     setCachedJson,
 } from '../../src/helpers/cache.helper';
-import * as redisConfig from '../../src/config/redis';
+import { isRedisReady, redisClient } from '../../src/config/redis';
 
 jest.mock('../../src/config/redis', () => ({
     redisClient: {
@@ -38,21 +38,21 @@ describe('Redis cache.helper', () => {
     });
 
     test('returns null and skips Redis writes/deletes when Redis is not ready', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(false);
+        (isRedisReady as jest.Mock).mockReturnValue(false);
 
         await expect(getCachedJson('cache:auth:user:u1')).resolves.toBeNull();
         await expect(setCachedJson('cache:auth:user:u1', { name: 'A' }, 60)).resolves.toBeUndefined();
         await expect(deleteCacheKeys('cache:auth:user:u1')).resolves.toBeUndefined();
         await expect(deleteCacheByPattern('cache:rbac:*')).resolves.toBeUndefined();
 
-        expect(redisConfig.redisClient.get).not.toHaveBeenCalled();
-        expect(redisConfig.redisClient.set).not.toHaveBeenCalled();
-        expect(redisConfig.redisClient.del).not.toHaveBeenCalled();
+        expect(redisClient.get).not.toHaveBeenCalled();
+        expect(redisClient.set).not.toHaveBeenCalled();
+        expect(redisClient.del).not.toHaveBeenCalled();
     });
 
     test('gets, sets, and deletes JSON cache entries cleanly when Redis is ready', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(true);
-        (redisConfig.redisClient.get as jest.Mock).mockResolvedValueOnce(
+        (isRedisReady as jest.Mock).mockReturnValue(true);
+        (redisClient.get as jest.Mock).mockResolvedValueOnce(
             JSON.stringify({ name: 'Abin', isBlocked: false }),
         );
 
@@ -64,7 +64,7 @@ describe('Redis cache.helper', () => {
         });
 
         await setCachedJson('cache:auth:user:u1', { name: 'Abin' }, 120);
-        expect(redisConfig.redisClient.set).toHaveBeenCalledWith(
+        expect(redisClient.set).toHaveBeenCalledWith(
             'cache:auth:user:u1',
             JSON.stringify({ name: 'Abin' }),
             'EX',
@@ -72,50 +72,41 @@ describe('Redis cache.helper', () => {
         );
 
         await invalidateAuthUserCache('customer', 'u1');
-        expect(redisConfig.redisClient.del).toHaveBeenCalledWith(buildAuthCacheKey('customer', 'u1'));
+        expect(redisClient.del).toHaveBeenCalledWith(buildAuthCacheKey('customer', 'u1'));
     });
 
     test('strips app keyPrefix when scanning and deleting cache keys by pattern', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(true);
-        (redisConfig.redisClient.scan as jest.Mock).mockResolvedValueOnce([
+        (isRedisReady as jest.Mock).mockReturnValue(true);
+        (redisClient.scan as jest.Mock).mockResolvedValueOnce([
             '0',
             ['restro:cache:rbac:role:admin', 'restro:cache:rbac:role:user'],
         ]);
 
         await deleteCacheByPattern('cache:rbac:role:*');
 
-        expect(redisConfig.redisClient.scan).toHaveBeenCalledWith(
-            '0',
-            'MATCH',
-            'restro:cache:rbac:role:*',
-            'COUNT',
-            100,
-        );
-        expect(redisConfig.redisClient.del).toHaveBeenCalledWith(
-            'cache:rbac:role:admin',
-            'cache:rbac:role:user',
-        );
+        expect(redisClient.scan).toHaveBeenCalledWith('0', 'MATCH', 'restro:cache:rbac:role:*', 'COUNT', 100);
+        expect(redisClient.del).toHaveBeenCalledWith('cache:rbac:role:admin', 'cache:rbac:role:user');
     });
 
     test('fails open when Redis throws or returns corrupt JSON', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(true);
-        (redisConfig.redisClient.get as jest.Mock).mockResolvedValueOnce('{bad-json');
+        (isRedisReady as jest.Mock).mockReturnValue(true);
+        (redisClient.get as jest.Mock).mockResolvedValueOnce('{bad-json');
         await expect(getCachedJson('cache:broken')).resolves.toBeNull();
 
-        (redisConfig.redisClient.set as jest.Mock).mockRejectedValueOnce(new Error('Redis down'));
+        (redisClient.set as jest.Mock).mockRejectedValueOnce(new Error('Redis down'));
         await expect(setCachedJson('cache:broken', { ok: true }, 60)).resolves.toBeUndefined();
     });
 
     test('uses distributed Redis NX lock so concurrent cluster workers share one DB fetch', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(true);
-        (redisConfig.redisClient.mget as jest.Mock).mockResolvedValue(['1', '3']);
-        (redisConfig.redisClient.eval as jest.Mock).mockResolvedValue(1);
+        (isRedisReady as jest.Mock).mockReturnValue(true);
+        (redisClient.mget as jest.Mock).mockResolvedValue(['1', '3']);
+        (redisClient.eval as jest.Mock).mockResolvedValue(1);
 
         let storedJson: string | null = null;
-        (redisConfig.redisClient.get as jest.Mock).mockImplementation(async () => storedJson);
+        (redisClient.get as jest.Mock).mockImplementation(async () => storedJson);
 
         let lockHeld = false;
-        (redisConfig.redisClient.set as jest.Mock).mockImplementation(
+        (redisClient.set as jest.Mock).mockImplementation(
             async (_key: string, _val: string, _px: string, _ttl: number, nx?: string) => {
                 if (nx === 'NX') {
                     if (lockHeld) return null;
@@ -144,7 +135,7 @@ describe('Redis cache.helper', () => {
         resolveDb({ count: 42 });
 
         await expect(Promise.all([worker1, worker2])).resolves.toEqual([{ count: 42 }, { count: 42 }]);
-        expect(redisConfig.redisClient.eval).toHaveBeenCalledWith(
+        expect(redisClient.eval).toHaveBeenCalledWith(
             SET_CACHE_IF_VERSION_MATCHES_LUA_SCRIPT,
             3,
             'cache:concurrent:key',
@@ -155,7 +146,7 @@ describe('Redis cache.helper', () => {
             '1',
             '3',
         );
-        expect(redisConfig.redisClient.eval).toHaveBeenCalledWith(
+        expect(redisClient.eval).toHaveBeenCalledWith(
             RELEASE_CACHE_LOCK_LUA_SCRIPT,
             1,
             'cache:lock:cache:concurrent:key',
@@ -164,22 +155,22 @@ describe('Redis cache.helper', () => {
     });
 
     test('increments distributed Redis versions on key and pattern invalidations for atomic stale-write guard', async () => {
-        (redisConfig.isRedisReady as jest.Mock).mockReturnValue(true);
-        (redisConfig.redisClient.eval as jest.Mock).mockResolvedValue(1);
-        (redisConfig.redisClient.del as jest.Mock).mockResolvedValue(1);
-        (redisConfig.redisClient.incr as jest.Mock).mockResolvedValue(2);
-        (redisConfig.redisClient.scan as jest.Mock).mockResolvedValueOnce(['0', []]);
+        (isRedisReady as jest.Mock).mockReturnValue(true);
+        (redisClient.eval as jest.Mock).mockResolvedValue(1);
+        (redisClient.del as jest.Mock).mockResolvedValue(1);
+        (redisClient.incr as jest.Mock).mockResolvedValue(2);
+        (redisClient.scan as jest.Mock).mockResolvedValueOnce(['0', []]);
 
         await deleteCacheKeys('cache:race:key');
-        expect(redisConfig.redisClient.eval).toHaveBeenCalledWith(
+        expect(redisClient.eval).toHaveBeenCalledWith(
             INCREMENT_CACHE_VERSION_LUA_SCRIPT,
             1,
             'cache:version:key:cache:race:key',
             '3600',
         );
-        expect(redisConfig.redisClient.del).toHaveBeenCalledWith('cache:race:key');
+        expect(redisClient.del).toHaveBeenCalledWith('cache:race:key');
 
         await deleteCacheByPattern('cache:catalog:*');
-        expect(redisConfig.redisClient.incr).toHaveBeenCalledWith(CACHE_GLOBAL_VERSION_KEY);
+        expect(redisClient.incr).toHaveBeenCalledWith(CACHE_GLOBAL_VERSION_KEY);
     });
 });

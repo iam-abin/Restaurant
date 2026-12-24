@@ -85,6 +85,20 @@ export const findClosedMenuItems = (
         .map((cartItem: ICartDocument) => (cartItem.itemId as IMenuDocument)?.name || 'Unknown Item');
 };
 
+export const assertCartItemsBelongToRestaurant = (cartItems: ICartDocument[], restaurantId: string): void => {
+    for (const cartItem of cartItems) {
+        const menuItem = cartItem.itemId as IMenuDocument | null;
+        if (!menuItem) {
+            throw new BadRequestError('Cart contains an unavailable item');
+        }
+        if (!menuItem.isGlobal && menuItem.restaurantId?.toString() !== restaurantId) {
+            throw new BadRequestError(
+                `Item "${menuItem.name || 'MenuItem'}" does not belong to the selected branch`,
+            );
+        }
+    }
+};
+
 export const resolveEffectiveUnitPrice = (menuItem: IMenuDocument): number => {
     const rawPrice =
         menuItem.salePrice !== undefined && menuItem.salePrice !== null ? menuItem.salePrice : menuItem.price;

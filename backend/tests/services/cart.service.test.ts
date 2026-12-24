@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { CartService } from '../../src/services/cart.service';
-import { ForbiddenError, NotFoundError } from '../../src/errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/errors';
 
 describe('CartService', () => {
     const createMocks = (cartEnabled: boolean = true) => {
         const cartRepository = {
             findCartItem: jest.fn(),
+            findOtherBranchCartItem: jest.fn().mockResolvedValue(null),
             createCartItem: jest.fn(),
             findCartItemsByRestaurant: jest.fn(),
             findCartItemById: jest.fn(),
@@ -29,12 +30,16 @@ describe('CartService', () => {
                 },
             }),
         };
+        const restaurantRepository = {
+            findRestaurantById: jest.fn().mockResolvedValue({ _id: 'rest-1', isBlocked: false }),
+        };
 
         const service = new CartService(
             cartRepository as never,
             menuRepository as never,
             branchMenuOverrideRepository as never,
             featureSettingsService as never,
+            restaurantRepository as never,
         );
 
         return {
@@ -43,6 +48,7 @@ describe('CartService', () => {
             menuRepository,
             branchMenuOverrideRepository,
             featureSettingsService,
+            restaurantRepository,
         };
     };
 
@@ -76,6 +82,17 @@ describe('CartService', () => {
 
         menuRepository.findMenuItemById.mockResolvedValueOnce({
             _id: 'menu-2',
+            restaurantId: { toString: () => 'rest-other' },
+            isClosed: false,
+            isGlobal: false,
+        });
+        await expect(
+            service.createCartItem('user-1', { itemId: 'menu-2', restaurantId: 'rest-1' }),
+        ).rejects.toThrow(/does not belong to this branch/i);
+
+        menuRepository.findMenuItemById.mockResolvedValueOnce({
+            _id: 'menu-2',
+            restaurantId: { toString: () => 'rest-1' },
             isClosed: false,
             isGlobal: false,
         });
@@ -84,6 +101,41 @@ describe('CartService', () => {
 
         const added = await service.createCartItem('user-1', { itemId: 'menu-2', restaurantId: 'rest-1' });
         expect(added).toMatchObject({ _id: 'cart-1' });
+    });
+
+    test('createCartItem blocks missing or blocked branches', async () => {
+        const { service, restaurantRepository } = createMocks();
+        restaurantRepository.findRestaurantById.mockResolvedValueOnce(null);
+        await expect(
+            service.createCartItem('user-1', { itemId: 'menu-1', restaurantId: 'rest-missing' }),
+        ).rejects.toThrow(NotFoundError);
+
+        restaurantRepository.findRestaurantById.mockResolvedValueOnce({
+            _id: 'rest-blocked',
+            isBlocked: true,
+        });
+        await expect(
+            service.createCartItem('user-1', { itemId: 'menu-1', restaurantId: 'rest-blocked' }),
+        ).rejects.toThrow(BadRequestError);
+    });
+
+    test('createCartItem rejects adding an item when cart has items from another branch', async () => {
+        const { service, cartRepository, menuRepository } = createMocks();
+        menuRepository.findMenuItemById.mockResolvedValueOnce({
+            _id: 'menu-1',
+            isGlobal: false,
+            restaurantId: 'rest-2',
+            isClosed: false,
+        });
+        cartRepository.findOtherBranchCartItem.mockResolvedValueOnce({
+            _id: 'cart-existing',
+            restaurantId: 'rest-1',
+        });
+
+        await expect(
+            service.createCartItem('user-1', { itemId: 'menu-1', restaurantId: 'rest-2' }),
+        ).rejects.toThrow(/clear your cart/i);
+        expect(cartRepository.createCartItem).not.toHaveBeenCalled();
     });
 
     test('getCartItemsByRestaurant calculates MRP and payable summaries cleanly', async () => {

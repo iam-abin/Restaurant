@@ -48,4 +48,6 @@ const cartSchema = new Schema<ICartDocument>(
     },
 );
 
+cartSchema.index({ userId: 1, restaurantId: 1, itemId: 1 }, { unique: true });
+
 export const CartModel = mongoose.model<ICartDocument>('Cart', cartSchema);

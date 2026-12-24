@@ -1,6 +1,6 @@
 import 'reflect-metadata';
-import * as utils from '../../src/utils';
-import * as orderEmailQueue from '../../src/queues/orderEmail.queue';
+import { sendEmail } from '../../src/utils';
+import { enqueueOrderReceiptEmail, IOrderReceiptEmailJobData } from '../../src/queues/orderEmail.queue';
 import { processOrderReceiptEmailJob } from '../../src/workers/orderEmail.worker';
 import { getOrderReceiptEmailTemplate } from '../../src/templates/orderReceiptEmail';
 import { ORDER_EMAIL_QUEUE_NAME, ORDER_RECEIPT_EMAIL_JOB } from '../../src/constants';
@@ -27,7 +27,7 @@ describe('BullMQ order receipt email queue, template & worker', () => {
 
     test('enqueueOrderReceiptEmail sets deterministic jobId and fails open if queue.add rejects', async () => {
         const mockQueue = { add: jest.fn().mockResolvedValue({ id: 'order-receipt-ord-1001' }) };
-        const payload: orderEmailQueue.IOrderReceiptEmailJobData = {
+        const payload: IOrderReceiptEmailJobData = {
             orderId: '507f1f77bcf86cd799439011',
             customerName: 'Abin Varghese',
             recipientEmail: 'abin@example.com',
@@ -40,14 +40,14 @@ describe('BullMQ order receipt email queue, template & worker', () => {
             items: [{ name: 'Paneer Tikka', quantity: 2, unitPrice: 225 }],
         };
 
-        const ok = await orderEmailQueue.enqueueOrderReceiptEmail(payload, mockQueue);
+        const ok = await enqueueOrderReceiptEmail(payload, mockQueue);
         expect(ok).toBe(true);
         expect(mockQueue.add).toHaveBeenCalledWith(ORDER_RECEIPT_EMAIL_JOB, payload, {
             jobId: 'order-receipt-507f1f77bcf86cd799439011',
         });
 
         const failingQueue = { add: jest.fn().mockRejectedValue(new Error('Redis unavailable')) };
-        const failedOk = await orderEmailQueue.enqueueOrderReceiptEmail(payload, failingQueue);
+        const failedOk = await enqueueOrderReceiptEmail(payload, failingQueue);
         expect(failedOk).toBe(false);
     });
 
@@ -74,9 +74,9 @@ describe('BullMQ order receipt email queue, template & worker', () => {
     });
 
     test('processOrderReceiptEmailJob sends formatted receipt email and throws if recipientEmail is missing', async () => {
-        (utils.sendEmail as jest.Mock).mockResolvedValueOnce({ messageId: 'msg-order-1' });
+        (sendEmail as jest.Mock).mockResolvedValueOnce({ messageId: 'msg-order-1' });
 
-        const jobData: orderEmailQueue.IOrderReceiptEmailJobData = {
+        const jobData: IOrderReceiptEmailJobData = {
             orderId: '675f1f77bcf86cd799439099',
             customerName: 'Abin Varghese',
             recipientEmail: 'abin@example.com',
@@ -94,7 +94,7 @@ describe('BullMQ order receipt email queue, template & worker', () => {
         });
 
         const expectedTemplate = getOrderReceiptEmailTemplate(jobData);
-        expect(utils.sendEmail).toHaveBeenCalledWith('abin@example.com', expectedTemplate);
+        expect(sendEmail).toHaveBeenCalledWith('abin@example.com', expectedTemplate);
 
         await expect(
             processOrderReceiptEmailJob({
