@@ -427,36 +427,8 @@ const Auth: React.FC = () => {
                         )}
                     </main>
 
-                    {/* Compact Portal Switcher Footer */}
-                    <footer className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Link
-                                to="/auth"
-                                className={`font-medium transition-colors ${
-                                    isCustomerPage ? 'text-slate-900 font-semibold' : 'hover:text-slate-900'
-                                }`}
-                            >
-                                Customer
-                            </Link>
-                            <span className="text-slate-300">&middot;</span>
-                            <Link
-                                to="/auth/branch"
-                                className={`font-medium transition-colors ${
-                                    isBranchPage ? 'text-slate-900 font-semibold' : 'hover:text-slate-900'
-                                }`}
-                            >
-                                Branch Portal
-                            </Link>
-                            <span className="text-slate-300">&middot;</span>
-                            <Link
-                                to="/auth/super-admin"
-                                className={`font-medium transition-colors ${
-                                    isSuperAdminPage ? 'text-slate-900 font-semibold' : 'hover:text-slate-900'
-                                }`}
-                            >
-                                Super Admin
-                            </Link>
-                        </div>
+                    {/* Copyright Footer */}
+                    <footer className="pt-3 border-t border-slate-200 flex items-center justify-end text-xs text-slate-500">
                         <span className="text-[11px]">&copy; {new Date().getFullYear()} Restro</span>
                     </footer>
                 </div>
