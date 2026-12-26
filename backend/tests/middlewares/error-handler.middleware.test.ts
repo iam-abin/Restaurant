@@ -11,7 +11,7 @@ jest.mock('../../src/utils', () => {
     };
 });
 
-import { errorHandler } from '../../src/middlewares/error.handler';
+import { errorHandler } from '../../src/middlewares/error-handler.middleware';
 
 describe('errorHandler middleware', () => {
     const createMockRes = (): Response => {

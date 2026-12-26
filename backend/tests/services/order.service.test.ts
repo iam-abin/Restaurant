@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import Stripe from 'stripe';
 import { executeTransaction } from '../../src/utils';
-import * as orderEmailQueue from '../../src/queues/orderEmail.queue';
+import * as orderEmailQueue from '../../src/queues/order-email.queue';
 import { stripeInstance } from '../../src/config/stripe';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
 import { OrderService } from '../../src/services/order.service';

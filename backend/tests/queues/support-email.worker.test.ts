@@ -4,12 +4,12 @@ import {
     enqueueSupportEmail,
     ISupportAcknowledgementEmailJobData,
     ISupportReplyEmailJobData,
-} from '../../src/queues/supportEmail.queue';
-import { processSupportEmailJob } from '../../src/workers/supportEmail.worker';
+} from '../../src/queues/support-email.queue';
+import { processSupportEmailJob } from '../../src/workers/support-email.worker';
 import {
     getSupportAcknowledgementEmailTemplate,
     getSupportReplyEmailTemplate,
-} from '../../src/templates/supportEmail';
+} from '../../src/templates/support-email';
 import { SUPPORT_ACKNOWLEDGEMENT_EMAIL_JOB, SUPPORT_REPLY_EMAIL_JOB } from '../../src/constants';
 
 jest.mock('../../src/utils', () => {

@@ -22,7 +22,6 @@ export const checkoutOrderApi = async (
         'post',
         orderApiUrls.checkoutOrderUrl,
         orderData,
-        false,
         idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     );
 };
@@ -74,7 +73,6 @@ export const createCashOrderApi = async (
         'post',
         orderApiUrls.createCashOrderUrl(restaurantId),
         payload,
-        false,
         idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     );
 };

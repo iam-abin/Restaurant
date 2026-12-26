@@ -211,16 +211,12 @@ export class GlobalProductService {
     public createGlobalProduct = async (
         actorId: string,
         dto: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-        file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
-        const providedUrl = (dto as { imageUrl?: string }).imageUrl?.trim() || dto.image?.trim();
-        if (!file && !providedUrl) throw new BadRequestError('Product image file is required');
+        const imageUrl = (dto as { imageUrl?: string }).imageUrl?.trim() || dto.image?.trim();
+        if (!imageUrl) throw new BadRequestError('Product S3 image URL is required');
         const resolvedCategories = await this.resolveProductCategories(dto.categoryId, dto.subCategoryId);
         const cuisineLabel = dto.cuisine?.trim() || resolvedCategories.categoryName || 'general';
-        const [cuisineDoc, imageUrl] = await Promise.all([
-            this.resolveCuisine(cuisineLabel),
-            file ? this.s3Helper.uploadMulterFile(file, 'menus') : Promise.resolve(providedUrl as string),
-        ]);
+        const cuisineDoc = await this.resolveCuisine(cuisineLabel);
 
         const created = await this.menuRepository.createMenuItem({
             name: dto.name,
@@ -243,11 +239,7 @@ export class GlobalProductService {
         return populated;
     };
 
-    public updateGlobalProduct = async (
-        menuItemId: string,
-        dto: Partial<IMenu>,
-        file?: Express.Multer.File,
-    ): Promise<IMenuDocument> => {
+    public updateGlobalProduct = async (menuItemId: string, dto: Partial<IMenu>): Promise<IMenuDocument> => {
         const existing = await this.menuRepository.findMenuItemById(menuItemId);
         if (!existing || !existing.isGlobal) {
             throw new NotFoundError('Global product not found');
@@ -276,8 +268,6 @@ export class GlobalProductService {
         let imageUrl: string | undefined;
         if (dto.clearImage) {
             imageUrl = '';
-        } else if (file) {
-            imageUrl = await this.s3Helper.uploadMulterFile(file, 'menus');
         } else {
             const candidate = dto.imageUrl?.trim() || dto.image?.trim();
             if (candidate) imageUrl = candidate;

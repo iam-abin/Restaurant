@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { sendEmail } from '../../src/utils';
-import { enqueueOrderReceiptEmail, IOrderReceiptEmailJobData } from '../../src/queues/orderEmail.queue';
-import { processOrderReceiptEmailJob } from '../../src/workers/orderEmail.worker';
-import { getOrderReceiptEmailTemplate } from '../../src/templates/orderReceiptEmail';
+import { enqueueOrderReceiptEmail, IOrderReceiptEmailJobData } from '../../src/queues/order-email.queue';
+import { processOrderReceiptEmailJob } from '../../src/workers/order-email.worker';
+import { getOrderReceiptEmailTemplate } from '../../src/templates/order-receipt-email';
 import { ORDER_EMAIL_QUEUE_NAME, ORDER_RECEIPT_EMAIL_JOB } from '../../src/constants';
 
 jest.mock('../../src/utils', () => {

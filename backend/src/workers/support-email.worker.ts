@@ -6,7 +6,7 @@ import { SupportEmailJobData } from '../queues';
 import {
     getSupportAcknowledgementEmailTemplate,
     getSupportReplyEmailTemplate,
-} from '../templates/supportEmail';
+} from '../templates/support-email';
 import { NodeEnvironment } from '../types';
 import { checkNodeEnvironment, sendEmail, winstonLogError, winstonLogInfo } from '../utils';
 

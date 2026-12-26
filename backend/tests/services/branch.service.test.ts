@@ -43,7 +43,6 @@ describe('BranchService', () => {
             revokeAllUserSessions: jest.fn().mockResolvedValue(2),
         };
         const s3Helper = {
-            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/branch.jpg'),
             deleteIfReplaced: jest.fn().mockResolvedValue(undefined),
         };
 
@@ -187,10 +186,14 @@ describe('BranchService', () => {
         });
 
         await expect(
-            service.updateBranch('branch-other', { name: 'Hijacked' }, undefined, {
-                userId: 'ba-1',
-                role: UserRole.BRANCH_ADMIN,
-            }),
+            service.updateBranch(
+                'branch-other',
+                { name: 'Hijacked' },
+                {
+                    userId: 'ba-1',
+                    role: UserRole.BRANCH_ADMIN,
+                },
+            ),
         ).rejects.toThrow(ForbiddenError);
 
         await expect(

@@ -1,6 +1,6 @@
-import * as orderEmailWorker from '../../src/workers/orderEmail.worker';
-import * as signupEmailWorker from '../../src/workers/signupEmail.worker';
-import * as supportEmailWorker from '../../src/workers/supportEmail.worker';
+import * as orderEmailWorker from '../../src/workers/order-email.worker';
+import * as signupEmailWorker from '../../src/workers/signup-email.worker';
+import * as supportEmailWorker from '../../src/workers/support-email.worker';
 import { closeEmailWorkers, startEmailWorkers } from '../../src/workers';
 
 describe('Email workers lifecycle helpers', () => {

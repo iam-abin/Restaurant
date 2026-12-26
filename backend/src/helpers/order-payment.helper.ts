@@ -12,7 +12,7 @@ import {
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { stripeInstance } from '../config/stripe';
 import { appConfig } from '../config/app-config';
-import { IOrderReceiptLineItem } from '../templates/orderReceiptEmail';
+import { IOrderReceiptLineItem } from '../templates/order-receipt-email';
 import {
     IOrderedItem,
     IOrderSnapshotItem,

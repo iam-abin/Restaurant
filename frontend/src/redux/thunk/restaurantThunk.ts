@@ -2,6 +2,7 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import {
     getMyRestaurantApi,
     getRestaurantsApi,
+    IRestaurantUpdatePayload,
     searchRestaurantApi,
     updateRestaurantApi,
 } from '../../api/apiMethods/restaurant';
@@ -21,18 +22,19 @@ export const fetchMyRestaurant = createAsyncThunk<IRestaurantResponse, void, { r
     },
 );
 
-export const updateMyRestaurant = createAsyncThunk<IRestaurantResponse, FormData, { rejectValue: string }>(
-    'restaurant/updateMyRestaurant',
-    async (updateData, { rejectWithValue }) => {
-        try {
-            const updatedData = await updateRestaurantApi(updateData);
-            hotToastMessage(updatedData.message, 'success');
-            return updatedData.data as IRestaurantResponse;
-        } catch (error: unknown) {
-            return rejectWithValue((error as Error).message);
-        }
-    },
-);
+export const updateMyRestaurant = createAsyncThunk<
+    IRestaurantResponse,
+    IRestaurantUpdatePayload,
+    { rejectValue: string }
+>('restaurant/updateMyRestaurant', async (updateData, { rejectWithValue }) => {
+    try {
+        const updatedData = await updateRestaurantApi(updateData);
+        hotToastMessage(updatedData.message, 'success');
+        return updatedData.data as IRestaurantResponse;
+    } catch (error: unknown) {
+        return rejectWithValue((error as Error).message);
+    }
+});
 
 export const fetchRestaurants = createAsyncThunk<
     IRestaurant[],

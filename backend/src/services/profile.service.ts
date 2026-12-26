@@ -1,5 +1,5 @@
 import { autoInjectable } from 'tsyringe';
-import { NotFoundError } from '../errors';
+import { BadRequestError, NotFoundError } from '../errors';
 import { AddressRepository, ProfileRepository, UserRepository } from '../database/repositories';
 import { IAddressDocument, IProfileDocument } from '../database/models';
 import {
@@ -112,9 +112,12 @@ export class ProfileService {
                 nextImageUrl = providedImageUrl.trim();
             } else if (image?.trim()) {
                 const trimmed = image.trim();
-                nextImageUrl = trimmed.startsWith('data:image/')
-                    ? await this.s3Helper.uploadBase64Image(trimmed, 'profiles')
-                    : trimmed;
+                if (trimmed.startsWith('data:image/')) {
+                    throw new BadRequestError(
+                        'Direct base64 uploads are not allowed. Upload image to S3 first.',
+                    );
+                }
+                nextImageUrl = trimmed;
             }
 
             await this.userRepository.updateUser(userId, { name, phone }, session);

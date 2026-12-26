@@ -93,22 +93,19 @@ const BranchFormModal: React.FC<IBranchFormModalProps> = ({ open, editingBranch,
                 uploadedImageUrl = s3Result.fileUrl;
             }
 
-            const payload = new FormData();
-            payload.append('name', data.name);
-            payload.append('address', data.address);
-            payload.append('city', data.city);
-            payload.append('country', data.country);
-            if (data.deliveryTime !== undefined) {
-                payload.append('deliveryTime', String(data.deliveryTime));
-            }
-            if (data.phone) {
-                payload.append('phone', data.phone);
-            }
-            if (uploadedImageUrl) {
-                payload.append('imageUrl', uploadedImageUrl);
-            } else if (editingBranch && removeExistingImage) {
-                payload.append('clearImage', 'true');
-            }
+            const payload = {
+                name: data.name,
+                address: data.address,
+                city: data.city,
+                country: data.country,
+                ...(data.deliveryTime !== undefined ? { deliveryTime: data.deliveryTime } : {}),
+                ...(data.phone ? { phone: data.phone } : {}),
+                ...(uploadedImageUrl
+                    ? { imageUrl: uploadedImageUrl }
+                    : editingBranch && removeExistingImage
+                      ? { clearImage: true }
+                      : {}),
+            };
 
             const res = editingBranch
                 ? await updateBranchApi(editingBranch._id, payload)

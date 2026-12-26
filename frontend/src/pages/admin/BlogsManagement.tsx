@@ -95,10 +95,8 @@ const BlogsManagement: React.FC = () => {
 
     const handleTogglePublish = async (blog: IBlogPost): Promise<void> => {
         const nextStatus = blog.status === 'published' ? 'draft' : 'published';
-        const formData = new FormData();
-        formData.append('status', nextStatus);
         try {
-            const res = await updateBlogApi(blog._id, formData);
+            const res = await updateBlogApi(blog._id, { status: nextStatus });
             hotToastMessage(res.message || `Blog marked as ${nextStatus}`, 'success');
             await fetchBlogs();
         } catch (error: unknown) {

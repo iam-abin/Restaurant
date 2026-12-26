@@ -186,19 +186,20 @@ const RestaurantProfile: React.FC = () => {
                 uploadedImageUrl = s3Result.fileUrl;
             }
 
-            const formData = new FormData();
-            formData.append('name', validated.name);
-            formData.append('city', validated.city);
-            formData.append('country', validated.country);
-            formData.append('deliveryTime', validated.deliveryTime.toString());
-            formData.append('phone', validated.phone);
-            if (uploadedImageUrl) {
-                formData.append('imageUrl', uploadedImageUrl);
-            } else if (removeExistingImage) {
-                formData.append('clearImage', 'true');
-            }
+            const payload = {
+                name: validated.name,
+                city: validated.city,
+                country: validated.country,
+                deliveryTime: validated.deliveryTime,
+                phone: validated.phone,
+                ...(uploadedImageUrl
+                    ? { imageUrl: uploadedImageUrl }
+                    : removeExistingImage
+                      ? { clearImage: true }
+                      : {}),
+            };
 
-            const response: IResponse = await updateRestaurantApi(formData);
+            const response: IResponse = await updateRestaurantApi(payload);
             hotToastMessage(response.message, 'success');
             setSelectedFile(null);
             setRemoveExistingImage(false);

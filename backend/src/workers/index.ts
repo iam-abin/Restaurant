@@ -1,10 +1,10 @@
-import { closeOrderEmailWorker, startOrderEmailWorker } from './orderEmail.worker';
-import { closeSignupEmailWorker, startSignupEmailWorker } from './signupEmail.worker';
-import { closeSupportEmailWorker, startSupportEmailWorker } from './supportEmail.worker';
+import { closeOrderEmailWorker, startOrderEmailWorker } from './order-email.worker';
+import { closeSignupEmailWorker, startSignupEmailWorker } from './signup-email.worker';
+import { closeSupportEmailWorker, startSupportEmailWorker } from './support-email.worker';
 
-export * from './orderEmail.worker';
-export * from './signupEmail.worker';
-export * from './supportEmail.worker';
+export * from './order-email.worker';
+export * from './signup-email.worker';
+export * from './support-email.worker';
 
 /**
  * Starts all BullMQ background email workers in the current process.

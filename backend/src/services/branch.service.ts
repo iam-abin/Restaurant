@@ -102,14 +102,8 @@ export class BranchService {
         };
     };
 
-    public createBranch = async (
-        dto: IBranchCreateInput,
-        actorId: string,
-        file?: Express.Multer.File,
-    ): Promise<IBranchListItem> => {
-        const imageUrl = file
-            ? await this.s3Helper.uploadMulterFile(file, 'restaurants')
-            : dto.imageUrl?.trim() || dto.image?.trim();
+    public createBranch = async (dto: IBranchCreateInput, actorId: string): Promise<IBranchListItem> => {
+        const imageUrl = dto.imageUrl?.trim() || dto.image?.trim();
 
         const createdId = await executeTransaction(async (session) => {
             const addressDoc = await this.addressRepository.createAddress(
@@ -150,7 +144,6 @@ export class BranchService {
     public updateBranch = async (
         restaurantId: string,
         dto: IBranchUpdateInput,
-        file?: Express.Multer.File,
         actor?: { userId: string; role: UserRole },
     ): Promise<IBranchListItem> => {
         if (actor) {
@@ -162,8 +155,6 @@ export class BranchService {
         let imageUrl: string | undefined;
         if (dto.clearImage) {
             imageUrl = '';
-        } else if (file) {
-            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
         } else {
             const candidate = dto.imageUrl?.trim() || dto.image?.trim();
             if (candidate) imageUrl = candidate;

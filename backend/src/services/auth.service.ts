@@ -48,7 +48,7 @@ import {
     ISignupData,
     IUser,
 } from '../types';
-import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import { getEmailVerificationTemplate } from '../templates/signup-verification-email';
 import { executeCompanyImpersonation, executeStopImpersonation } from '../helpers/impersonation.helper';
 import { enqueueSignupSuccessEmail } from '../queues';
 import { SessionService } from './session.service';

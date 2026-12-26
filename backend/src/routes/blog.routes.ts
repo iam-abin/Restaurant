@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { PERMISSIONS } from '../constants';
 import { BlogController } from '../controllers';
-import { auth, checkCurrentUser, multerUpload, rateLimiter, validateRequest } from '../middlewares';
+import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
 import { UserRole } from '../types';
 import {
     blogSlugParamsSchema,
@@ -55,7 +55,6 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.BLOG_CREATE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    multerUpload.single('image'),
     validateRequest({ body: createBlogSchema }),
     blogController.createBlog,
 );
@@ -65,7 +64,6 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.BLOG_UPDATE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    multerUpload.single('image'),
     validateRequest({ params: mongoIdParamsSchema('blogId'), body: updateBlogSchema }),
     blogController.updateBlog,
 );

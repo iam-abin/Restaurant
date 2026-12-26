@@ -42,7 +42,6 @@ describe('MenuService', () => {
             upsertOverride: jest.fn().mockResolvedValue({}),
         };
         const s3Helper = {
-            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/dish.jpg'),
             deleteIfReplaced: jest.fn().mockResolvedValue(undefined),
         };
 
@@ -93,9 +92,7 @@ describe('MenuService', () => {
         restaurantRepository.findRestaurantForCompanyUser.mockResolvedValue({ _id: 'rest-1' });
         menuRepository.findMenuItemById.mockResolvedValue({ _id: 'm1', isGlobal: true });
 
-        await expect(
-            service.updateMenuItem('u1', 'm1', { name: 'Edited' }, undefined as never),
-        ).rejects.toThrow(ForbiddenError);
+        await expect(service.updateMenuItem('u1', 'm1', { name: 'Edited' })).rejects.toThrow(ForbiddenError);
     });
 
     test('updateCloseMenuItemStatus rejects toggling globally disabled items and toggles branch overrides', async () => {

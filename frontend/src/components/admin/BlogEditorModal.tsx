@@ -139,22 +139,21 @@ const BlogEditorModal: React.FC<IBlogEditorModalProps> = ({ open, editingBlog, o
                 nextCoverUrl = s3Result.fileUrl;
             }
 
-            const payload = new FormData();
-            payload.append('title', title.trim());
-            payload.append('excerpt', excerpt.trim());
-            payload.append('content', content);
-            payload.append('template', template);
-            payload.append('category', category.trim() || 'Stories');
-            payload.append('tags', JSON.stringify(tags));
-            payload.append('status', finalStatus);
-            if (highlightText.trim()) {
-                payload.append('highlightText', highlightText.trim());
-            }
-            if (nextCoverUrl) {
-                payload.append('coverImageUrl', nextCoverUrl);
-            } else if (editingBlog?.coverImageUrl) {
-                payload.append('clearCoverImage', 'true');
-            }
+            const payload = {
+                title: title.trim(),
+                excerpt: excerpt.trim(),
+                content,
+                template,
+                category: category.trim() || 'Stories',
+                tags,
+                status: finalStatus,
+                ...(highlightText.trim() ? { highlightText: highlightText.trim() } : {}),
+                ...(nextCoverUrl
+                    ? { coverImageUrl: nextCoverUrl }
+                    : editingBlog?.coverImageUrl
+                      ? { clearCoverImage: true }
+                      : {}),
+            };
 
             const res = editingBlog
                 ? await updateBlogApi(editingBlog._id, payload)

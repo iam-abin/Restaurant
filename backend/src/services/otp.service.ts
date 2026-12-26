@@ -10,8 +10,8 @@ import {
 } from '../database/repositories';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 import { invalidateAuthUserCache } from '../helpers/cache.helper';
-import { getForgotPasswordEmailTemplate } from '../templates/forgotPasswordEmail';
-import { getEmailVerificationTemplate } from '../templates/signupVerificationEmail';
+import { getForgotPasswordEmailTemplate } from '../templates/forgot-password-email';
+import { getEmailVerificationTemplate } from '../templates/signup-verification-email';
 import {
     IEmailTemplate,
     IForgotPasswordData,

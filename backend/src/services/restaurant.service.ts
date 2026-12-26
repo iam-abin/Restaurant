@@ -138,7 +138,6 @@ export class RestaurantService {
     public updateRestaurant = async (
         ownerId: string,
         restaurantData: IRestaurantUpdate,
-        file?: Express.Multer.File,
     ): Promise<IRestaurantDocument | null> => {
         const { name, phone, city, country, deliveryTime } = restaurantData;
 
@@ -148,8 +147,6 @@ export class RestaurantService {
         let imageUrl: string | undefined;
         if (restaurantData.clearImage) {
             imageUrl = '';
-        } else if (file) {
-            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
         } else {
             const candidate = restaurantData.imageUrl?.trim() || restaurantData.image?.trim();
             if (candidate) imageUrl = candidate;

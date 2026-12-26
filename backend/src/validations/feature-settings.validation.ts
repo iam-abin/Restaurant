@@ -40,24 +40,12 @@ const parseJsonIfString = (val: unknown): unknown => {
     return val;
 };
 
-const bannerSlotSchema = z.discriminatedUnion('kind', [
-    z
-        .object({
-            kind: z.literal('existing'),
-            url: z.string().trim().url('Invalid existing banner image URL'),
-        })
-        .strict(),
-    z
-        .object({
-            kind: z.literal('new'),
-            fileIndex: z
-                .number()
-                .int()
-                .min(0)
-                .max(MAX_LANDING_BANNER_IMAGES - 1),
-        })
-        .strict(),
-]);
+const bannerSlotSchema = z
+    .object({
+        kind: z.literal('existing'),
+        url: z.string().trim().url('Invalid banner image URL'),
+    })
+    .strict();
 
 export const updateLandingShowcaseSchema = z
     .object({

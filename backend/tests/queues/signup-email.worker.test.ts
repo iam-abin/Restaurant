@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { sendEmail, verifyGoogleCredentialToken } from '../../src/utils';
-import * as signupEmailQueue from '../../src/queues/signupEmail.queue';
-import { processSignupSuccessEmailJob } from '../../src/workers/signupEmail.worker';
-import { getSignupSuccessEmailTemplate } from '../../src/templates/signupSuccessEmail';
+import * as signupEmailQueue from '../../src/queues/signup-email.queue';
+import { processSignupSuccessEmailJob } from '../../src/workers/signup-email.worker';
+import { getSignupSuccessEmailTemplate } from '../../src/templates/signup-success-email';
 import { UserService } from '../../src/services/auth.service';
 import { REDIS_APP_PREFIX, REDIS_QUEUE_PREFIX, SIGNUP_SUCCESS_EMAIL_JOB } from '../../src/constants';
 import { UserRole } from '../../src/types';

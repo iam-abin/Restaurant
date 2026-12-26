@@ -47,7 +47,6 @@ export class LandingShowcaseService {
             bannerSlots: LandingBannerSlotInput[];
             spotlightProductIds: string[];
         },
-        files: Express.Multer.File[],
         actor: ISettingsActor,
     ): Promise<ILandingShowcaseResponse> => {
         if (actor.role !== UserRole.SUPER_ADMIN) {
@@ -78,39 +77,12 @@ export class LandingShowcaseService {
             }
         }
 
-        const uploadedUrlByIndex = new Map<number, string>();
-        const newFileIndices = Array.from(
-            new Set(
-                input.bannerSlots
-                    .filter((slot): slot is { kind: 'new'; fileIndex: number } => slot.kind === 'new')
-                    .map((slot) => slot.fileIndex),
-            ),
-        );
-
-        await Promise.all(
-            newFileIndices.map(async (fileIndex) => {
-                const file = files[fileIndex];
-                if (!file) {
-                    throw new BadRequestError(`Missing uploaded image file for banner slot ${fileIndex + 1}`);
-                }
-                const uploadedUrl = await this.s3Helper.uploadMulterFile(file, 'banners');
-                if (!uploadedUrl) {
-                    throw new BadRequestError('Failed to upload banner image to storage');
-                }
-                uploadedUrlByIndex.set(fileIndex, uploadedUrl);
-            }),
-        );
-
         const previousSettings = await this.platformSettingsRepository.getSettings();
         const previousBanners = normalizeBannerImageUrls(
             previousSettings?.landingShowcase?.bannerImages ?? [],
         );
 
-        const resolvedBannerImages = normalizeBannerImageUrls(
-            input.bannerSlots.map((slot) => {
-                return slot.kind === 'existing' ? slot.url : (uploadedUrlByIndex.get(slot.fileIndex) ?? '');
-            }),
-        );
+        const resolvedBannerImages = normalizeBannerImageUrls(input.bannerSlots.map((slot) => slot.url));
 
         await this.platformSettingsRepository.upsertLandingShowcase(
             resolvedBannerImages,

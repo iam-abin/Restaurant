@@ -90,15 +90,28 @@ export const toggleAdminCategoryStatusApi = async (
     return makeApiCall<ICategorySummaryItem>('patch', menuApiUrls.adminCategoryToggleUrl(categoryId));
 };
 
-export const createAdminProductApi = async (data: FormData): Promise<IResponse<IMenu>> => {
-    return makeApiCall<IMenu>('post', menuApiUrls.adminProductsUrl(), data, true);
+export interface IAdminProductPayload {
+    name?: string;
+    description?: string;
+    cuisine?: string;
+    categoryId?: string;
+    subCategoryId?: string;
+    price?: number;
+    salePrice?: number;
+    featured?: boolean;
+    imageUrl?: string;
+    clearImage?: boolean;
+}
+
+export const createAdminProductApi = async (data: IAdminProductPayload): Promise<IResponse<IMenu>> => {
+    return makeApiCall<IMenu>('post', menuApiUrls.adminProductsUrl(), data);
 };
 
 export const updateAdminProductApi = async (
     menuItemId: string,
-    data: FormData,
+    data: IAdminProductPayload,
 ): Promise<IResponse<IMenu>> => {
-    return makeApiCall<IMenu>('patch', menuApiUrls.adminProductByIdUrl(menuItemId), data, true);
+    return makeApiCall<IMenu>('patch', menuApiUrls.adminProductByIdUrl(menuItemId), data);
 };
 
 export const toggleAdminProductStatusApi = async (menuItemId: string): Promise<IResponse<IMenu>> => {

@@ -3,7 +3,7 @@ import 'express-async-errors';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { errorHandler } from '../../src/middlewares/error.handler';
+import { errorHandler } from '../../src/middlewares/error-handler.middleware';
 import { PERMISSIONS } from '../../src/constants';
 import { TokenType, UserRole } from '../../src/types';
 import { createJwtAccessToken } from '../../src/utils';
@@ -33,6 +33,15 @@ const mockUserRepo = {
 const mockCompanyUserRepo = {
     findById: jest.fn(),
 };
+
+const mockS3Helper = {
+    getObjectBuffer: jest.fn(),
+    buildPublicUrl: jest.fn((key: string) => `https://cdn.example.com/${key}`),
+};
+
+jest.mock('../../src/helpers/s3.helper', () => ({
+    S3Helper: jest.fn(() => mockS3Helper),
+}));
 
 jest.mock('../../src/config/redis', () => ({
     redisClient: { status: 'wait', on: jest.fn() },
@@ -179,19 +188,25 @@ describe('Chatbot & Knowledge Base Routes (Supertest)', () => {
         expect(seedRes.status).toBe(200);
         expect(seedRes.body.data.createdCount).toBe(5);
 
+        mockS3Helper.getObjectBuffer.mockResolvedValueOnce(Buffer.from('Dish,Price\nVeg Biryani,180'));
         const parseCsvRes = await request(app)
             .post('/api/v1/chatbot/admin/knowledge-base/parse-file')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${saToken}`])
-            .attach('file', Buffer.from('Dish,Price\nVeg Biryani,180'), 'menu_prices.csv');
+            .send({
+                fileKey: 'documents/csv/menu_prices.csv',
+                fileName: 'menu_prices.csv',
+            });
         expect(parseCsvRes.status).toBe(200);
         expect(parseCsvRes.body.data.fileType).toBe('csv');
+        expect(parseCsvRes.body.data.fileKey).toBe('documents/csv/menu_prices.csv');
+        expect(parseCsvRes.body.data.fileUrl).toBe('https://cdn.example.com/documents/csv/menu_prices.csv');
         expect(parseCsvRes.body.data.content).toContain('Dish: Veg Biryani | Price: 180');
 
-        const badFileRes = await request(app)
+        const missingKeyRes = await request(app)
             .post('/api/v1/chatbot/admin/knowledge-base/parse-file')
             .set('Cookie', [`${TokenType.JwtAccessToken}=${saToken}`])
-            .attach('file', Buffer.from('not-an-allowed-file'), 'script.exe');
-        expect(badFileRes.status).toBe(400);
+            .send({ fileName: 'script.exe' });
+        expect(missingKeyRes.status).toBe(400);
 
         mockChatbotService.updateGeminiModel.mockResolvedValueOnce({
             geminiModel: 'gemini-3.5-flash-lite',

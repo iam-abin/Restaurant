@@ -31,11 +31,9 @@ export class RestaurantController {
 
     public editRestaurant = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
-        const file: Express.Multer.File = req.file!;
         const restaurants: IRestaurantDocument | null = await this.restaurantService.updateRestaurant(
             userId,
             req.body as IRestaurantUpdate,
-            file,
         );
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Restaurant updated successfully', restaurants),
@@ -126,11 +124,7 @@ export class RestaurantController {
 
     public createBranch = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
-        const branch = await this.branchService.createBranch(
-            req.body as IBranchCreateInput,
-            userId,
-            req.file,
-        );
+        const branch = await this.branchService.createBranch(req.body as IBranchCreateInput, userId);
         res.status(HTTP_STATUS_CODE.CREATED).json(
             createSuccessResponse('Branch created successfully', branch),
         );
@@ -139,12 +133,10 @@ export class RestaurantController {
     public updateBranch = async (req: Request, res: Response): Promise<void> => {
         const { restaurantId } = req.params as RestaurantId;
         const actor = req.currentUser as IJwtPayload;
-        const branch = await this.branchService.updateBranch(
-            restaurantId,
-            req.body as IBranchUpdateInput,
-            req.file,
-            { userId: actor.userId, role: actor.role },
-        );
+        const branch = await this.branchService.updateBranch(restaurantId, req.body as IBranchUpdateInput, {
+            userId: actor.userId,
+            role: actor.role,
+        });
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Branch updated successfully', branch));
     };
 

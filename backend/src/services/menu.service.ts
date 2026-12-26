@@ -41,14 +41,12 @@ export class MenuService {
     public createMenuItem = async (
         userId: string,
         menuData: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-        file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
         const createdMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
             const { cuisine } = menuData;
-            const providedUrl =
-                (menuData as { imageUrl?: string }).imageUrl?.trim() || menuData.image?.trim();
-            if (!file && !providedUrl) throw new BadRequestError('Must have image file to create menu');
+            const imageUrl = (menuData as { imageUrl?: string }).imageUrl?.trim() || menuData.image?.trim();
+            if (!imageUrl) throw new BadRequestError('Menu S3 image URL is required');
             const restaurantAddress =
                 restaurant.addressId && typeof restaurant.addressId === 'object'
                     ? (restaurant.addressId as IAddressDocument)
@@ -66,9 +64,6 @@ export class MenuService {
                 session,
             );
 
-            const imageUrl: string = file
-                ? await this.s3Helper.uploadMulterFile(file, 'menus')
-                : (providedUrl as string);
             const menu: IMenuDocument | null = await this.menuRepository.createMenuItem(
                 {
                     ...menuData,
@@ -134,7 +129,6 @@ export class MenuService {
         userId: string,
         menuItemId: string,
         updateData: Partial<IMenu>,
-        file?: Express.Multer.File,
     ): Promise<IMenuDocument | null> => {
         const updatedMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
@@ -169,8 +163,6 @@ export class MenuService {
             let imageUrl: string | undefined;
             if (updateData.clearImage) {
                 imageUrl = '';
-            } else if (file) {
-                imageUrl = await this.s3Helper.uploadMulterFile(file, 'menus');
             } else {
                 const candidate = updateData.imageUrl?.trim() || updateData.image?.trim();
                 if (candidate) imageUrl = candidate;
