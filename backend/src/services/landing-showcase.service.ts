@@ -2,6 +2,8 @@ import { autoInjectable } from 'tsyringe';
 import { MenuModel } from '../database/models';
 import { PlatformSettingsRepository } from '../database/repositories';
 import { BadRequestError, ForbiddenError } from '../errors';
+import { CACHE_LANDING_SHOWCASE_KEY, LANDING_CACHE_TTL_SECONDS } from '../constants';
+import { deleteCacheKeys, getOrSetCachedJson } from '../helpers/cache.helper';
 import {
     hydrateSpotlightProductsByIds,
     normalizeBannerImageUrls,
@@ -25,17 +27,19 @@ export class LandingShowcaseService {
     ) {}
 
     public getLandingShowcase = async (): Promise<ILandingShowcaseResponse> => {
-        const doc = await this.platformSettingsRepository.getSettings();
-        const stored = doc?.landingShowcase;
-        const bannerImages = normalizeBannerImageUrls(stored?.bannerImages ?? []);
-        const rawIds = (stored?.spotlightProductIds ?? []).map((id) => id.toString());
-        const spotlightProducts = await hydrateSpotlightProductsByIds(rawIds);
+        return getOrSetCachedJson(CACHE_LANDING_SHOWCASE_KEY, LANDING_CACHE_TTL_SECONDS, async () => {
+            const doc = await this.platformSettingsRepository.getSettings();
+            const stored = doc?.landingShowcase;
+            const bannerImages = normalizeBannerImageUrls(stored?.bannerImages ?? []);
+            const rawIds = (stored?.spotlightProductIds ?? []).map((id) => id.toString());
+            const spotlightProducts = await hydrateSpotlightProductsByIds(rawIds);
 
-        return {
-            bannerImages,
-            spotlightProductIds: spotlightProducts.map((product) => product._id),
-            spotlightProducts,
-        };
+            return {
+                bannerImages,
+                spotlightProductIds: spotlightProducts.map((product) => product._id),
+                spotlightProducts,
+            };
+        });
     };
 
     public updateLandingShowcase = async (
@@ -43,7 +47,6 @@ export class LandingShowcaseService {
             bannerSlots: LandingBannerSlotInput[];
             spotlightProductIds: string[];
         },
-        files: Express.Multer.File[],
         actor: ISettingsActor,
     ): Promise<ILandingShowcaseResponse> => {
         if (actor.role !== UserRole.SUPER_ADMIN) {
@@ -74,39 +77,12 @@ export class LandingShowcaseService {
             }
         }
 
-        const uploadedUrlByIndex = new Map<number, string>();
-        const newFileIndices = Array.from(
-            new Set(
-                input.bannerSlots
-                    .filter((slot): slot is { kind: 'new'; fileIndex: number } => slot.kind === 'new')
-                    .map((slot) => slot.fileIndex),
-            ),
-        );
-
-        await Promise.all(
-            newFileIndices.map(async (fileIndex) => {
-                const file = files[fileIndex];
-                if (!file) {
-                    throw new BadRequestError(`Missing uploaded image file for banner slot ${fileIndex + 1}`);
-                }
-                const uploadedUrl = await this.s3Helper.uploadMulterFile(file, 'banners');
-                if (!uploadedUrl) {
-                    throw new BadRequestError('Failed to upload banner image to storage');
-                }
-                uploadedUrlByIndex.set(fileIndex, uploadedUrl);
-            }),
-        );
-
         const previousSettings = await this.platformSettingsRepository.getSettings();
         const previousBanners = normalizeBannerImageUrls(
             previousSettings?.landingShowcase?.bannerImages ?? [],
         );
 
-        const resolvedBannerImages = normalizeBannerImageUrls(
-            input.bannerSlots.map((slot) => {
-                return slot.kind === 'existing' ? slot.url : (uploadedUrlByIndex.get(slot.fileIndex) ?? '');
-            }),
-        );
+        const resolvedBannerImages = normalizeBannerImageUrls(input.bannerSlots.map((slot) => slot.url));
 
         await this.platformSettingsRepository.upsertLandingShowcase(
             resolvedBannerImages,
@@ -122,6 +98,7 @@ export class LandingShowcaseService {
         );
 
         const spotlightProducts = await hydrateSpotlightProductsByIds(uniqueSpotlightIds);
+        await deleteCacheKeys(CACHE_LANDING_SHOWCASE_KEY);
 
         return {
             bannerImages: resolvedBannerImages,

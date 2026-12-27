@@ -65,13 +65,13 @@ export const getPlatformLandingShowcaseApi = async (): Promise<IResponse<ILandin
     return makeApiCall<ILandingShowcaseResponse>('get', featureSettingsApiUrls.platformLandingShowcaseUrl);
 };
 
-export const updatePlatformLandingShowcaseApi = async (
-    formData: FormData,
-): Promise<IResponse<ILandingShowcaseResponse>> => {
+export const updatePlatformLandingShowcaseApi = async (payload: {
+    bannerSlots: Array<{ kind: 'existing'; url: string }>;
+    spotlightProductIds: string[];
+}): Promise<IResponse<ILandingShowcaseResponse>> => {
     return makeApiCall<ILandingShowcaseResponse>(
         'put',
         featureSettingsApiUrls.platformLandingShowcaseUrl,
-        formData,
-        true,
+        payload,
     );
 };

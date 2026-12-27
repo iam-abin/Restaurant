@@ -11,14 +11,10 @@ export class BlogController {
 
     public createBlog = async (req: Request, res: Response): Promise<void> => {
         const actor = req.currentUser as IJwtPayload;
-        const created = await this.blogService.createBlog(
-            req.body as IBlogCreateInput,
-            {
-                userId: actor.userId,
-                userName: actor.userName || actor.userEmail || 'Super Admin',
-            },
-            req.file,
-        );
+        const created = await this.blogService.createBlog(req.body as IBlogCreateInput, {
+            userId: actor.userId,
+            userName: actor.userName || actor.userEmail || 'Super Admin',
+        });
         res.status(HTTP_STATUS_CODE.CREATED).json(
             createSuccessResponse('Blog post created successfully', created),
         );
@@ -26,7 +22,7 @@ export class BlogController {
 
     public updateBlog = async (req: Request, res: Response): Promise<void> => {
         const { blogId } = req.params as { blogId: string };
-        const updated = await this.blogService.updateBlog(blogId, req.body as IBlogUpdateInput, req.file);
+        const updated = await this.blogService.updateBlog(blogId, req.body as IBlogUpdateInput);
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Blog post updated successfully', updated),
         );

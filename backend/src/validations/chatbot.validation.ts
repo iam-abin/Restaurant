@@ -108,7 +108,7 @@ export const updateKnowledgeDocumentSchema = z
 
 export const parseKnowledgeFileBodySchema = z
     .object({
-        fileKey: optionalTrimmedString('File key', MAX_S3_KEY_LENGTH),
+        fileKey: trimmedString('File key', 1, MAX_S3_KEY_LENGTH),
         fileName: optionalTrimmedString('File name', MAX_FILE_NAME_LENGTH),
     })
     .strict();

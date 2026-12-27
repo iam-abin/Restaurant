@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { CategoryService } from '../../src/services/category.service';
 import { BadRequestError, NotFoundError } from '../../src/errors';
 
@@ -65,5 +66,34 @@ describe('CategoryService', () => {
         const toggled = await service.toggleCategoryStatus('cat-1');
         expect(categoryRepository.updateCategory).toHaveBeenCalledWith('cat-1', { isActive: false });
         expect(toggled.isActive).toBe(false);
+    });
+
+    test('caches getCategoryTree in Redis and invalidates on category mutations', async () => {
+        const cachedTree = [{ _id: 'cat-1', name: 'Pizza', slug: 'pizza', subcategories: [] }];
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedTree);
+        const invalidateSpy = jest.spyOn(cacheHelper, 'invalidateCategoryCache').mockResolvedValue(undefined);
+
+        const { service, categoryRepository } = createMocks();
+        await expect(service.getCategoryTree()).resolves.toEqual(cachedTree);
+        expect(categoryRepository.findActiveTree).not.toHaveBeenCalled();
+
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
+        categoryRepository.findActiveTree.mockResolvedValueOnce([]);
+        await service.getCategoryTree();
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:categories:tree', 1800, expect.any(Function));
+
+        categoryRepository.findBySlugAndParent.mockResolvedValueOnce(null);
+        categoryRepository.createCategory.mockResolvedValueOnce({
+            _id: 'cat-2',
+            name: 'Sides',
+            slug: 'sides',
+        });
+        await service.createCategory({ name: 'Sides' });
+        expect(invalidateSpy).toHaveBeenCalledTimes(1);
+
+        getOrSetSpy.mockRestore();
+        invalidateSpy.mockRestore();
     });
 });

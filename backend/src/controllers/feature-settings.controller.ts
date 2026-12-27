@@ -103,12 +103,11 @@ export class FeatureSettingsController {
 
     public updatePlatformLandingShowcase = async (req: Request, res: Response): Promise<void> => {
         const actor = req.currentUser as IJwtPayload;
-        const files = (req.files as Express.Multer.File[]) || [];
         const body = req.body as {
             bannerSlots: LandingBannerSlotInput[];
             spotlightProductIds: string[];
         };
-        const result = await this.landingShowcaseService!.updateLandingShowcase(body, files, {
+        const result = await this.landingShowcaseService!.updateLandingShowcase(body, {
             userId: actor.userId,
             role: actor.role,
         });

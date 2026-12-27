@@ -9,12 +9,10 @@ const makeApiCall = async <T>(
     method: HttpMethod,
     url: string,
     data?: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
-    isFileUpload: boolean = false,
     customHeaders?: Record<string, string>,
 ): Promise<IResponse<T>> => {
     try {
         const headers: Record<string, string> = {
-            ...(isFileUpload ? { 'Content-Type': 'multipart/form-data' } : {}),
             ...(customHeaders ?? {}),
         };
         const config = Object.keys(headers).length > 0 ? { headers } : {};

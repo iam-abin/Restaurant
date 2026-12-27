@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
+import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import {
     branchHolidayParamsSchema,
     createBranchSchema,
@@ -55,7 +55,6 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({ body: createBranchSchema }),
     restaurantController.createBranch,
 );
@@ -65,7 +64,6 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    multerUpload.single('image'),
     validateRequest({
         params: mongoIdParamsSchema('restaurantId'),
         body: updateBranchSchema,
@@ -230,7 +228,6 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.BRANCH_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({ body: restaurantUpdateSchema }),
     restaurantController.editRestaurant,
 );

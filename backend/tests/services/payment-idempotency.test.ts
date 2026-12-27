@@ -133,6 +133,7 @@ describe('Payment Idempotency (Checkout Lock, Concurrent Orders & Webhook Event 
                 quantity: 1,
                 itemId: {
                     _id: 'menu-1',
+                    restaurantId: { toString: () => 'rest-1' },
                     name: 'Pasta',
                     price: 300,
                     isGlobal: false,
@@ -210,7 +211,14 @@ describe('Payment Idempotency (Checkout Lock, Concurrent Orders & Webhook Event 
             {
                 _id: 'cart-1',
                 quantity: 1,
-                itemId: { _id: 'menu-1', name: 'Dosa', price: 120, isGlobal: false, isClosed: false },
+                itemId: {
+                    _id: 'menu-1',
+                    restaurantId: { toString: () => 'rest-1' },
+                    name: 'Dosa',
+                    price: 120,
+                    isGlobal: false,
+                    isClosed: false,
+                },
             },
         ]);
         orderRepository.createOrder.mockResolvedValue({ _id: 'ord-fail-save', totalAmount: 120 });

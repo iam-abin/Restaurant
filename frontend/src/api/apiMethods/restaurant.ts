@@ -24,8 +24,18 @@ export const getRestaurantsApi = async (page: number, limit?: number): Promise<I
     return await makeApiCall('get', restaurantApiUrls.getRestaurantsUrl(page, limit));
 };
 
-export const updateRestaurantApi = async (data: FormData): Promise<IResponse> => {
-    return await makeApiCall('patch', restaurantApiUrls.updateRestaurantUrl, data, true);
+export interface IRestaurantUpdatePayload {
+    name: string;
+    city: string;
+    country: string;
+    deliveryTime: number;
+    phone: string;
+    imageUrl?: string;
+    clearImage?: boolean;
+}
+
+export const updateRestaurantApi = async (data: IRestaurantUpdatePayload): Promise<IResponse> => {
+    return await makeApiCall('patch', restaurantApiUrls.updateRestaurantUrl, data);
 };
 
 export interface ISearchRestaurantApi {
@@ -72,15 +82,26 @@ export const getBranchesApi = async (options?: {
     return makeApiCall<IBranchesPaginatedResponse>('get', restaurantApiUrls.branchesUrl(options));
 };
 
-export const createBranchApi = async (data: FormData): Promise<IResponse<IBranchListItem>> => {
-    return makeApiCall<IBranchListItem>('post', restaurantApiUrls.branchesUrl(), data, true);
+export interface IBranchSavePayload {
+    name?: string;
+    address?: string;
+    city?: string;
+    country?: string;
+    deliveryTime?: number;
+    phone?: string;
+    imageUrl?: string;
+    clearImage?: boolean;
+}
+
+export const createBranchApi = async (data: IBranchSavePayload): Promise<IResponse<IBranchListItem>> => {
+    return makeApiCall<IBranchListItem>('post', restaurantApiUrls.branchesUrl(), data);
 };
 
 export const updateBranchApi = async (
     restaurantId: string,
-    data: FormData,
+    data: IBranchSavePayload,
 ): Promise<IResponse<IBranchListItem>> => {
-    return makeApiCall<IBranchListItem>('patch', restaurantApiUrls.branchByIdUrl(restaurantId), data, true);
+    return makeApiCall<IBranchListItem>('patch', restaurantApiUrls.branchByIdUrl(restaurantId), data);
 };
 
 export const toggleBranchBlockApi = async (restaurantId: string): Promise<IResponse<IBranchListItem>> => {

@@ -204,34 +204,6 @@ export class S3Helper {
         };
     };
 
-    public uploadBuffer = async (params: {
-        buffer: Buffer;
-        fileName: string;
-        contentType: string;
-        category: S3UploadCategory;
-    }): Promise<{ fileUrl: string; key: string; folder: string }> => {
-        const { bucket } = this.getConfig();
-        this.validateFileSize(params.category, params.buffer.length);
-        const folder = this.resolveFolder(params.category, params.fileName, params.contentType);
-        const key = this.buildObjectKey(folder, params.fileName);
-
-        await this.getClient().send(
-            new PutObjectCommand({
-                Bucket: bucket,
-                Key: key,
-                Body: params.buffer,
-                ContentType: params.contentType.trim(),
-                ContentLength: params.buffer.length,
-            }),
-        );
-
-        return {
-            fileUrl: this.buildPublicUrl(key),
-            key,
-            folder,
-        };
-    };
-
     public getObjectBuffer = async (
         urlOrKey: string,
         maxBytes: number = MAX_S3_DOCUMENT_SIZE_BYTES,
@@ -292,34 +264,5 @@ export class S3Helper {
     public deleteIfReplaced = async (oldUrl?: string | null, nextUrl?: string | null): Promise<void> => {
         if (!oldUrl || oldUrl === nextUrl) return;
         await this.deleteByUrlOrKey(oldUrl);
-    };
-
-    public uploadMulterFile = async (
-        file: Express.Multer.File,
-        category: S3UploadCategory,
-    ): Promise<string> => {
-        const uploaded = await this.uploadBuffer({
-            buffer: file.buffer,
-            fileName: file.originalname || 'upload.jpg',
-            contentType: file.mimetype || 'image/jpeg',
-            category,
-        });
-        return uploaded.fileUrl;
-    };
-
-    public uploadBase64Image = async (dataUrl: string, category: S3UploadCategory): Promise<string> => {
-        const match = /^data:image\/([a-zA-Z0-9]+);base64,([^\s,]+)$/.exec(dataUrl.trim());
-        if (!match) {
-            throw new BadRequestError('Invalid Base64 image string');
-        }
-        const subtype = match[1].toLowerCase();
-        const ext = subtype === 'jpeg' ? 'jpg' : subtype;
-        const uploaded = await this.uploadBuffer({
-            buffer: Buffer.from(match[2], 'base64'),
-            fileName: `upload.${ext}`,
-            contentType: `image/${subtype === 'jpg' ? 'jpeg' : subtype}`,
-            category,
-        });
-        return uploaded.fileUrl;
     };
 }

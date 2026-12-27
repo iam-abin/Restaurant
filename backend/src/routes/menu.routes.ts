@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { container } from 'tsyringe';
-import { checkCurrentUser, auth, multerUpload, validateRequest, rateLimiter } from '../middlewares';
+import { checkCurrentUser, auth, validateRequest, rateLimiter } from '../middlewares';
 import {
     addGlobalProductSchema,
     addMenuSchema,
@@ -43,7 +43,6 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({ body: addGlobalProductSchema }),
     menuController.createAdminProduct,
 );
@@ -92,7 +91,6 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({
         params: mongoIdParamsSchema('menuItemId'),
         body: updateGlobalProductSchema,
@@ -135,7 +133,6 @@ router.post(
     checkCurrentUser,
     auth(PERMISSIONS.MENU_CREATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({ body: addMenuSchema }),
     menuController.addMenuItem,
 );
@@ -164,7 +161,6 @@ router.patch(
     checkCurrentUser,
     auth(PERMISSIONS.MENU_UPDATE),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    multerUpload.single('image'),
     validateRequest({
         params: mongoIdParamsSchema('menuItemId'),
         body: updateMenuSchema,

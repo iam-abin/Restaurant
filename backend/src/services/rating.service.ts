@@ -3,6 +3,7 @@ import { IRating } from '../types';
 import { RatingRepository, RestaurantRepository } from '../database/repositories';
 import { IRatingDocument, IRestaurantDocument } from '../database/models';
 import { BadRequestError, NotFoundError } from '../errors';
+import { invalidateRestaurantCache } from '../helpers/cache.helper';
 import { FeatureSettingsService } from './feature-settings.service';
 
 @autoInjectable()
@@ -32,12 +33,14 @@ export class RatingService {
 
         if (rating === 0) {
             await this.RatingRepository.deleteRating(userId, restaurantId);
+            await invalidateRestaurantCache(restaurantId);
             return null;
         } else {
             const ratingResponse: IRatingDocument | null = await this.RatingRepository.updateRating({
                 userId,
                 ...ratingData,
             });
+            await invalidateRestaurantCache(restaurantId);
             return ratingResponse;
         }
     };

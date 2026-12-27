@@ -1,3 +1,3 @@
-export * from './orderEmail.queue';
-export * from './signupEmail.queue';
-export * from './supportEmail.queue';
+export * from './order-email.queue';
+export * from './signup-email.queue';
+export * from './support-email.queue';

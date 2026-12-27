@@ -2,13 +2,7 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { PERMISSIONS } from '../constants';
 import { ChatbotController } from '../controllers';
-import {
-    auth,
-    checkCurrentUser,
-    rateLimiter,
-    uploadKnowledgeFileMiddleware,
-    validateRequest,
-} from '../middlewares';
+import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
 import { UserRole } from '../types';
 import {
     askChatbotSchema,
@@ -51,20 +45,13 @@ router.get(
     chatbotController.listDocuments,
 );
 
-// Extract text from uploaded PDF, TXT, MD, DOC, DOCX, or CSV files for KB creation
-// Supports either JSON `{ fileKey, fileName }` (after direct frontend S3 upload) or multipart fallback.
+// Extract text from an uploaded PDF, TXT, MD, DOC, DOCX, or CSV file stored in S3 for KB creation
 router.post(
     '/admin/knowledge-base/parse-file',
     checkCurrentUser,
     auth(PERMISSIONS.KNOWLEDGE_BASE_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }),
-    (req, res, next) => {
-        if (req.is('multipart/form-data')) {
-            uploadKnowledgeFileMiddleware(req, res, next);
-            return;
-        }
-        validateRequest({ body: parseKnowledgeFileBodySchema })(req, res, next);
-    },
+    validateRequest({ body: parseKnowledgeFileBodySchema }),
     chatbotController.parseDocumentFile,
 );
 

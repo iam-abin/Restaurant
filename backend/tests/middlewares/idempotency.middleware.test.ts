@@ -2,7 +2,7 @@ import express, { Express } from 'express';
 import 'express-async-errors';
 import Redis from 'ioredis';
 import request from 'supertest';
-import { errorHandler } from '../../src/middlewares/error.handler';
+import { errorHandler } from '../../src/middlewares/error-handler.middleware';
 import { UserRole } from '../../src/types';
 import {
     IDEMPOTENCY_KEY_HEADER,

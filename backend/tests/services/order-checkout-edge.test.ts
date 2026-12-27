@@ -140,6 +140,7 @@ describe('OrderService (Holiday Guard, Session Reuse & Concurrency)', () => {
                 quantity: 1,
                 itemId: {
                     _id: 'menu-1',
+                    restaurantId: { toString: () => 'rest-1' },
                     name: 'Pizza',
                     price: 250,
                     isGlobal: false,

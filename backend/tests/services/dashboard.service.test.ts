@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { DashboardService } from '../../src/services/dashboard.service';
 
 describe('DashboardService (Admin Analytics)', () => {
@@ -111,5 +112,59 @@ describe('DashboardService (Admin Analytics)', () => {
         expect(adminTodayGraph.period).toBe('today');
         expect(adminTodayGraph.groupBy).toBe('hour');
         expect(adminTodayGraph.timeline).toHaveLength(24);
+    });
+
+    test('uses Redis cache for branch/admin dashboards and report queries', async () => {
+        const restaurantId = '507f1f77bcf86cd799439088';
+        const cachedBranch = {
+            orderStatusData: [],
+            totalRevenue: 4500,
+            menusCount: 10,
+            cuisinesCount: 4,
+            ordersCount: 9,
+            period: 'today' as const,
+            rangeLabel: 'Today',
+        };
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cachedBranch);
+
+        const restaurantRepository = {
+            findRestaurantForCompanyUser: jest
+                .fn()
+                .mockResolvedValue({ _id: { toString: () => restaurantId } }),
+            countRestaurants: jest.fn().mockResolvedValue(2),
+        };
+        const orderRepository = {
+            countOrderStatuses: jest.fn(),
+            findRestaurantTotalOrdersPrice: jest.fn(),
+            countRestaurantOrders: jest.fn(),
+            findAllOrdersPrice: jest.fn().mockResolvedValue(2000),
+        };
+        const userRepository = { countCustomers: jest.fn().mockResolvedValue(5) };
+
+        const service = new DashboardService(
+            restaurantRepository as never,
+            { countRestaurantCuisines: jest.fn() } as never,
+            { countProfiles: jest.fn() } as never,
+            orderRepository as never,
+            { countRestaurantMenuItems: jest.fn() } as never,
+            userRepository as never,
+        );
+
+        const branchRes = await service.getRestaurantDashboardData('actor-1', { period: 'today' });
+        expect(branchRes).toEqual(cachedBranch);
+        expect(orderRepository.countOrderStatuses).not.toHaveBeenCalled();
+
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
+        const cardRes = await service.getAdminDashboardCardData({ period: 'month' });
+        expect(cardRes).toMatchObject({ totalTurnover: 2000, period: 'month' });
+        expect(getOrSetSpy).toHaveBeenCalledWith(
+            expect.stringMatching(/^cache:dashboard:admin:cards:/),
+            120,
+            expect.any(Function),
+        );
+
+        getOrSetSpy.mockRestore();
     });
 });

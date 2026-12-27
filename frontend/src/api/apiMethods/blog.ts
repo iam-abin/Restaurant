@@ -1,6 +1,8 @@
 import makeApiCall from '../apiCall';
 import blogApiUrls from '../urls/blog';
 import {
+    BlogStatus,
+    BlogTemplate,
     IAdminBlogsPaginatedResponse,
     IBlogPost,
     IPublicBlogsPaginatedResponse,
@@ -34,12 +36,28 @@ export const getAdminBlogByIdApi = async (blogId: string): Promise<IResponse<IBl
     return makeApiCall<IBlogPost>('get', blogApiUrls.adminByIdUrl(blogId));
 };
 
-export const createBlogApi = async (data: FormData): Promise<IResponse<IBlogPost>> => {
-    return makeApiCall<IBlogPost>('post', blogApiUrls.adminCreateUrl, data, true);
+export interface IBlogSavePayload {
+    title?: string;
+    excerpt?: string;
+    content?: string;
+    template?: BlogTemplate;
+    category?: string;
+    tags?: string[];
+    coverImageUrl?: string;
+    clearCoverImage?: boolean;
+    highlightText?: string;
+    status?: BlogStatus;
+}
+
+export const createBlogApi = async (data: IBlogSavePayload): Promise<IResponse<IBlogPost>> => {
+    return makeApiCall<IBlogPost>('post', blogApiUrls.adminCreateUrl, data);
 };
 
-export const updateBlogApi = async (blogId: string, data: FormData): Promise<IResponse<IBlogPost>> => {
-    return makeApiCall<IBlogPost>('patch', blogApiUrls.adminByIdUrl(blogId), data, true);
+export const updateBlogApi = async (
+    blogId: string,
+    data: IBlogSavePayload,
+): Promise<IResponse<IBlogPost>> => {
+    return makeApiCall<IBlogPost>('patch', blogApiUrls.adminByIdUrl(blogId), data);
 };
 
 export const deleteBlogApi = async (blogId: string): Promise<IResponse<{ deleted: boolean }>> => {

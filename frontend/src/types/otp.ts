@@ -22,9 +22,19 @@ export interface IResetPassword {
 }
 
 export interface IResetPasswordRequest {
-    userId: string;
+    resetToken: string;
     password: string;
 }
+
+export interface IForgotPasswordResponse {
+    email: string;
+    otpOrTokenExpiresAt: Date;
+}
+
+export interface IVerifyResetTokenResponse {
+    email: string;
+}
+
 export interface IOtpResponse {
     user: IUser;
     otpOrTokenExpiresAt: Date;

@@ -1,6 +1,7 @@
 import { ClientSession, DeleteResult } from 'mongoose';
 import { singleton } from 'tsyringe';
 import { ICartDocument, CartModel } from '../models';
+import { BadRequestError } from '../../errors';
 import { ICart, IFindCartItemsByRestaurant } from '../../types';
 
 @singleton()
@@ -8,8 +9,16 @@ export class CartRepository {
     private readonly excludedFields: string[] = ['-createdAt', '-updatedAt', '-__v'];
 
     createCartItem = async (cartItemData: Omit<ICart, 'quantity'>): Promise<ICartDocument> => {
-        const cartItem: ICartDocument = await CartModel.create(cartItemData);
-        return cartItem;
+        try {
+            const cartItem: ICartDocument = await CartModel.create(cartItemData);
+            return cartItem;
+        } catch (error: unknown) {
+            const mongoErr = error as { code?: number };
+            if (mongoErr?.code === 11000) {
+                throw new BadRequestError('Item already exist in the cart');
+            }
+            throw error;
+        }
     };
 
     findCartItem = async (
@@ -19,6 +28,15 @@ export class CartRepository {
     ): Promise<ICartDocument | null> => {
         return await CartModel.findOne({ userId, restaurantId, itemId })
             .select(this.excludedFields)
+            .lean<ICartDocument | null>();
+    };
+
+    findOtherBranchCartItem = async (userId: string, restaurantId: string): Promise<ICartDocument | null> => {
+        return await CartModel.findOne({
+            userId,
+            restaurantId: { $ne: restaurantId },
+        })
+            .select(['_id', 'restaurantId'])
             .lean<ICartDocument | null>();
     };
 

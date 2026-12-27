@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { CuisineService } from '../../src/services/cuisine.service';
 
 describe('CuisineService', () => {
@@ -32,5 +33,23 @@ describe('CuisineService', () => {
         const res = await service.getCuisines();
         expect(cuisineRepository.findCuisines).toHaveBeenCalledWith();
         expect(res).toHaveLength(2);
+    });
+
+    test('uses Redis cache for getCuisines when available and populates on miss', async () => {
+        const cached = [{ _id: 'c-cached', name: 'Thai' }];
+        const getOrSetSpy = jest.spyOn(cacheHelper, 'getOrSetCachedJson').mockResolvedValueOnce(cached);
+
+        const { service, cuisineRepository } = createMocks();
+        await expect(service.getCuisines()).resolves.toEqual(cached);
+        expect(cuisineRepository.findCuisines).not.toHaveBeenCalled();
+
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
+        cuisineRepository.findCuisines.mockResolvedValueOnce([{ _id: 'c1', name: 'Indian' }]);
+        await service.getCuisines();
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:cuisines:all', 1800, expect.any(Function));
+
+        getOrSetSpy.mockRestore();
     });
 });

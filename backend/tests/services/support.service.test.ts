@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import * as queues from '../../src/queues';
+import { enqueueSupportEmail } from '../../src/queues';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../../src/constants';
 import { BadRequestError, NotFoundError } from '../../src/errors';
 import { SupportService } from '../../src/services/support.service';
@@ -58,7 +58,7 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(created.ticketNumber).toMatch(/^CNT-[0-9A-F]{6}$/);
         expect(created.name).toBe('Guest Client');
         expect(created.email).toBe('guest@example.com');
-        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+        expect(enqueueSupportEmail).toHaveBeenCalledWith({
             kind: 'acknowledgement',
             toEmail: 'guest@example.com',
             name: 'Guest Client',
@@ -81,7 +81,7 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         ).rejects.toThrow(BadRequestError);
 
         expect(supportRequestRepository.create).not.toHaveBeenCalled();
-        expect(queues.enqueueSupportEmail).not.toHaveBeenCalled();
+        expect(enqueueSupportEmail).not.toHaveBeenCalled();
     });
 
     test('raiseCustomerTicket creates TKT ticket using logged-in user email and enqueues confirmation email', async () => {
@@ -106,7 +106,7 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         expect(ticket.ticketNumber).toMatch(/^TKT-[0-9A-F]{6}$/);
         expect(ticket.userId).toBe('cust-1');
         expect(ticket.email).toBe('abin@example.com');
-        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+        expect(enqueueSupportEmail).toHaveBeenCalledWith({
             kind: 'acknowledgement',
             toEmail: 'abin@example.com',
             name: 'Abin',
@@ -182,7 +182,7 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
             adminNote: 'We sent you our catering brochure.',
         });
 
-        expect(queues.enqueueSupportEmail).toHaveBeenCalledWith({
+        expect(enqueueSupportEmail).toHaveBeenCalledWith({
             kind: 'reply',
             toEmail: 'guest@example.com',
             name: 'Guest Client',
@@ -217,6 +217,6 @@ describe('SupportService (Contact Us, Tickets & Emails)', () => {
         });
 
         expect(updatedTicket.adminNote).toBe('Refund issued to your payment method.');
-        expect(queues.enqueueSupportEmail).not.toHaveBeenCalled();
+        expect(enqueueSupportEmail).not.toHaveBeenCalled();
     });
 });

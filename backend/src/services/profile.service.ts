@@ -1,5 +1,5 @@
 import { autoInjectable } from 'tsyringe';
-import { NotFoundError } from '../errors';
+import { BadRequestError, NotFoundError } from '../errors';
 import { AddressRepository, ProfileRepository, UserRepository } from '../database/repositories';
 import { IAddressDocument, IProfileDocument } from '../database/models';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../types';
 import { CustomerStatusFilter } from '../database/repositories/customer-admin.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import { invalidateAuthUserCache } from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 
 @autoInjectable()
@@ -111,9 +112,12 @@ export class ProfileService {
                 nextImageUrl = providedImageUrl.trim();
             } else if (image?.trim()) {
                 const trimmed = image.trim();
-                nextImageUrl = trimmed.startsWith('data:image/')
-                    ? await this.s3Helper.uploadBase64Image(trimmed, 'profiles')
-                    : trimmed;
+                if (trimmed.startsWith('data:image/')) {
+                    throw new BadRequestError(
+                        'Direct base64 uploads are not allowed. Upload image to S3 first.',
+                    );
+                }
+                nextImageUrl = trimmed;
             }
 
             await this.userRepository.updateUser(userId, { name, phone }, session);
@@ -141,6 +145,7 @@ export class ProfileService {
             await this.s3Helper.deleteIfReplaced(previousImageUrl, updatedProfile.nextImageUrl);
         }
 
+        await invalidateAuthUserCache('customer', userId);
         return updatedProfile.profile;
     };
 
@@ -240,6 +245,7 @@ export class ProfileService {
             }
         });
 
+        await invalidateAuthUserCache('customer', userId);
         const updated = await this.profileRepository.findCustomerAdminById(userId);
         if (!updated) throw new NotFoundError('Customer not found');
         return updated;

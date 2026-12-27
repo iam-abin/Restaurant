@@ -220,7 +220,6 @@ const LandingShowcaseSettingsPanel: React.FC = () => {
     const handleSave = async (): Promise<void> => {
         setSaving(true);
         try {
-            const formData = new FormData();
             const bannerSlots: LandingBannerSlotInput[] = [];
 
             for (const slot of slots) {
@@ -232,10 +231,10 @@ const LandingShowcaseSettingsPanel: React.FC = () => {
                 }
             }
 
-            formData.append('bannerSlots', JSON.stringify(bannerSlots));
-            formData.append('spotlightProductIds', JSON.stringify(selectedDishIds));
-
-            const res = await updatePlatformLandingShowcaseApi(formData);
+            const res = await updatePlatformLandingShowcaseApi({
+                bannerSlots,
+                spotlightProductIds: selectedDishIds,
+            });
             const savedBanners = res.data?.bannerImages ?? [];
             const savedSpotlightIds = res.data?.spotlightProductIds ?? [];
 

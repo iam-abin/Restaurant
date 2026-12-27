@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 import { createBullMqConnection } from '../config/redis';
 import { REDIS_QUEUE_PREFIX, SIGNUP_EMAIL_QUEUE_NAME } from '../constants';
 import { ISignupSuccessEmailJobData } from '../queues';
-import { getSignupSuccessEmailTemplate } from '../templates/signupSuccessEmail';
+import { getSignupSuccessEmailTemplate } from '../templates/signup-success-email';
 import { NodeEnvironment } from '../types';
 import { checkNodeEnvironment, sendEmail, winstonLogError, winstonLogInfo } from '../utils';
 

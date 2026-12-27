@@ -1,8 +1,48 @@
 import { autoInjectable } from 'tsyringe';
 import { Types } from 'mongoose';
+import { CATALOG_CACHE_TTL_SECONDS } from '../constants';
+import { ICategoryTreeItem } from '../types';
 import { BranchMenuOverrideModel, MenuModel, RestaurantModel } from '../database/models';
 import { CategoryRepository, MenuRepository } from '../database/repositories';
+import { buildCatalogCacheKey, getOrSetCachedJson } from '../helpers/cache.helper';
 import { getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+
+interface IPublicCatalogBranchSummary {
+    _id: string;
+    name: string;
+    city: string;
+    country: string;
+    deliveryTime: number;
+    imageUrl: string;
+}
+
+interface IPublicCatalogShowcaseProduct {
+    _id: string;
+    name: string;
+    description: string;
+    price: number;
+    salePrice: number;
+    imageUrl: string;
+    cuisine: string;
+    categoryId: string | null;
+    categoryName: string | null;
+    subCategoryId: string | null;
+    subCategoryName: string | null;
+    featured: boolean;
+    availableBranchesCount: number;
+    availableBranches: IPublicCatalogBranchSummary[];
+}
+
+interface IPublicCatalogShowcaseResult {
+    products: IPublicCatalogShowcaseProduct[];
+    categories: ICategoryTreeItem[];
+    branches: IPublicCatalogBranchSummary[];
+    totalBranchesCount: number;
+    numberOfPages: number;
+    totalCount: number;
+    page: number;
+    limit: number;
+}
 
 @autoInjectable()
 export class CatalogShowcaseService {
@@ -18,7 +58,26 @@ export class CatalogShowcaseService {
         categoryId?: string;
         subCategoryId?: string;
         featuredOnly?: boolean;
-    }) => {
+    }): Promise<IPublicCatalogShowcaseResult> => {
+        const isCacheable = !options.search?.trim();
+        if (!isCacheable) {
+            return this.loadPublicCatalogShowcase(options);
+        }
+
+        const cacheKey = buildCatalogCacheKey(options);
+        return getOrSetCachedJson(cacheKey, CATALOG_CACHE_TTL_SECONDS, () =>
+            this.loadPublicCatalogShowcase(options),
+        );
+    };
+
+    private loadPublicCatalogShowcase = async (options: {
+        page: number;
+        limit: number;
+        search?: string;
+        categoryId?: string;
+        subCategoryId?: string;
+        featuredOnly?: boolean;
+    }): Promise<IPublicCatalogShowcaseResult> => {
         const skip = getPaginationSkipValue(options.page, options.limit);
         const filter: Record<string, unknown> = { isGlobal: true, isClosed: { $ne: true } };
         if (options.categoryId && Types.ObjectId.isValid(options.categoryId)) {

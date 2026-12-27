@@ -3,7 +3,7 @@ import 'express-async-errors';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { errorHandler } from '../../src/middlewares/error.handler';
+import { errorHandler } from '../../src/middlewares/error-handler.middleware';
 import { PERMISSIONS } from '../../src/constants';
 import { TokenType, UserRole } from '../../src/types';
 import { createJwtAccessToken } from '../../src/utils';

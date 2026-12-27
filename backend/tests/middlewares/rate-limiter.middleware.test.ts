@@ -4,7 +4,7 @@ import {
     emailOperationRateLimiter,
     rateLimiter,
     RedisRateLimitStore,
-} from '../../src/middlewares/rate-limiter';
+} from '../../src/middlewares/rate-limiter.middleware';
 import { REDIS_APP_PREFIX, REDIS_RATE_LIMIT_PREFIX } from '../../src/constants';
 import { redisClient } from '../../src/config/redis';
 

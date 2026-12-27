@@ -42,7 +42,6 @@ describe('MenuService', () => {
             upsertOverride: jest.fn().mockResolvedValue({}),
         };
         const s3Helper = {
-            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/dish.jpg'),
             deleteIfReplaced: jest.fn().mockResolvedValue(undefined),
         };
 
@@ -93,9 +92,7 @@ describe('MenuService', () => {
         restaurantRepository.findRestaurantForCompanyUser.mockResolvedValue({ _id: 'rest-1' });
         menuRepository.findMenuItemById.mockResolvedValue({ _id: 'm1', isGlobal: true });
 
-        await expect(
-            service.updateMenuItem('u1', 'm1', { name: 'Edited' }, undefined as never),
-        ).rejects.toThrow(ForbiddenError);
+        await expect(service.updateMenuItem('u1', 'm1', { name: 'Edited' })).rejects.toThrow(ForbiddenError);
     });
 
     test('updateCloseMenuItemStatus rejects toggling globally disabled items and toggles branch overrides', async () => {
@@ -119,5 +116,41 @@ describe('MenuService', () => {
             updatedBy: 'u1',
         });
         expect(toggled).toMatchObject({ branchDisabled: true, isClosed: true });
+    });
+
+    test('blocks cross-branch updateMenuItem and updateCloseMenuItemStatus for non-global items while allowing own branch', async () => {
+        const { service, menuRepository, restaurantRepository } = createMocks();
+        restaurantRepository.findRestaurantForCompanyUser.mockResolvedValue({
+            _id: { toString: () => 'rest-own' },
+        });
+        menuRepository.findMenuItemById.mockResolvedValue({
+            _id: 'menu-other',
+            restaurantId: { toString: () => 'rest-other' },
+            cuisineId: { toString: () => 'c1' },
+            isGlobal: false,
+            price: 150,
+            salePrice: 120,
+            isClosed: false,
+        });
+
+        await expect(
+            service.updateMenuItem('ba-1', 'menu-other', { name: 'Stolen Edit', cuisine: 'Italian' }),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(service.updateCloseMenuItemStatus('menu-other', 'ba-1')).rejects.toThrow(ForbiddenError);
+
+        // Same-branch non-global item succeeds
+        menuRepository.findMenuItemById.mockResolvedValueOnce({
+            _id: 'menu-own',
+            restaurantId: { toString: () => 'rest-own' },
+            isGlobal: false,
+            isClosed: false,
+        });
+        menuRepository.updateMenuItem.mockResolvedValueOnce({
+            _id: 'menu-own',
+            isClosed: true,
+        });
+        const ownToggled = await service.updateCloseMenuItemStatus('menu-own', 'ba-1');
+        expect(ownToggled).toMatchObject({ _id: 'menu-own', isClosed: true });
     });
 });

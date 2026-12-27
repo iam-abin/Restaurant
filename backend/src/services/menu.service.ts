@@ -17,6 +17,12 @@ import {
     IRestaurantDocument,
 } from '../database/models';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import {
+    invalidateCatalogCache,
+    invalidateCuisineCache,
+    invalidateLandingAndCatalogCache,
+    invalidateRestaurantCache,
+} from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors';
 
@@ -35,14 +41,12 @@ export class MenuService {
     public createMenuItem = async (
         userId: string,
         menuData: Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-        file?: Express.Multer.File,
     ): Promise<IMenuDocument> => {
-        return executeTransaction(async (session) => {
+        const createdMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
             const { cuisine } = menuData;
-            const providedUrl =
-                (menuData as { imageUrl?: string }).imageUrl?.trim() || menuData.image?.trim();
-            if (!file && !providedUrl) throw new BadRequestError('Must have image file to create menu');
+            const imageUrl = (menuData as { imageUrl?: string }).imageUrl?.trim() || menuData.image?.trim();
+            if (!imageUrl) throw new BadRequestError('Menu S3 image URL is required');
             const restaurantAddress =
                 restaurant.addressId && typeof restaurant.addressId === 'object'
                     ? (restaurant.addressId as IAddressDocument)
@@ -60,9 +64,6 @@ export class MenuService {
                 session,
             );
 
-            const imageUrl: string = file
-                ? await this.s3Helper.uploadMulterFile(file, 'menus')
-                : (providedUrl as string);
             const menu: IMenuDocument | null = await this.menuRepository.createMenuItem(
                 {
                     ...menuData,
@@ -75,6 +76,12 @@ export class MenuService {
             );
             return menu;
         });
+
+        await Promise.all([
+            invalidateCuisineCache(),
+            invalidateRestaurantCache(createdMenu.restaurantId?.toString()),
+        ]);
+        return createdMenu;
     };
 
     public getMenu = async (restaurantId: string, page: number, limit: number): Promise<Menu> => {
@@ -122,9 +129,8 @@ export class MenuService {
         userId: string,
         menuItemId: string,
         updateData: Partial<IMenu>,
-        file?: Express.Multer.File,
     ): Promise<IMenuDocument | null> => {
-        return executeTransaction(async (session) => {
+        const updatedMenu = await executeTransaction(async (session) => {
             const restaurant: IRestaurantDocument = await this.validateRestaurantOwnership(userId, session);
 
             const menu: IMenuDocument | null = await this.menuRepository.findMenuItemById(
@@ -134,6 +140,9 @@ export class MenuService {
             if (!menu) throw new NotFoundError('Menu not found');
             if (menu.isGlobal) {
                 throw new ForbiddenError('Global catalog products can only be edited by Super Admin');
+            }
+            if (menu.restaurantId?.toString() !== restaurant._id.toString()) {
+                throw new ForbiddenError('You can only edit menu items belonging to your assigned branch');
             }
 
             if (updateData.salePrice && updateData.salePrice > menu.price) {
@@ -154,8 +163,6 @@ export class MenuService {
             let imageUrl: string | undefined;
             if (updateData.clearImage) {
                 imageUrl = '';
-            } else if (file) {
-                imageUrl = await this.s3Helper.uploadMulterFile(file, 'menus');
             } else {
                 const candidate = updateData.imageUrl?.trim() || updateData.image?.trim();
                 if (candidate) imageUrl = candidate;
@@ -175,6 +182,13 @@ export class MenuService {
             }
             return updatedMenu;
         });
+
+        await Promise.all([
+            invalidateCuisineCache(),
+            invalidateLandingAndCatalogCache(),
+            invalidateRestaurantCache(updatedMenu?.restaurantId?.toString()),
+        ]);
+        return updatedMenu;
     };
 
     public updateCloseMenuItemStatus = async (
@@ -184,20 +198,20 @@ export class MenuService {
         const menuItem: IMenuDocument | null = await this.menuRepository.findMenuItemById(menuItemId);
         if (!menuItem) throw new NotFoundError('This menuItem does not exist');
 
-        if (menuItem.isGlobal) {
-            if (!actorUserId) {
-                throw new ForbiddenError('Branch context is required to toggle branch availability');
-            }
-            const branch = await this.restaurantRepository.findRestaurantForCompanyUser(actorUserId);
-            if (!branch) throw new NotFoundError('Branch not found for this user');
+        if (!actorUserId) {
+            throw new ForbiddenError('Branch context is required to toggle branch availability');
+        }
+        const branch = await this.restaurantRepository.findRestaurantForCompanyUser(actorUserId);
+        if (!branch) throw new NotFoundError('Branch not found for this user');
 
+        const branchId = branch._id.toString();
+        if (menuItem.isGlobal) {
             if (menuItem.isClosed) {
                 throw new BadRequestError(
                     'This product is disabled globally by Super Admin and cannot be enabled by a branch',
                 );
             }
 
-            const branchId = branch._id.toString();
             const existingOverride = await this.branchMenuOverrideRepository.findOneByRestaurantAndMenu(
                 branchId,
                 menuItemId,
@@ -209,6 +223,7 @@ export class MenuService {
                 isClosed: nextBranchClosed,
                 updatedBy: actorUserId,
             });
+            await invalidateCatalogCache();
 
             return {
                 ...(menuItem as unknown as Record<string, unknown>),
@@ -218,9 +233,17 @@ export class MenuService {
             } as unknown as MenuAvailabilityItem;
         }
 
+        if (menuItem.restaurantId?.toString() !== branchId) {
+            throw new ForbiddenError('You can only toggle menu items belonging to your assigned branch');
+        }
+
         const updated = await this.menuRepository.updateMenuItem(menuItemId, {
             isClosed: !menuItem.isClosed,
         });
+        await Promise.all([
+            invalidateCatalogCache(),
+            invalidateRestaurantCache(menuItem.restaurantId?.toString()),
+        ]);
         return updated as unknown as MenuAvailabilityItem | null;
     };
 

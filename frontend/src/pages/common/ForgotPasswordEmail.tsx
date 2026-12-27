@@ -8,7 +8,7 @@ import { emailSchema, validateWithSchema } from '../../schema';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
 import { ForgotPasswordEmailApi } from '../../api/apiMethods';
 import { IResponse } from '../../types/api';
-import { ISignupResponse } from '../../types';
+import { IForgotPasswordResponse } from '../../types';
 import CustomButton from '../../components/Button/CustomButton';
 import { useAppDispatch } from '../../redux/hooks';
 import { addOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
@@ -43,15 +43,15 @@ const ForgotPasswordEmail: React.FC = () => {
         try {
             setIsLoading(true);
             const response: IResponse = await ForgotPasswordEmailApi({ email: validation.data.email });
-            const { user, otpOrTokenExpiresAt } = response.data as ISignupResponse;
-            dispatch(addOtpTokenTimer(otpOrTokenExpiresAt));
-            if (user) {
-                hotToastMessage(response.message, 'success');
-                setEmail('');
-                navigate('/forgot-password/resetlink-sended', {
-                    state: { email: user.email },
-                });
+            const data = response.data as Partial<IForgotPasswordResponse> | undefined;
+            if (data?.otpOrTokenExpiresAt) {
+                dispatch(addOtpTokenTimer(data.otpOrTokenExpiresAt));
             }
+            hotToastMessage(response.message, 'success');
+            setEmail('');
+            navigate('/forgot-password/resetlink-sended', {
+                state: { email: data?.email || validation.data.email },
+            });
         } catch (error: unknown) {
             hotToastMessage((error as Error).message, 'error');
         } finally {

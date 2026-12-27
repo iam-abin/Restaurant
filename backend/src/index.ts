@@ -5,14 +5,6 @@ import { app } from './app';
 import { connectDb } from './config/db.connection';
 import { connectRedis, disconnectRedis } from './config/redis';
 import { closeOrderEmailQueue, closeSignupEmailQueue, closeSupportEmailQueue } from './queues';
-import {
-    closeOrderEmailWorker,
-    closeSignupEmailWorker,
-    closeSupportEmailWorker,
-    startOrderEmailWorker,
-    startSignupEmailWorker,
-    startSupportEmailWorker,
-} from './workers';
 import { EventLogRepository } from './database/repositories';
 import { RbacService } from './services';
 import { winstonLogError, winstonLogInfo } from './utils';
@@ -21,9 +13,6 @@ const PORT: number = appConfig.PORT;
 (async () => {
     await connectDb();
     await connectRedis();
-    startSignupEmailWorker();
-    startSupportEmailWorker();
-    startOrderEmailWorker();
     await container.resolve(RbacService).seedRolesAndPermissions();
     await container.resolve(EventLogRepository).ensureCollection();
     app.listen(PORT, (): void => {
@@ -42,9 +31,6 @@ const PORT: number = appConfig.PORT;
 /* eslint-disable no-console */
 const shutdown = async () => {
     console.log('🛑 Shutting down server...');
-    await closeSignupEmailWorker().catch(() => undefined);
-    await closeSupportEmailWorker().catch(() => undefined);
-    await closeOrderEmailWorker().catch(() => undefined);
     await closeSignupEmailQueue().catch(() => undefined);
     await closeSupportEmailQueue().catch(() => undefined);
     await closeOrderEmailQueue().catch(() => undefined);

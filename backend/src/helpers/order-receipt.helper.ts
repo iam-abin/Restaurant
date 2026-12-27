@@ -8,7 +8,7 @@ import {
 import { AddressRepository, RestaurantRepository, UserRepository } from '../database/repositories';
 import { APPLICATION_NAME } from '../constants';
 import { enqueueOrderReceiptEmail } from '../queues';
-import { IOrderReceiptLineItem, getOrderReceiptEmailTemplate } from '../templates/orderReceiptEmail';
+import { IOrderReceiptLineItem, getOrderReceiptEmailTemplate } from '../templates/order-receipt-email';
 import { IOrderSnapshotItem, NodeEnvironment, OrderType, PaymentMethodType } from '../types';
 import { checkNodeEnvironment, sendEmail, winstonLogError } from '../utils';
 import { extractDocId, resolveEffectiveUnitPrice } from './order-payment.helper';

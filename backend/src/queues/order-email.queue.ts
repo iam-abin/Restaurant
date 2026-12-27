@@ -2,7 +2,7 @@ import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { createBullMqConnection } from '../config/redis';
 import { ORDER_EMAIL_QUEUE_NAME, ORDER_RECEIPT_EMAIL_JOB, REDIS_QUEUE_PREFIX } from '../constants';
-import { IOrderReceiptTemplateData } from '../templates/orderReceiptEmail';
+import { IOrderReceiptTemplateData } from '../templates/order-receipt-email';
 import { NodeEnvironment } from '../types';
 import { checkNodeEnvironment, winstonLogError } from '../utils';
 

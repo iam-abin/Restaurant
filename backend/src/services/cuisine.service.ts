@@ -1,6 +1,8 @@
 import { autoInjectable } from 'tsyringe';
+import { CACHE_CUISINES_ALL_KEY, LOOKUP_CACHE_TTL_SECONDS } from '../constants';
 import { CuisineRepository } from '../database/repositories';
 import { ICuisineDocument } from '../database/models';
+import { getOrSetCachedJson } from '../helpers/cache.helper';
 
 @autoInjectable()
 export class CuisineService {
@@ -15,6 +17,8 @@ export class CuisineService {
     };
 
     public getCuisines = async (): Promise<ICuisineDocument[]> => {
-        return await this.cuisineRepository.findCuisines();
+        return getOrSetCachedJson(CACHE_CUISINES_ALL_KEY, LOOKUP_CACHE_TTL_SECONDS, () =>
+            this.cuisineRepository.findCuisines(),
+        );
     };
 }

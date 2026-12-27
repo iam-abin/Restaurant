@@ -1,5 +1,6 @@
 import { autoInjectable } from 'tsyringe';
 import {
+    IDayTiming,
     IRestaurantResult,
     IRestaurantsData,
     IRestaurantUpdate,
@@ -19,11 +20,26 @@ import {
     RestaurantRepository,
 } from '../database/repositories';
 import { IAddressDocument, IRestaurantDocument } from '../database/models';
-import { DEFAULT_WEEKLY_TIMING } from '../constants';
+import { DEFAULT_WEEKLY_TIMING, RESTAURANT_CACHE_TTL_SECONDS } from '../constants';
 import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
+import {
+    buildRestaurantDetailCacheKey,
+    buildRestaurantListCacheKey,
+    getOrSetCachedJson,
+    invalidateAuthUserCache,
+    invalidateRestaurantCache,
+} from '../helpers/cache.helper';
 import { S3Helper } from '../helpers/s3.helper';
 import { NotFoundError } from '../errors';
+
+interface ICachedRestaurantSharedData {
+    restaurant: IRestaurantDocument;
+    restaurantCuisines: IRestaurantResult['restaurantCuisines'];
+    restaurantRating: IRestaurantResult['restaurantRating'];
+    restaurantRatingsCount: number;
+    defaultWeeklyTiming: readonly IDayTiming[];
+}
 
 @autoInjectable()
 export class RestaurantService {
@@ -38,40 +54,48 @@ export class RestaurantService {
         private readonly s3Helper: S3Helper = new S3Helper(),
     ) {}
 
+    private loadRestaurantSharedData = async (restaurantId: string): Promise<ICachedRestaurantSharedData> => {
+        const cacheKey = buildRestaurantDetailCacheKey(restaurantId);
+        return getOrSetCachedJson(cacheKey, RESTAURANT_CACHE_TTL_SECONDS, async () => {
+            const restaurant: IRestaurantDocument | null =
+                await this.restaurantRepository.findRestaurantById(restaurantId);
+            if (!restaurant) throw new NotFoundError('Restaurant not found');
+
+            const [restaurantCuisines, restaurantRating, restaurantRatingsCount, defaultTimingDoc] =
+                await Promise.all([
+                    this.restaurantCuisineRepository.findRestaurantCuisines(restaurantId),
+                    this.ratingRepository.findRestaurantRating(restaurantId),
+                    this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
+                    this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
+                ]);
+
+            return {
+                restaurant,
+                restaurantCuisines,
+                restaurantRating,
+                restaurantRatingsCount,
+                defaultWeeklyTiming: defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
+            };
+        });
+    };
+
     public getARestaurant = async (
         restaurantId: string,
         userId: string,
     ): Promise<IRestaurantResult | null> => {
-        const restaurant: IRestaurantDocument | null =
-            await this.restaurantRepository.findRestaurantById(restaurantId);
-        if (!restaurant) throw new NotFoundError('Restaurant not found');
-
-        const [
-            restaurantCuisines,
-            restaurantRating,
-            restaurantRatingsCount,
-            myRating,
-            cartItemsCount,
-            defaultTimingDoc,
-        ] = await Promise.all([
-            this.restaurantCuisineRepository.findRestaurantCuisines(restaurantId),
-            this.ratingRepository.findRestaurantRating(restaurantId),
-            this.ratingRepository.countRestaurantRatings(restaurant._id.toString()),
-            this.ratingRepository.findUserRating(restaurant._id.toString(), userId),
+        const [shared, myRating, cartItemsCount] = await Promise.all([
+            this.loadRestaurantSharedData(restaurantId),
+            this.ratingRepository.findUserRating(restaurantId, userId),
             this.cartRepository.countCartItems(restaurantId, userId),
-            this.platformTimingRepository?.getDefaultTiming() ?? Promise.resolve(null),
         ]);
 
-        const timing = resolveBranchTimingInfo(
-            restaurant,
-            defaultTimingDoc?.weeklyTiming ?? DEFAULT_WEEKLY_TIMING,
-        );
+        const timing = resolveBranchTimingInfo(shared.restaurant, shared.defaultWeeklyTiming);
 
         return {
-            restaurant,
-            restaurantCuisines,
-            restaurantRating,
-            restaurantRatingsCount,
+            restaurant: shared.restaurant,
+            restaurantCuisines: shared.restaurantCuisines,
+            restaurantRating: shared.restaurantRating,
+            restaurantRatingsCount: shared.restaurantRatingsCount,
             myRating: myRating ? myRating.rating : 0,
             cartItemsCount,
             timing,
@@ -97,22 +121,23 @@ export class RestaurantService {
     };
 
     public getRestaurants = async (page: number, limit: number): Promise<IRestaurantsData> => {
-        const skip: number = getPaginationSkipValue(page, limit);
+        const cacheKey = buildRestaurantListCacheKey(page, limit);
+        return getOrSetCachedJson(cacheKey, RESTAURANT_CACHE_TTL_SECONDS, async () => {
+            const skip: number = getPaginationSkipValue(page, limit);
 
-        const [restaurants, restaurantsCount]: [IRestaurantDocument[], number] = await Promise.all([
-            this.restaurantRepository.findRestaurants(skip, limit),
-            this.restaurantRepository.countRestaurants(),
-        ]);
+            const [restaurants, restaurantsCount]: [IRestaurantDocument[], number] = await Promise.all([
+                this.restaurantRepository.findRestaurants(skip, limit),
+                this.restaurantRepository.countRestaurants(),
+            ]);
 
-        const numberOfPages: number = getPaginationTotalNumberOfPages(restaurantsCount, limit);
-
-        return { restaurants, numberOfPages };
+            const numberOfPages: number = getPaginationTotalNumberOfPages(restaurantsCount, limit);
+            return { restaurants, numberOfPages };
+        });
     };
 
     public updateRestaurant = async (
         ownerId: string,
         restaurantData: IRestaurantUpdate,
-        file?: Express.Multer.File,
     ): Promise<IRestaurantDocument | null> => {
         const { name, phone, city, country, deliveryTime } = restaurantData;
 
@@ -122,8 +147,6 @@ export class RestaurantService {
         let imageUrl: string | undefined;
         if (restaurantData.clearImage) {
             imageUrl = '';
-        } else if (file) {
-            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
         } else {
             const candidate = restaurantData.imageUrl?.trim() || restaurantData.image?.trim();
             if (candidate) imageUrl = candidate;
@@ -170,6 +193,10 @@ export class RestaurantService {
             await this.s3Helper.deleteIfReplaced(existingBranch.imageUrl, imageUrl);
         }
 
+        await Promise.all([
+            invalidateAuthUserCache('company', ownerId),
+            invalidateRestaurantCache(existingBranch._id.toString()),
+        ]);
         return updatedBranch;
     };
 

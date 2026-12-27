@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { container } from 'tsyringe';
 import { FeatureSettingsController } from '../controllers';
 import { PERMISSIONS } from '../constants';
-import { auth, checkCurrentUser, multerUpload, rateLimiter, validateRequest } from '../middlewares';
+import { auth, checkCurrentUser, rateLimiter, validateRequest } from '../middlewares';
 import { UserRole } from '../types';
 import {
     mongoIdParamsSchema,
@@ -46,7 +46,6 @@ router.put(
     checkCurrentUser,
     auth(PERMISSIONS.RBAC_MANAGE, { allowedRoles: [UserRole.SUPER_ADMIN] }),
     rateLimiter({ windowMs: 15 * 60 * 1000, limit: 40 }),
-    multerUpload.array('bannerImages', 4),
     validateRequest({ body: updateLandingShowcaseSchema }),
     featureSettingsController.updatePlatformLandingShowcase,
 );

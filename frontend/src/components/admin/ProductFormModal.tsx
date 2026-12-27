@@ -117,20 +117,17 @@ const ProductFormModal: React.FC<IProductFormModalProps> = ({
                 uploadedImageUrl = s3Result.fileUrl;
             }
 
-            const payload = new FormData();
-            payload.append('name', data.name);
-            payload.append('description', data.description);
-            if (data.cuisine) {
-                payload.append('cuisine', data.cuisine);
-            }
-            payload.append('categoryId', data.categoryId ?? '');
-            payload.append('subCategoryId', data.subCategoryId ?? '');
-            payload.append('price', String(data.price));
-            payload.append('salePrice', String(data.salePrice));
-            payload.append('featured', String(data.featured));
-            if (uploadedImageUrl) {
-                payload.append('imageUrl', uploadedImageUrl);
-            }
+            const payload = {
+                name: data.name,
+                description: data.description,
+                ...(data.cuisine ? { cuisine: data.cuisine } : {}),
+                ...(data.categoryId ? { categoryId: data.categoryId } : {}),
+                ...(data.subCategoryId ? { subCategoryId: data.subCategoryId } : {}),
+                price: data.price,
+                salePrice: data.salePrice,
+                featured: data.featured,
+                ...(uploadedImageUrl ? { imageUrl: uploadedImageUrl } : {}),
+            };
 
             const res = editingProduct
                 ? await updateAdminProductApi(editingProduct._id, payload)

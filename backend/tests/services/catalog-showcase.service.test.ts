@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { CatalogShowcaseService } from '../../src/services/catalog-showcase.service';
 import { BranchMenuOverrideModel, MenuModel, RestaurantModel } from '../../src/database/models';
 
@@ -87,5 +88,31 @@ describe('CatalogShowcaseService', () => {
         expect(result.products[0].availableBranchesCount).toBe(1);
         expect(result.products[0].availableBranches[0]._id).toBe('b1');
         expect(result.categories).toHaveLength(1);
+    });
+
+    test('caches non-search catalog browse pages and skips cache when search query is present', async () => {
+        const cachedPayload = { products: [], categories: [], branches: [], totalBranchesCount: 0 };
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
+            .mockResolvedValueOnce(cachedPayload);
+
+        const menuRepository = {
+            findGlobalProductsPaginated: jest.fn().mockResolvedValue({ products: [], totalCount: 0 }),
+        };
+        const categoryRepository = { findActiveTree: jest.fn().mockResolvedValue([]) };
+        (RestaurantModel.find as jest.Mock).mockReturnValue(mockChain([]));
+        (BranchMenuOverrideModel.find as jest.Mock).mockReturnValue({
+            lean: jest.fn().mockResolvedValue([]),
+        });
+
+        const service = new CatalogShowcaseService(menuRepository as never, categoryRepository as never);
+        const hit = await service.getPublicCatalogShowcase({ page: 1, limit: 10 });
+        expect(hit).toEqual(cachedPayload);
+        expect(menuRepository.findGlobalProductsPaginated).not.toHaveBeenCalled();
+
+        await service.getPublicCatalogShowcase({ page: 1, limit: 10, search: 'pizza' });
+        expect(getOrSetSpy).toHaveBeenCalledTimes(1);
+
+        getOrSetSpy.mockRestore();
     });
 });

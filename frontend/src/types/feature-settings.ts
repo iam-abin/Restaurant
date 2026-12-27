@@ -32,7 +32,7 @@ export interface IBranchFeatureSettingsResponse {
     effectiveFeatures: IBranchFeatureSettings;
 }
 
-export type LandingBannerSlotInput = { kind: 'existing'; url: string } | { kind: 'new'; fileIndex: number };
+export type LandingBannerSlotInput = { kind: 'existing'; url: string };
 
 export interface ILandingShowcaseResponse {
     bannerImages: string[];

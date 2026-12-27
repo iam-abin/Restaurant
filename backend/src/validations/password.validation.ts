@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, mongoIdSchema, passwordSchema, trimmedString } from './common.validation';
+import { emailSchema, passwordSchema, trimmedString } from './common.validation';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, RESET_TOKEN_LENGTH } from './validation-limits';
 
 export const forgotPasswordSchema = z
@@ -10,7 +10,7 @@ export const forgotPasswordSchema = z
 
 export const resetPasswordSchema = z
     .object({
-        userId: mongoIdSchema('userId'),
+        resetToken: trimmedString('Reset token', RESET_TOKEN_LENGTH, RESET_TOKEN_LENGTH),
         password: passwordSchema(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, 'Password'),
     })
     .strict();

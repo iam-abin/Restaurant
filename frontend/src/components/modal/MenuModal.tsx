@@ -121,16 +121,15 @@ const MenuModal: React.FC<IMenuModalProps> = ({
                 uploadedImageUrl = s3Result.fileUrl;
             }
 
-            const formData = new FormData();
-            formData.append('name', validated.name);
-            if (validated.description) {
-                formData.append('description', validated.description);
-            }
-            formData.append('cuisine', validated.cuisine);
-            formData.append('price', validated.price.toString());
-            formData.append('salePrice', (validated.salePrice ?? 0).toString());
-            formData.append('featured', validated.featured.toString());
-            if (uploadedImageUrl) formData.append('imageUrl', uploadedImageUrl);
+            const menuPayload = {
+                name: validated.name,
+                ...(validated.description ? { description: validated.description } : {}),
+                cuisine: validated.cuisine,
+                price: validated.price,
+                salePrice: validated.salePrice ?? 0,
+                featured: validated.featured,
+                ...(uploadedImageUrl ? { imageUrl: uploadedImageUrl } : {}),
+            };
 
             const restaurantId = restaurantData?.restaurant._id;
             if (!restaurantId) {
@@ -141,14 +140,16 @@ const MenuModal: React.FC<IMenuModalProps> = ({
 
             if (isEditMode && initialValues) {
                 const result = await dispatch(
-                    updateMenu({ menuId: initialValues._id, updateData: formData as Partial<IMenu> }),
+                    updateMenu({ menuId: initialValues._id, updateData: menuPayload as Partial<IMenu> }),
                 );
                 if (result.meta.requestStatus === 'rejected') {
                     hotToastMessage(result.payload as string, 'error');
                     return;
                 }
             } else {
-                const response: IResponse = await addMenuItemApi(formData as unknown as IMenu);
+                const response: IResponse = await addMenuItemApi(
+                    menuPayload as unknown as Omit<IMenu, '_id'>,
+                );
                 hotToastMessage(response.message, 'success');
                 resetForm();
             }

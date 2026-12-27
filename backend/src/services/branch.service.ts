@@ -18,6 +18,7 @@ import {
 import { ICompanyUserDocument } from '../database/models';
 import { DEFAULT_WEEKLY_TIMING } from '../constants';
 import { resolveBranchTimingInfo } from '../helpers/branch-timing.helper';
+import { invalidateAuthUserCache, invalidateRestaurantCache } from '../helpers/cache.helper';
 import { SessionService } from './session.service';
 import { executeTransaction, getPaginationSkipValue, getPaginationTotalNumberOfPages } from '../utils';
 import { S3Helper } from '../helpers/s3.helper';
@@ -37,6 +38,21 @@ export class BranchService {
 
     private isPlatformAdmin = (role: UserRole): boolean =>
         role === UserRole.SUPER_ADMIN || role === UserRole.ADMIN;
+
+    private assertBranchAccess = async (
+        branchId: string,
+        actor: { userId?: string; role: UserRole },
+        actionLabel: string,
+    ): Promise<void> => {
+        if (this.isPlatformAdmin(actor.role)) return;
+        if (!actor.userId) {
+            throw new ForbiddenError(`You can only ${actionLabel} for your assigned branch`);
+        }
+        const assignedBranch = await this.restaurantRepository.findRestaurantForCompanyUser(actor.userId);
+        if (!assignedBranch || assignedBranch._id.toString() !== branchId) {
+            throw new ForbiddenError(`You can only ${actionLabel} for your assigned branch`);
+        }
+    };
 
     private resolveStaffForBranchMutation = async (
         branchId: string,
@@ -86,14 +102,8 @@ export class BranchService {
         };
     };
 
-    public createBranch = async (
-        dto: IBranchCreateInput,
-        actorId: string,
-        file?: Express.Multer.File,
-    ): Promise<IBranchListItem> => {
-        const imageUrl = file
-            ? await this.s3Helper.uploadMulterFile(file, 'restaurants')
-            : dto.imageUrl?.trim() || dto.image?.trim();
+    public createBranch = async (dto: IBranchCreateInput, actorId: string): Promise<IBranchListItem> => {
+        const imageUrl = dto.imageUrl?.trim() || dto.image?.trim();
 
         const createdId = await executeTransaction(async (session) => {
             const addressDoc = await this.addressRepository.createAddress(
@@ -123,6 +133,7 @@ export class BranchService {
             return branch._id.toString();
         });
 
+        await invalidateRestaurantCache(createdId);
         const branchWithDetails = await this.restaurantRepository.findBranchWithDetailsById(createdId);
         if (!branchWithDetails) {
             throw new NotFoundError('Created branch not found');
@@ -133,16 +144,17 @@ export class BranchService {
     public updateBranch = async (
         restaurantId: string,
         dto: IBranchUpdateInput,
-        file?: Express.Multer.File,
+        actor?: { userId: string; role: UserRole },
     ): Promise<IBranchListItem> => {
+        if (actor) {
+            await this.assertBranchAccess(restaurantId, actor, 'update branch details');
+        }
         const existing = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!existing) throw new NotFoundError('Branch not found');
 
         let imageUrl: string | undefined;
         if (dto.clearImage) {
             imageUrl = '';
-        } else if (file) {
-            imageUrl = await this.s3Helper.uploadMulterFile(file, 'restaurants');
         } else {
             const candidate = dto.imageUrl?.trim() || dto.image?.trim();
             if (candidate) imageUrl = candidate;
@@ -194,6 +206,7 @@ export class BranchService {
             await this.s3Helper.deleteIfReplaced(existing.imageUrl, imageUrl);
         }
 
+        await invalidateRestaurantCache(restaurantId);
         const updated = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!updated) throw new NotFoundError('Branch not found');
         return updated;
@@ -207,6 +220,7 @@ export class BranchService {
             isBlocked: !existing.isBlocked,
         });
 
+        await invalidateRestaurantCache(restaurantId);
         const updated = await this.restaurantRepository.findBranchWithDetailsById(restaurantId);
         if (!updated) throw new NotFoundError('Branch not found');
         return updated;
@@ -214,6 +228,7 @@ export class BranchService {
 
     public getBranchStaff = async (options: {
         branchId: string;
+        actorUserId?: string;
         actorRole: UserRole;
         page: number;
         limit: number;
@@ -228,6 +243,13 @@ export class BranchService {
         limit: number;
         counts: { branchAdmins: number; branchExecutives: number };
     }> => {
+        if (!this.isPlatformAdmin(options.actorRole)) {
+            await this.assertBranchAccess(
+                options.branchId,
+                { userId: options.actorUserId, role: options.actorRole },
+                'view staff',
+            );
+        }
         const branch = await this.restaurantRepository.findBranchWithDetailsById(options.branchId);
         if (!branch) throw new NotFoundError('Branch not found');
 
@@ -275,9 +297,6 @@ export class BranchService {
         };
         actor: { userId: string; role: UserRole };
     }): Promise<ICompanyUserDocument> => {
-        const branch = await this.restaurantRepository.findBranchWithDetailsById(options.branchId);
-        if (!branch) throw new NotFoundError('Branch not found');
-
         const { role: targetRole } = options.dto;
         if (targetRole !== UserRole.BRANCH_ADMIN && targetRole !== UserRole.BRANCH_EXECUTIVE) {
             throw new BadRequestError('Branch staff role must be branchAdmin or branchExecutive');
@@ -285,6 +304,10 @@ export class BranchService {
         if (targetRole === UserRole.BRANCH_ADMIN && !this.isPlatformAdmin(options.actor.role)) {
             throw new ForbiddenError('Only superAdmin or admin can add branchAdmin staff');
         }
+        await this.assertBranchAccess(options.branchId, options.actor, 'add staff');
+
+        const branch = await this.restaurantRepository.findBranchWithDetailsById(options.branchId);
+        if (!branch) throw new NotFoundError('Branch not found');
 
         const existingUser = await this.companyUserRepository.findByEmail(options.dto.email);
         if (existingUser) {
@@ -325,6 +348,7 @@ export class BranchService {
         };
         actor: { userId: string; role: UserRole };
     }): Promise<ICompanyUserDocument> => {
+        await this.assertBranchAccess(options.branchId, options.actor, 'update staff');
         await this.resolveStaffForBranchMutation(
             options.branchId,
             options.userId,
@@ -359,6 +383,7 @@ export class BranchService {
             ...(options.dto.password !== undefined ? { password: options.dto.password } : {}),
         });
         if (!updated) throw new NotFoundError('Staff member not found');
+        await invalidateAuthUserCache('company', options.userId);
         if (options.dto.password !== undefined) {
             await this.sessionService?.revokeAllUserSessions(options.userId, 'company');
         }
@@ -368,8 +393,16 @@ export class BranchService {
     public toggleBranchStaffBlock = async (options: {
         branchId: string;
         userId: string;
+        actorUserId?: string;
         actorRole: UserRole;
     }): Promise<ICompanyUserDocument> => {
+        if (!this.isPlatformAdmin(options.actorRole)) {
+            await this.assertBranchAccess(
+                options.branchId,
+                { userId: options.actorUserId, role: options.actorRole },
+                'block or unblock staff',
+            );
+        }
         const staff = await this.resolveStaffForBranchMutation(
             options.branchId,
             options.userId,
@@ -380,6 +413,7 @@ export class BranchService {
             isBlocked: !staff.isBlocked,
         });
         if (!updated) throw new NotFoundError('Staff member not found');
+        await invalidateAuthUserCache('company', options.userId);
         return updated;
     };
 }

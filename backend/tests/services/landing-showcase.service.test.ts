@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { BadRequestError, ForbiddenError } from '../../src/errors';
+import * as cacheHelper from '../../src/helpers/cache.helper';
 import { MenuModel } from '../../src/database/models';
 import { LandingShowcaseService } from '../../src/services/landing-showcase.service';
 import { UserRole } from '../../src/types';
@@ -24,7 +25,6 @@ describe('LandingShowcaseService', () => {
             upsertLandingShowcase: jest.fn(),
         };
         const s3Helper = {
-            uploadMulterFile: jest.fn().mockResolvedValue('https://cdn.example.com/new-banner.jpg'),
             deleteByUrlOrKey: jest.fn().mockResolvedValue(true),
         };
         const service = new LandingShowcaseService(platformSettingsRepository as never, s3Helper as never);
@@ -51,10 +51,13 @@ describe('LandingShowcaseService', () => {
         const { service, platformSettingsRepository } = createService();
 
         await expect(
-            service.updateLandingShowcase({ bannerSlots: [], spotlightProductIds: [] }, [], {
-                userId: 'admin-1',
-                role: UserRole.ADMIN,
-            }),
+            service.updateLandingShowcase(
+                { bannerSlots: [], spotlightProductIds: [] },
+                {
+                    userId: 'admin-1',
+                    role: UserRole.ADMIN,
+                },
+            ),
         ).rejects.toThrow(ForbiddenError);
 
         await expect(
@@ -66,7 +69,6 @@ describe('LandingShowcaseService', () => {
                     })),
                     spotlightProductIds: [],
                 },
-                [],
                 { userId: 'sa-1', role: UserRole.SUPER_ADMIN },
             ),
         ).rejects.toThrow(BadRequestError);
@@ -82,7 +84,6 @@ describe('LandingShowcaseService', () => {
                         '507f1f77bcf86cd799439004',
                     ],
                 },
-                [],
                 { userId: 'sa-1', role: UserRole.SUPER_ADMIN },
             ),
         ).rejects.toThrow(BadRequestError);
@@ -90,7 +91,7 @@ describe('LandingShowcaseService', () => {
         expect(platformSettingsRepository.upsertLandingShowcase).not.toHaveBeenCalled();
     });
 
-    test('updateLandingShowcase uploads new files, preserves slot order, deletes removed banners, and saves spotlight dishes', async () => {
+    test('updateLandingShowcase saves S3 banner URLs, preserves slot order, deletes removed banners, and saves spotlight dishes', async () => {
         const { service, platformSettingsRepository, s3Helper } = createService();
         const dishId = '507f1f77bcf86cd799439011';
 
@@ -136,16 +137,14 @@ describe('LandingShowcaseService', () => {
         RestaurantModel.find.mockReturnValue(restChain);
         BranchMenuOverrideModel.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
 
-        const mockFile = { originalname: 'banner.png', buffer: Buffer.from('img') } as Express.Multer.File;
         const result = await service.updateLandingShowcase(
             {
                 bannerSlots: [
                     { kind: 'existing', url: 'https://cdn.example.com/existing-1.jpg' },
-                    { kind: 'new', fileIndex: 0 },
+                    { kind: 'existing', url: 'https://cdn.example.com/new-banner.jpg' },
                 ],
                 spotlightProductIds: [dishId],
             },
-            [mockFile],
             { userId: 'sa-1', role: UserRole.SUPER_ADMIN },
         );
 
@@ -161,5 +160,43 @@ describe('LandingShowcaseService', () => {
         expect(s3Helper.deleteByUrlOrKey).toHaveBeenCalledWith('https://cdn.example.com/removed-banner.jpg');
         expect(result.spotlightProductIds).toEqual([dishId]);
         expect(result.spotlightProducts).toHaveLength(1);
+    });
+
+    test('uses Redis cache for getLandingShowcase and invalidates on updateLandingShowcase', async () => {
+        const cachedShowcase = {
+            bannerImages: ['https://cdn.example.com/cached.jpg'],
+            spotlightProductIds: [],
+            spotlightProducts: [],
+        };
+        const getOrSetSpy = jest
+            .spyOn(cacheHelper, 'getOrSetCachedJson')
+            .mockResolvedValueOnce(cachedShowcase);
+        const delSpy = jest.spyOn(cacheHelper, 'deleteCacheKeys').mockResolvedValue(undefined);
+
+        const { service, platformSettingsRepository } = createService();
+        const hit = await service.getLandingShowcase();
+        expect(hit).toEqual(cachedShowcase);
+        expect(platformSettingsRepository.getSettings).not.toHaveBeenCalled();
+
+        getOrSetSpy.mockImplementationOnce(
+            async (_k: string, _ttl: number, fetcher: () => Promise<unknown>) => fetcher(),
+        );
+        platformSettingsRepository.getSettings.mockResolvedValueOnce(null);
+        await service.getLandingShowcase();
+        expect(getOrSetSpy).toHaveBeenCalledWith('cache:landing:showcase', 900, expect.any(Function));
+
+        platformSettingsRepository.getSettings.mockResolvedValueOnce({ landingShowcase: {} });
+        platformSettingsRepository.upsertLandingShowcase.mockResolvedValueOnce({});
+        await service.updateLandingShowcase(
+            { bannerSlots: [], spotlightProductIds: [] },
+            {
+                userId: 'sa-1',
+                role: UserRole.SUPER_ADMIN,
+            },
+        );
+        expect(delSpy).toHaveBeenCalledWith('cache:landing:showcase');
+
+        getOrSetSpy.mockRestore();
+        delSpy.mockRestore();
     });
 });

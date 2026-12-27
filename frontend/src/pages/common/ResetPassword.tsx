@@ -6,7 +6,7 @@ import LockIcon from '@mui/icons-material/Lock';
 import { hotToastMessage } from '../../utils';
 import { resetPasswordSchema, validateWithSchema } from '../../schema';
 import { resetPasswordApi, verifyResetTokenApi } from '../../api/apiMethods';
-import { IResponse, IResetPassword, IUser } from '../../types';
+import { IResponse, IResetPassword, IVerifyResetTokenResponse } from '../../types';
 import LoaderCircle from '../../components/Loader/LoaderCircle';
 import CustomButton from '../../components/Button/CustomButton';
 import { clearOtpTokenTimer } from '../../redux/slice/otpTokenSlice';
@@ -25,24 +25,32 @@ const ResetPassword: React.FC = () => {
         confirmPassword: '',
     });
     const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [user, setUser] = useState<IUser | null>(null);
+    const [isVerifyingToken, setIsVerifyingToken] = useState<boolean>(true);
+    const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
     const [errors, setErrors] = useState<Partial<IResetPassword>>({});
 
     useEffect(() => {
+        if (!uniqueId) {
+            setIsVerifyingToken(false);
+            return;
+        }
         (async () => {
             try {
                 const response: IResponse = await verifyResetTokenApi({
-                    resetToken: uniqueId!,
+                    resetToken: uniqueId,
                 });
 
-                if (response.data) {
-                    setUser(response.data as IUser);
+                const data = response.data as Partial<IVerifyResetTokenResponse> | undefined;
+                if (data?.email) {
+                    setVerifiedEmail(data.email);
                 }
             } catch (error: unknown) {
                 hotToastMessage((error as Error).message, 'error');
+            } finally {
+                setIsVerifyingToken(false);
             }
         })();
-    }, []);
+    }, [uniqueId]);
 
     // Handle input changes
     const changeEventHandler = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -58,7 +66,7 @@ const ResetPassword: React.FC = () => {
     const handleSubmitPassword = async (e: FormEvent): Promise<void> => {
         e.preventDefault();
 
-        if (!user) {
+        if (!uniqueId || !verifiedEmail) {
             hotToastMessage('invalid token', 'error');
             return;
         }
@@ -71,7 +79,7 @@ const ResetPassword: React.FC = () => {
 
         try {
             const response: IResponse = await resetPasswordApi({
-                userId: user._id,
+                resetToken: uniqueId,
                 password: validation.data.password,
             });
 
@@ -89,7 +97,12 @@ const ResetPassword: React.FC = () => {
     return (
         <div className="flex items-center justify-center min-h-screen w-full">
             {/* Reset password form */}
-            {user ? (
+            {isVerifyingToken ? (
+                <div className="flex items-center gap-3 text-slate-600">
+                    <LoaderCircle />
+                    <span>Verifying reset link...</span>
+                </div>
+            ) : verifiedEmail ? (
                 <form noValidate onSubmit={handleSubmitPassword} className="flex flex-col md:w-2/6">
                     <div className="text-center">
                         <h1 className="font-extrabold text-2xl mb-2">Reset Password</h1>

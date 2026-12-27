@@ -17,11 +17,9 @@ export class MenuController {
 
     public addMenuItem = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
-        const file: Express.Multer.File = req.file!;
         const menu: IMenuDocument = await this.menuService.createMenuItem(
             userId,
             req.body as Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-            file,
         );
         res.status(HTTP_STATUS_CODE.CREATED).json(createSuccessResponse('Menu created successfully', menu));
     };
@@ -43,13 +41,11 @@ export class MenuController {
     public editMenuItem = async (req: Request, res: Response): Promise<void> => {
         const { userId } = req.currentUser as IJwtPayload;
         const { menuItemId } = req.params as MenuId;
-        const file: Express.Multer.File = req.file!;
 
         const menu: IMenuDocument | null = await this.menuService.updateMenuItem(
             userId,
             menuItemId,
             req.body as Partial<IMenu>,
-            file,
         );
         res.status(HTTP_STATUS_CODE.OK).json(createSuccessResponse('Menus updated successfully', menu));
     };
@@ -96,7 +92,6 @@ export class MenuController {
         const product = await this.globalProductService.createGlobalProduct(
             userId,
             req.body as Omit<IMenu, 'imageUrl' | 'restaurantId' | 'cuisineId'>,
-            req.file,
         );
         res.status(HTTP_STATUS_CODE.CREATED).json(
             createSuccessResponse('Global product created successfully', product),
@@ -108,7 +103,6 @@ export class MenuController {
         const product = await this.globalProductService.updateGlobalProduct(
             menuItemId,
             req.body as Partial<IMenu>,
-            req.file,
         );
         res.status(HTTP_STATUS_CODE.OK).json(
             createSuccessResponse('Global product updated successfully', product),

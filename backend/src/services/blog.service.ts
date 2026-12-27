@@ -46,16 +46,13 @@ export class BlogService {
     public createBlog = async (
         dto: IBlogCreateInput,
         author: { userId: string; userName: string },
-        file?: Express.Multer.File,
     ): Promise<IBlogDocument> => {
         const sanitizedContent = sanitizeBlogHtml(dto.content);
         if (!stripHtmlToPlainText(sanitizedContent)) {
             throw new BadRequestError('Blog content cannot be empty');
         }
 
-        const coverImageUrl = file
-            ? await this.s3Helper.uploadMulterFile(file, 'blogs')
-            : dto.coverImageUrl?.trim();
+        const coverImageUrl = dto.coverImageUrl?.trim();
         const slug = await this.generateUniqueSlug(dto.title);
         const status: BlogStatus = dto.status ?? 'draft';
 
@@ -77,19 +74,13 @@ export class BlogService {
         });
     };
 
-    public updateBlog = async (
-        blogId: string,
-        dto: IBlogUpdateInput,
-        file?: Express.Multer.File,
-    ): Promise<IBlogDocument> => {
+    public updateBlog = async (blogId: string, dto: IBlogUpdateInput): Promise<IBlogDocument> => {
         const existing = await this.blogRepository.findById(blogId);
         if (!existing) throw new NotFoundError('Blog post not found');
 
         let coverImageUrl: string | undefined;
         if (dto.clearCoverImage) {
             coverImageUrl = '';
-        } else if (file) {
-            coverImageUrl = await this.s3Helper.uploadMulterFile(file, 'blogs');
         } else if (dto.coverImageUrl !== undefined) {
             coverImageUrl = dto.coverImageUrl.trim();
         }
